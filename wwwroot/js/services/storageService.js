@@ -493,24 +493,39 @@ class StorageService {
         const rawStatus = (game.status || '').toString().trim().toLowerCase();
         if (rawStatus === 'backlog' || rawStatus === 'fila' || rawStatus === 'quero jogar') {
           status = 'Backlog';
-        } else if (rawStatus === 'jogando' || rawStatus === 'playing' || rawStatus === 'nowplaying' || Boolean(game.isNowPlaying)) {
-          status = 'Jogando';
-        } else if (rawStatus === 'zerado' || rawStatus === 'concluído' || rawStatus === 'concluido' || rawStatus === 'finished') {
+        } else if (rawStatus === 'zerado' || rawStatus === 'concluído' || rawStatus === 'concluido' || rawStatus === 'completed' || rawStatus === 'finished') {
           status = 'Zerado';
+        } else if (rawStatus === 'jogando' || rawStatus === 'playing' || rawStatus === 'nowplaying') {
+          // Recuperação automática de bug: se estava salvo como 'jogando', mas possui dados de conclusão
+          // e isNowPlaying=true, significa que o jogo foi zerado e mantido em "Jogando Agora".
+          const hasCompletionData = Boolean(
+            game.completionDate ||
+            game.completionYear ||
+            (game.rating !== null && game.rating !== undefined && Number(game.rating) > 0)
+          );
+          if (Boolean(game.isNowPlaying) && hasCompletionData) {
+            status = 'Zerado';
+          } else {
+            status = 'Jogando';
+          }
         } else if (game.status) {
           status = game.status;
+        } else if (Boolean(game.isNowPlaying)) {
+          status = 'Jogando';
         }
 
         const isZerado = status === 'Zerado';
         const year = isZerado ? this.extractCompletionYear(game.completionDate, game.completionYear) : null;
         const isHandheldFinal = isPcPlatform(platform) ? (Boolean(game.isHandheld) || platform === 'PC - Steam Deck' || platform === 'PC - Rog Ally') : false;
         const formattedPlaytime = this.formatPlaytimeToHHMMSS(game.playtime || game.playtimeHours || 0);
+        const isNowPlayingFinal = status === 'Jogando' || (isZerado && Boolean(game.isNowPlaying));
 
         return {
           ...game,
           status,
           platform,
           genre: this.formatGenres(game.genre || ''),
+          rating: isZerado && game.rating !== undefined && game.rating !== null ? Math.max(1, Math.min(11, Number(game.rating))) : null,
           completionYear: year,
           completionDate: isZerado ? (game.completionDate || null) : null,
           completionCondition: condition,
@@ -520,7 +535,7 @@ class StorageService {
           isRecomp: Boolean(isRecomp),
           isReleaseDateOnly: Boolean(game.isReleaseDateOnly),
           isReplay: Boolean(game.isReplay),
-          isNowPlaying: status === 'Jogando',
+          isNowPlaying: isNowPlayingFinal,
           playtime: formattedPlaytime,
           playtimeHours: game.playtimeHours !== undefined ? Number(game.playtimeHours) : this.playtimeToHours(formattedPlaytime)
         };
@@ -1424,17 +1439,29 @@ class StorageService {
         const rawStatus = (game.status || '').toString().trim().toLowerCase();
         if (rawStatus === 'backlog' || rawStatus === 'fila' || rawStatus === 'quero jogar') {
           normalizedStatus = 'Backlog';
-        } else if (rawStatus === 'jogando' || rawStatus === 'playing' || rawStatus === 'nowplaying' || Boolean(game.isNowPlaying)) {
-          normalizedStatus = 'Jogando';
-        } else if (rawStatus === 'zerado' || rawStatus === 'concluído' || rawStatus === 'concluido' || rawStatus === 'finished') {
+        } else if (rawStatus === 'zerado' || rawStatus === 'concluído' || rawStatus === 'concluido' || rawStatus === 'completed' || rawStatus === 'finished') {
           normalizedStatus = 'Zerado';
+        } else if (rawStatus === 'jogando' || rawStatus === 'playing' || rawStatus === 'nowplaying') {
+          const hasCompletionData = Boolean(
+            game.completionDate ||
+            game.completionYear ||
+            (game.rating !== null && game.rating !== undefined && Number(game.rating) > 0)
+          );
+          if (Boolean(game.isNowPlaying) && hasCompletionData) {
+            normalizedStatus = 'Zerado';
+          } else {
+            normalizedStatus = 'Jogando';
+          }
         } else if (game.status) {
           normalizedStatus = game.status;
+        } else if (Boolean(game.isNowPlaying)) {
+          normalizedStatus = 'Jogando';
         }
 
         const isZerado = normalizedStatus === 'Zerado';
         const year = isZerado ? this.extractCompletionYear(game.completionDate, game.completionYear) : null;
         const isHandheldFinal = isPcPlatform(platform) ? Boolean(game.isHandheld) : false;
+        const isNowPlayingFinal = normalizedStatus === 'Jogando' || (isZerado && Boolean(game.isNowPlaying));
 
         return {
           id: game.id || `game_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
@@ -1454,7 +1481,7 @@ class StorageService {
           isReleaseDateOnly: Boolean(game.isReleaseDateOnly),
           isPlatinum: isPlat,
           isReplay: Boolean(game.isReplay),
-          isNowPlaying: normalizedStatus === 'Jogando',
+          isNowPlaying: isNowPlayingFinal,
           priority: game.priority || null,
           playingCategory: game.playingCategory || null,
           coverUrl: game.coverUrl || (window.PlaceholderGenerator ? window.PlaceholderGenerator.generate(game.title, platform) : ''),

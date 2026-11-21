@@ -332,12 +332,23 @@ function initApp() {
             const rawStatus = (g.status || '').toString().trim().toLowerCase();
             if (rawStatus === 'backlog' || rawStatus === 'fila' || rawStatus === 'quero jogar') {
               normalizedStatus = 'Backlog';
-            } else if (rawStatus === 'jogando' || rawStatus === 'playing' || rawStatus === 'nowplaying' || Boolean(g.isNowPlaying)) {
-              normalizedStatus = 'Jogando';
-            } else if (rawStatus === 'zerado' || rawStatus === 'concluído' || rawStatus === 'concluido' || rawStatus === 'finished') {
+            } else if (rawStatus === 'zerado' || rawStatus === 'concluído' || rawStatus === 'concluido' || rawStatus === 'completed' || rawStatus === 'finished') {
               normalizedStatus = 'Zerado';
+            } else if (rawStatus === 'jogando' || rawStatus === 'playing' || rawStatus === 'nowplaying') {
+              const hasCompletionData = Boolean(
+                g.completionDate ||
+                g.completionYear ||
+                (g.rating !== null && g.rating !== undefined && Number(g.rating) > 0)
+              );
+              if (Boolean(g.isNowPlaying) && hasCompletionData) {
+                normalizedStatus = 'Zerado';
+              } else {
+                normalizedStatus = 'Jogando';
+              }
             } else if (g.status) {
               normalizedStatus = g.status;
+            } else if (Boolean(g.isNowPlaying)) {
+              normalizedStatus = 'Jogando';
             }
 
             const condition = StorageService ? StorageService.normalizeCompletionCondition(g.completionCondition, Boolean(g.isPlatinum)) : (g.completionCondition || (g.isPlatinum ? 'Platinado/Perfeitos' : 'Condição Padrão'));
@@ -345,6 +356,7 @@ function initApp() {
             const pt = parsePlaytimeInput(g.playtime || g.playtimeHours || 0);
             const isZerado = normalizedStatus === 'Zerado';
             const year = isZerado ? (StorageService ? StorageService.extractCompletionYear(g.completionDate, g.completionYear) : (g.completionYear || null)) : null;
+            const isNowPlayingFinal = normalizedStatus === 'Jogando' || (isZerado && Boolean(g.isNowPlaying));
 
             return {
               ...g,
@@ -360,10 +372,10 @@ function initApp() {
               isHandheld: Boolean(g.isHandheld),
               isEarlyAccess: Boolean(g.isEarlyAccess),
               isRecomp: Boolean(g.isRecomp),
-            isReleaseDateOnly: Boolean(g.isReleaseDateOnly),
+              isReleaseDateOnly: Boolean(g.isReleaseDateOnly),
               isPlatinum: isPlat,
               isReplay: Boolean(g.isReplay),
-              isNowPlaying: normalizedStatus === 'Jogando',
+              isNowPlaying: isNowPlayingFinal,
               priority: g.priority || null,
               playingCategory: g.playingCategory || null
             };
@@ -771,7 +783,8 @@ function initApp() {
         games.value = (savedGames || []).map(g => {
           const pt = parsePlaytimeInput(g.playtime || g.playtimeHours || 0);
           const condition = StorageService.normalizeCompletionCondition(g.completionCondition, Boolean(g.isPlatinum));
-          const year = g.status === 'Zerado' ? StorageService.extractCompletionYear(g.completionDate, g.completionYear) : null;
+          const isZerado = g.status === 'Zerado';
+          const year = isZerado ? StorageService.extractCompletionYear(g.completionDate, g.completionYear) : null;
           return {
             ...g,
             playtime: pt.str,
@@ -785,7 +798,7 @@ function initApp() {
             isReleaseDateOnly: Boolean(g.isReleaseDateOnly),
             isPlatinum: condition === 'Platinado/Perfeitos',
             isReplay: Boolean(g.isReplay),
-            isNowPlaying: Boolean(g.isNowPlaying)
+            isNowPlaying: g.status === 'Jogando' || (isZerado && Boolean(g.isNowPlaying))
           };
         });
 
@@ -1093,7 +1106,7 @@ function initApp() {
         return games.value.filter(g => {
           const s = (g.status || '').toString().trim().toLowerCase();
           if (s === 'backlog' || s === 'fila' || s === 'quero jogar') return false;
-          return g.status === 'Jogando' || s === 'jogando' || (g.status === 'Zerado' && Boolean(g.isNowPlaying));
+          return g.status === 'Jogando' || s === 'jogando' || ((g.status === 'Zerado' || s === 'zerado') && Boolean(g.isNowPlaying));
         });
       });
 
@@ -2233,6 +2246,11 @@ function initApp() {
             genre: quickFinishForm.value.genre || games.value[index].genre || '',
             updatedAt: new Date().toISOString()
           };
+
+          if (StorageService) {
+            StorageService.saveGames(games.value);
+            refreshStorageInfo();
+          }
           
           if (keepPlaying) {
             showToast(`🏆 Parabéns! "${gameToFinish.value.title}" foi registrado como Zerado e mantido em Jogando Agora!`, 'success');
@@ -2468,7 +2486,7 @@ function initApp() {
         const playingCategoryVal = (gameForm.value.status === 'Jogando' || gameForm.value.isNowPlaying) ? (gameForm.value.playingCategory || null) : null;
         const plat = gameForm.value.platform || 'PC - Computador';
         const isHandheldVal = isPcPlatform(plat) ? (Boolean(gameForm.value.isHandheld) || plat === 'PC - Steam Deck' || plat === 'PC - Rog Ally') : false;
-        const isNowPlayingVal = gameForm.value.status === 'Zerado' ? Boolean(gameForm.value.isNowPlaying) : false;
+        const isNowPlayingVal = gameForm.value.status === 'Zerado' ? Boolean(gameForm.value.isNowPlaying) : (gameForm.value.status === 'Jogando');
 
         // Se a capa estiver vazia, gera o SVG elegante de fallback
         let cover = (gameForm.value.coverUrl || '').trim();
@@ -2505,6 +2523,9 @@ function initApp() {
               igdbId: (gameForm.value.igdbId || '').trim() || null,
               updatedAt: new Date().toISOString()
             };
+            if (StorageService) {
+              StorageService.saveGames(games.value);
+            }
             showToast(`Jogo "${title}" atualizado com sucesso!`, 'success');
           }
         } else {
@@ -2539,6 +2560,7 @@ function initApp() {
           };
           games.value.unshift(newGame);
           if (StorageService) {
+            StorageService.saveGames(games.value);
             StorageService.clearAddGameDraft();
           }
           hasSavedDraft.value = false;
@@ -2566,8 +2588,13 @@ function initApp() {
         if (games.value[idx].status === 'Zerado') {
           const nextState = !Boolean(games.value[idx].isNowPlaying);
           games.value[idx].isNowPlaying = nextState;
+          games.value[idx].updatedAt = new Date().toISOString();
           if (detailGame.value && detailGame.value.id === game.id) {
             detailGame.value.isNowPlaying = nextState;
+          }
+          if (StorageService) {
+            StorageService.saveGames(games.value);
+            refreshStorageInfo();
           }
           if (nextState) {
             showToast(`🎮 "${game.title}" agora também está sendo exibido na seção Jogando Agora!`, 'success');
@@ -2587,8 +2614,13 @@ function initApp() {
 
         if (games.value[idx].status === 'Zerado') {
           games.value[idx].isNowPlaying = false;
+          games.value[idx].updatedAt = new Date().toISOString();
           if (detailGame.value && detailGame.value.id === game.id) {
             detailGame.value.isNowPlaying = false;
+          }
+          if (StorageService) {
+            StorageService.saveGames(games.value);
+            refreshStorageInfo();
           }
           showToast(`"${game.title}" foi removido da seção Jogando Agora (permanece na sua Biblioteca de Zerados).`, 'info');
         } else {
@@ -3328,7 +3360,7 @@ function initApp() {
                   isReleaseDateOnly: Boolean(g.isReleaseDateOnly),
                   isPlatinum: condition === 'Platinado/Perfeitos',
                   isReplay: Boolean(g.isReplay),
-                  isNowPlaying: g.status === 'Jogando',
+                  isNowPlaying: g.status === 'Jogando' || (isZerado && Boolean(g.isNowPlaying)),
                   priority: g.priority || null,
                   playingCategory: g.playingCategory || null
                 };
