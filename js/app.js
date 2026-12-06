@@ -533,6 +533,14 @@ function initApp() {
       const isGeneratingSnapshot = ref(false);
       const snapshotCoverMap = ref({});
       const isPreloadingSnapshotCovers = ref(false);
+      const snapshotPreviewScale = ref(1);
+      const snapshotScaledHeight = ref(0);
+      const readySnapshotFile = ref(null);
+      const readySnapshotUrl = ref('');
+      const snapshotNeedsGestureTap = ref(false);
+      const canNativeShareFiles = computed(() => {
+        return typeof navigator !== 'undefined' && typeof navigator.share === 'function' && typeof File !== 'undefined';
+      });
 
       const MONTH_NAMES = [
         { value: 1, name: 'Janeiro', short: 'Jan' },
@@ -1062,6 +1070,9 @@ function initApp() {
         const syncViewportWidth = () => {
           isNarrowScreen.value = mqMobile ? mqMobile.matches : window.innerWidth < 768;
           applyMobileModeClasses();
+          if (isShareModalOpen.value) {
+            nextTick(() => updateSnapshotPreviewScale());
+          }
         };
         window.addEventListener('resize', syncViewportWidth);
         if (mqMobile && mqMobile.addEventListener) {
@@ -5010,7 +5021,31 @@ Headset / Áudio: `;
         return userProfile.value?.avatarUrl || '';
       };
 
+      const clearReadySnapshot = () => {
+        if (readySnapshotUrl.value) {
+          try { URL.revokeObjectURL(readySnapshotUrl.value); } catch (e) {}
+        }
+        readySnapshotUrl.value = '';
+        readySnapshotFile.value = null;
+        snapshotNeedsGestureTap.value = false;
+      };
+
+      const updateSnapshotPreviewScale = () => {
+        if (!isShareModalOpen.value || typeof document === 'undefined') return;
+        const stage = document.getElementById('snapshot-preview-stage');
+        const card = document.getElementById('snapshot-canvas-card');
+        if (!stage || !card) return;
+        const availableWidth = stage.clientWidth;
+        if (!availableWidth || availableWidth <= 0) return;
+        const targetWidth = 1080;
+        const scale = availableWidth >= targetWidth ? 1 : Math.max(0.22, Math.min(1, (availableWidth - 2) / targetWidth));
+        snapshotPreviewScale.value = Number(scale.toFixed(4));
+        const naturalHeight = card.scrollHeight || card.offsetHeight || 680;
+        snapshotScaledHeight.value = Math.ceil(naturalHeight * snapshotPreviewScale.value);
+      };
+
       const openShareModal = (type = 'nowPlaying', year = null, month = 'ALL', game = null) => {
+        clearReadySnapshot();
         shareSnapshotType.value = type;
         if (game && game.id) {
           shareSelectedGameId.value = game.id;
@@ -5027,7 +5062,9 @@ Headset / Áudio: `;
         isToolsMenuOpen.value = false;
         nextTick(() => {
           refreshLucideIcons();
-          preloadSnapshotImages();
+          updateSnapshotPreviewScale();
+          setTimeout(updateSnapshotPreviewScale, 120);
+          preloadSnapshotImages().then(() => nextTick(() => updateSnapshotPreviewScale()));
         });
       };
 
@@ -5062,17 +5099,21 @@ Headset / Áudio: `;
 
       const closeShareModal = () => {
         isShareModalOpen.value = false;
+        clearReadySnapshot();
       };
 
-      // Observadores para re-carregar capas quando o usuário mudar abas, anos/meses ou jogo selecionado no snapshot
-      watch([shareSnapshotType, shareSelectedYear, shareSelectedMonth, shareSelectedGameId, () => shareGamesList.value.length], () => {
+      // Observadores para re-carregar capas e recalcular escala quando o usuário mudar opções no snapshot
+      watch([shareSnapshotType, shareSelectedYear, shareSelectedMonth, shareSelectedGameId, shareTheme, shareShowStats, shareShowProfile, shareShowDates, shareShowHighlights, () => shareGamesList.value.length], () => {
+        clearReadySnapshot();
         if (shareSnapshotType.value === 'game' && !shareSelectedGameId.value && shareFinishedGamesOptions.value.length > 0) {
           shareSelectedGameId.value = shareFinishedGamesOptions.value[0].id;
         }
         if (isShareModalOpen.value) {
           nextTick(() => {
-            preloadSnapshotImages();
             refreshLucideIcons();
+            updateSnapshotPreviewScale();
+            setTimeout(updateSnapshotPreviewScale, 120);
+            preloadSnapshotImages().then(() => nextTick(() => updateSnapshotPreviewScale()));
           });
         }
       });
@@ -5111,13 +5152,160 @@ Headset / Áudio: `;
         return `JOGOS ZERADOS EM ${shareSelectedYear.value}`;
       };
 
-      const downloadSnapshotPng = async () => {
+      const buildSnapshotFilename = () => {
+        let typeLabel = 'estatisticas_colecao';
+        if (shareSnapshotType.value === 'game' && shareSelectedGame.value) {
+          const safeSlug = (shareSelectedGame.value.title || 'jogo')
+            .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '_')
+            .replace(/^_+|_+$/g, '')
+            .slice(0, 40) || 'jogo';
+          typeLabel = `zerado_${safeSlug}`;
+        } else if (shareSnapshotType.value === 'nowPlaying') {
+          typeLabel = 'jogando_agora';
+        } else if (shareSnapshotType.value === 'year') {
+          typeLabel = `zerados_${shareSelectedYear.value}`;
+          if (shareSelectedMonth.value && shareSelectedMonth.value !== 'ALL') {
+            typeLabel = `zerados_${shareSelectedYear.value}_mes_${String(shareSelectedMonth.value).padStart(2, '0')}`;
+          }
+        }
+        return `nota11_${typeLabel}_${Date.now()}.png`;
+      };
+
+      const renderSnapshotBlob = async () => {
         const node = document.getElementById('snapshot-canvas-card');
-        if (!node) {
-          showToast('Elemento do snapshot não encontrado.', 'error');
+        if (!node) throw new Error('Elemento do snapshot não encontrado.');
+        if (!window.htmlToImage) throw new Error('Motor de imagem ainda não carregado.');
+
+        // 1. Garante que as capas foram convertidas para Data URLs locais imunes a CORS
+        await preloadSnapshotImages();
+        await nextTick();
+        refreshLucideIcons();
+
+        // 2. Aguarda carregamento de todas as imagens internas
+        const imgElements = Array.from(node.querySelectorAll('img'));
+        await Promise.all(imgElements.map(img => {
+          if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+          return new Promise(res => {
+            img.onload = res;
+            img.onerror = res;
+            setTimeout(res, 2500);
+          });
+        }));
+
+        await new Promise(r => setTimeout(r, 120));
+
+        // 3. Limita pixelRatio no mobile para evitar estourar limite de memória do canvas (16.7MP no iOS Safari)
+        const cardWidth = 1080;
+        const cardHeight = Math.max(400, node.scrollHeight || node.offsetHeight || 800);
+        let ratio = isMobileMode.value ? 1.5 : 2;
+        const maxPixels = isMobileMode.value ? 10500000 : 24000000;
+        if (cardWidth * cardHeight * ratio * ratio > maxPixels) {
+          ratio = Math.max(1, Math.sqrt(maxPixels / (cardWidth * cardHeight)));
+        }
+
+        const blob = await window.htmlToImage.toBlob(node, {
+          quality: 0.96,
+          pixelRatio: Number(ratio.toFixed(2)),
+          width: cardWidth,
+          height: cardHeight,
+          cacheBust: false,
+          style: {
+            transform: 'none',
+            margin: '0'
+          }
+        });
+
+        if (!blob) throw new Error('Falha ao gerar arquivo PNG.');
+        return blob;
+      };
+
+      const triggerBlobDownload = (blob, filename) => {
+        const url = URL.createObjectURL(blob);
+        clearReadySnapshot();
+        readySnapshotUrl.value = url;
+        readySnapshotFile.value = typeof File !== 'undefined' ? new File([blob], filename, { type: 'image/png' }) : null;
+
+        const link = document.createElement('a');
+        link.download = filename;
+        link.href = url;
+        link.rel = 'noopener';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      };
+
+      const shareNativeSnapshot = async () => {
+        if (!window.htmlToImage) {
+          showToast('Aguarde o carregamento do motor de imagem...', 'warning');
           return;
         }
 
+        // Se a imagem já estiver pronta (ex: 2º toque síncrono no iOS Safari), abre o share sheet imediatamente!
+        if (readySnapshotFile.value && typeof navigator !== 'undefined' && navigator.share) {
+          const cachedFile = readySnapshotFile.value;
+          try {
+            if (!navigator.canShare || navigator.canShare({ files: [cachedFile] })) {
+              await navigator.share({
+                title: 'Nota 11 - ' + getSnapshotTitle(),
+                text: 'Minha coleção no Nota 11 Game Tracker',
+                files: [cachedFile]
+              });
+              snapshotNeedsGestureTap.value = false;
+              showToast('Imagem compartilhada com sucesso!', 'success');
+              return;
+            }
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+
+        isGeneratingSnapshot.value = true;
+        try {
+          const blob = await renderSnapshotBlob();
+          const filename = buildSnapshotFilename();
+          const file = typeof File !== 'undefined' ? new File([blob], filename, { type: 'image/png' }) : null;
+
+          clearReadySnapshot();
+          readySnapshotUrl.value = URL.createObjectURL(blob);
+          readySnapshotFile.value = file;
+
+          if (file && typeof navigator !== 'undefined' && typeof navigator.share === 'function' && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+            try {
+              await navigator.share({
+                title: 'Nota 11 - ' + getSnapshotTitle(),
+                text: 'Minha coleção no Nota 11 Game Tracker',
+                files: [file]
+              });
+              snapshotNeedsGestureTap.value = false;
+              showToast('Imagem compartilhada com sucesso!', 'success');
+              return;
+            } catch (shareErr) {
+              if (shareErr && shareErr.name === 'AbortError') {
+                return;
+              }
+              // iOS Safari pode rejeitar navigator.share após operação assíncrona longa; libera 2º toque instantâneo
+              snapshotNeedsGestureTap.value = true;
+              showToast('Imagem pronta! Toque no botão "Enviar agora" para abrir o compartilhamento.', 'info');
+              nextTick(() => refreshLucideIcons());
+              return;
+            }
+          }
+
+          // Fallback para navegadores sem Web Share de arquivos: baixa o PNG diretamente
+          triggerBlobDownload(blob, filename);
+          showToast('Imagem PNG salva! Você já pode compartilhar da sua galeria.', 'success');
+        } catch (err) {
+          console.error('Native share snapshot error:', err);
+          showToast('Erro ao gerar imagem para compartilhar. ' + (err.message || ''), 'error');
+        } finally {
+          isGeneratingSnapshot.value = false;
+          nextTick(() => refreshLucideIcons());
+        }
+      };
+
+      const downloadSnapshotPng = async () => {
         if (!window.htmlToImage) {
           showToast('Aguarde o carregamento do motor de imagem...', 'warning');
           return;
@@ -5125,112 +5313,49 @@ Headset / Áudio: `;
 
         isGeneratingSnapshot.value = true;
         try {
-          // 1. Garante que 100% das imagens foram convertidas para Data URLs locais imunes a CORS
-          await preloadSnapshotImages();
-          await nextTick();
-          refreshLucideIcons();
-
-          // 2. Aguarda carregamento total de todas as tags de imagem do nó
-          const imgElements = Array.from(node.querySelectorAll('img'));
-          await Promise.all(imgElements.map(img => {
-            if (img.complete && img.naturalWidth > 0) return Promise.resolve();
-            return new Promise(res => {
-              img.onload = res;
-              img.onerror = res;
-              setTimeout(res, 2500);
-            });
-          }));
-
-          await new Promise(r => setTimeout(r, 150));
-
-          const dataUrl = await window.htmlToImage.toPng(node, {
-            quality: 0.98,
-            pixelRatio: 2,
-            cacheBust: false
-          });
-
-          let typeLabel = 'estatisticas_colecao';
-          if (shareSnapshotType.value === 'game' && shareSelectedGame.value) {
-            const safeSlug = (shareSelectedGame.value.title || 'jogo')
-              .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-              .toLowerCase()
-              .replace(/[^a-z0-9]+/g, '_')
-              .replace(/^_+|_+$/g, '')
-              .slice(0, 40) || 'jogo';
-            typeLabel = `zerado_${safeSlug}`;
-          } else if (shareSnapshotType.value === 'nowPlaying') {
-            typeLabel = 'jogando_agora';
-          } else if (shareSnapshotType.value === 'year') {
-            typeLabel = `zerados_${shareSelectedYear.value}`;
-            if (shareSelectedMonth.value && shareSelectedMonth.value !== 'ALL') {
-              typeLabel = `zerados_${shareSelectedYear.value}_mes_${String(shareSelectedMonth.value).padStart(2, '0')}`;
-            }
-          }
-          const filename = `nota11_${typeLabel}_${Date.now()}.png`;
-
-          const link = document.createElement('a');
-          link.download = filename;
-          link.href = dataUrl;
-          link.click();
-
+          const blob = await renderSnapshotBlob();
+          const filename = buildSnapshotFilename();
+          triggerBlobDownload(blob, filename);
           showToast('🎉 Imagem PNG exportada com sucesso!', 'success');
         } catch (err) {
           console.error('Snapshot error:', err);
           showToast('Erro ao exportar imagem. ' + (err.message || ''), 'error');
         } finally {
           isGeneratingSnapshot.value = false;
+          nextTick(() => refreshLucideIcons());
         }
       };
 
       const copySnapshotToClipboard = async () => {
-        const node = document.getElementById('snapshot-canvas-card');
-        if (!node) return;
-
         if (!window.htmlToImage) {
           showToast('Aguarde o carregamento do motor de imagem...', 'warning');
           return;
         }
 
         if (!navigator.clipboard || !window.ClipboardItem) {
-          showToast('Seu navegador não suporta cópia direta de imagem. Use o botão Baixar PNG.', 'warning');
+          showToast('Seu navegador não suporta cópia direta de imagem. Use Compartilhar ou Baixar PNG.', 'warning');
           return;
         }
 
         isGeneratingSnapshot.value = true;
         try {
-          // 1. Garante pré-carregamento total das imagens com Data URLs
-          await preloadSnapshotImages();
-          await nextTick();
-          refreshLucideIcons();
+          // Passa Promise diretamente para ClipboardItem (preserva user-gesture no Safari/Chrome)
+          try {
+            const blobPromise = renderSnapshotBlob();
+            await navigator.clipboard.write([
+              new ClipboardItem({ 'image/png': blobPromise })
+            ]);
+          } catch (promiseErr) {
+            const blob = await renderSnapshotBlob();
+            await navigator.clipboard.write([
+              new ClipboardItem({ 'image/png': blob })
+            ]);
+          }
 
-          const imgElements = Array.from(node.querySelectorAll('img'));
-          await Promise.all(imgElements.map(img => {
-            if (img.complete && img.naturalWidth > 0) return Promise.resolve();
-            return new Promise(res => {
-              img.onload = res;
-              img.onerror = res;
-              setTimeout(res, 2500);
-            });
-          }));
-
-          await new Promise(r => setTimeout(r, 150));
-
-          const blob = await window.htmlToImage.toBlob(node, {
-            quality: 0.98,
-            pixelRatio: 2,
-            cacheBust: false
-          });
-
-          if (!blob) throw new Error('Falha ao gerar arquivo de imagem');
-
-          await navigator.clipboard.write([
-            new ClipboardItem({ 'image/png': blob })
-          ]);
-
-          showToast('📋 Imagem copiada para a área de transferência! Cole no Discord ou WhatsApp (Ctrl+V).', 'success');
+          showToast('📋 Imagem copiada! Cole no Discord, WhatsApp ou redes sociais.', 'success');
         } catch (err) {
           console.error('Clipboard copy error:', err);
-          showToast('Não foi possível copiar para a área de transferência. Use o botão Baixar PNG.', 'warning');
+          showToast('Não foi possível copiar direto neste navegador. Use Compartilhar ou Baixar PNG.', 'warning');
         } finally {
           isGeneratingSnapshot.value = false;
         }
@@ -7090,6 +7215,14 @@ Headset / Áudio: `;
         getSnapshotTitle,
         downloadSnapshotPng,
         copySnapshotToClipboard,
+        shareNativeSnapshot,
+        snapshotPreviewScale,
+        snapshotScaledHeight,
+        canNativeShareFiles,
+        readySnapshotFile,
+        readySnapshotUrl,
+        snapshotNeedsGestureTap,
+        updateSnapshotPreviewScale,
         handleCoverFileUpload,
         handleCoverPaste,
 

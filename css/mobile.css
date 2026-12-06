@@ -502,24 +502,38 @@ html.is-mobile-mode .modal-footer-safe {
   padding-bottom: max(0.875rem, env(safe-area-inset-bottom, 0px)) !important;
 }
 
-/* Snapshot PNG preview no mobile: corrige bug do justify-content: center em 1080px */
-html.is-mobile-mode .snapshot-preview-viewport {
-  justify-content: flex-start !important;
-  align-items: flex-start !important;
-  overflow-x: auto !important;
-  -webkit-overflow-scrolling: touch;
-  padding: 0.75rem !important;
+/* Snapshot PNG preview proporcional: mostra a imagem 1080px inteira cabendo na tela do celular */
+.snapshot-scale-stage {
+  width: 100%;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
 }
 
-html.is-mobile-mode .snapshot-export-target {
+.snapshot-scale-box {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.875rem;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+.snapshot-scale-inner {
+  width: 1080px;
   transform-origin: top left;
+  will-change: transform;
 }
 
-@media (max-width: 767px) {
-  html:not(.force-desktop-mode) .snapshot-preview-viewport {
-    justify-content: flex-start !important;
-    padding: 0.75rem !important;
-  }
+html.is-mobile-mode .share-modal-shell {
+  width: 100% !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  border: none !important;
+}
+
+html.is-mobile-mode .share-modal-overlay {
+  padding: 0 !important;
 }
 
 /* Botões de modo de data (Data Exata / Apenas Ano / Lançamento): 1 coluna no mobile para nunca truncar */
