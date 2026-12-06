@@ -40,8 +40,9 @@
   <!-- Favicon SVG com 11 Amarelo -->
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='25' fill='%2312141c'/><rect x='3' y='3' width='94' height='94' rx='22' fill='none' stroke='%23f59e0b' stroke-width='6'/><text x='50%' y='69%' font-family='system-ui, -apple-system, sans-serif' font-weight='900' font-size='56' fill='%23f59e0b' text-anchor='middle'>11</text></svg>">
 
-  <!-- Estilos Customizados -->
-  <link rel="stylesheet" href="css/styles.css?v=1.3.1">
+  <!-- Estilos Customizados & Modo Mobile Adaptativo -->
+  <link rel="stylesheet" href="css/styles.css?v=1.3.2">
+  <link rel="stylesheet" href="css/mobile.css?v=1.0.0">
 </head>
 <body class="bg-[#090a0f] text-slate-200 min-h-screen antialiased selection:bg-purple-600 selection:text-white">
 
@@ -89,7 +90,7 @@
          ==================================================================== -->
     <header class="sticky top-0 z-40 glass-header border-b border-slate-800/80">
       <div class="w-full px-3 sm:px-5 lg:px-6 xl:px-8">
-        <div class="flex items-center justify-between h-16 sm:h-20 gap-2 sm:gap-3 lg:gap-4 min-w-0">
+        <div class="mobile-header-inner flex items-center justify-between h-16 sm:h-20 gap-2 sm:gap-3 lg:gap-4 min-w-0">
           
           <!-- Bloco Esquerda: Logo + Divisor + Perfil do Jogador -->
           <div class="flex items-center gap-2 sm:gap-3 flex-shrink-0">
@@ -104,22 +105,23 @@
                 <div class="absolute inset-0 bg-[radial-gradient(circle_at_top,_var(--tw-gradient-stops))] from-white/40 via-transparent to-transparent"></div>
                 <span class="font-heading font-black text-lg sm:text-2xl text-slate-950 tracking-tighter leading-none select-none drop-shadow-sm">11</span>
               </div>
-              <div class="hidden md:block">
+              <div>
                 <div class="flex items-center gap-1.5 leading-none">
                   <span class="font-heading font-extrabold text-base sm:text-xl tracking-tight text-white group-hover:text-amber-400 transition-colors">
                     NOTA <span class="text-amber-400">11</span>
                   </span>
-                  <span class="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono">{{ appVersion }}</span>
+                  <span class="hidden sm:inline-block text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono">{{ appVersion }}</span>
                 </div>
-                <p class="text-[10px] text-slate-400 mt-0.5 whitespace-nowrap group-hover:text-slate-300 transition-colors">Game Tracker • Zerar Mais Jogos</p>
+                <p class="hidden md:block text-[11px] text-slate-400 mt-0.5 whitespace-nowrap group-hover:text-slate-300 transition-colors">Game Tracker • Zerar Mais Jogos</p>
               </div>
             </div>
 
             <!-- Divisor Vertical Sutil -->
             <div class="hidden md:block h-7 w-px bg-slate-800"></div>
 
-            <!-- Perfil do Jogador (Abre Página de Perfil) -->
+            <!-- Perfil do Jogador (Desktop; no Mobile está na barra inferior) -->
             <button 
+              v-if="!isMobileMode"
               @click="setActivePage('profile')" 
               title="Ver Página de Perfil do Jogador"
               class="flex items-center gap-2 p-1 sm:p-1.5 sm:pr-2.5 rounded-2xl bg-slate-900/90 hover:bg-slate-850 text-white border border-slate-800 hover:border-slate-700 transition-all shadow-sm group select-none flex-shrink-0 cursor-pointer"
@@ -142,7 +144,7 @@
           </div>
 
           <!-- Bloco Centro-Esquerda: Navegação Principal entre Telas (Desktop: no header | Mobile: na barra inferior) -->
-          <nav class="hidden md:flex items-center gap-1 bg-slate-900/90 p-1 rounded-2xl border border-slate-800/80 flex-shrink-0">
+          <nav v-if="!isMobileMode" class="hidden md:flex items-center gap-1 bg-slate-900/90 p-1 rounded-2xl border border-slate-800/80 flex-shrink-0">
             <button 
               @click="setActivePage('library')"
               :class="activePage === 'library' ? 'bg-indigo-600 text-white shadow-sm font-semibold' : 'text-slate-400 hover:text-white hover:bg-slate-800/60 font-medium'"
@@ -184,7 +186,7 @@
             </div>
             <span class="text-slate-700">•</span>
             <div class="flex items-center gap-1.5" title="Jogos em andamento">
-              <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse flex-shrink-0"></span>
+              <span class="w-2 h-2 rounded-full bg-emerald-500 flex-shrink-0"></span>
               <span class="text-slate-400">Jogando:</span>
               <strong class="text-white font-mono font-bold">{{ stats.totalPlaying }}</strong>
             </div>
@@ -237,7 +239,7 @@
               @click="openCloudModal()" 
               :title="cloudUser ? ('Nuvem: Conectado como ' + cloudUser.email + ' (Clique para sincronizar ou gerenciar)') : 'Nuvem & Supabase: Login, Cadastro e Sincronização Online'"
               :aria-label="cloudUser ? ('Nuvem: Conectado como ' + cloudUser.email) : 'Conectar à nuvem'"
-              class="relative p-2 sm:p-2.5 rounded-xl border text-xs sm:text-sm font-semibold flex items-center justify-center transition-all shadow-sm active:scale-95 cursor-pointer"
+              class="mobile-touch-target relative px-3 py-2 sm:p-2.5 rounded-xl border text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 cursor-pointer"
               :class="cloudUser ? 'bg-emerald-950/50 hover:bg-emerald-900/60 text-emerald-300 border-emerald-500/40' : 'bg-slate-800/80 hover:bg-slate-700 text-slate-200 hover:text-white border-slate-700/80'"
             >
               <span v-if="isCloudSyncing" key="hdr-syncing" class="inline-flex items-center">
@@ -249,7 +251,8 @@
               <span v-else key="hdr-cloud-off" class="inline-flex items-center">
                 <i data-lucide="cloud-off" class="w-4 h-4 text-slate-400"></i>
               </span>
-              <span v-if="cloudUser" class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse absolute top-1 right-1"></span>
+              <span v-if="isMobileMode" class="text-xs font-semibold">{{ cloudUser ? 'Nuvem' : 'Entrar' }}</span>
+              <span v-if="cloudUser" class="w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0"></span>
             </button>
 
             <!-- Botão Compartilhar / Snapshot PNG (visível em sm+) -->
@@ -275,8 +278,8 @@
               <span>Novo Jogo</span>
             </button>
 
-            <!-- Menu Dropdown Unificado: Dados & Ferramentas -->
-            <div v-if="!isPublicViewMode" class="relative" data-tools-menu-container>
+            <!-- Menu Dropdown Unificado: Dados & Ferramentas (Desktop; no Mobile fica na barra inferior) -->
+            <div v-if="!isPublicViewMode && !isMobileMode" class="relative" data-tools-menu-container>
               <button 
                 type="button"
                 @click.stop="toggleToolsMenu" 
@@ -286,15 +289,15 @@
                 class="p-2 sm:px-3.5 sm:py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 hover:text-white border border-slate-700/80 text-xs sm:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap transition-all shadow-sm cursor-pointer"
               >
                 <i data-lucide="database" class="w-4 h-4 text-cyan-400"></i>
-                <span class="hidden lg:inline">Dados & Ferramentas</span>
-                <span class="hidden sm:inline lg:hidden">Ferramentas</span>
+                <span class="hidden 2xl:inline">Dados & Ferramentas</span>
+                <span class="hidden sm:inline 2xl:hidden">Ferramentas</span>
                 <i :data-lucide="isToolsMenuOpen ? 'chevron-up' : 'chevron-down'" class="w-3.5 h-3.5 text-slate-400 hidden sm:inline"></i>
               </button>
 
               <!-- Dropdown Menu (Desktop: Sempre ancorado abaixo do botão no canto direito) -->
               <div 
                 v-if="isToolsMenuOpen" 
-                class="tools-menu-dropdown-desktop rounded-2xl bg-[#12141c]/95 border border-slate-700/80 shadow-2xl backdrop-blur-md p-3 z-50 animate-in fade-in zoom-in-95 duration-150 space-y-2 text-xs"
+                class="tools-menu-dropdown-desktop rounded-2xl bg-[#12141c]/95 border border-slate-700/80 shadow-2xl backdrop-blur-md p-3 z-50 animate-in fade-in zoom-in-95 duration-150 space-y-2 text-xs max-h-[82vh] overflow-y-auto scrollbar-thin"
                 @click.stop
               >
                 <div class="px-2 py-1.5 border-b border-slate-800/80 flex items-center justify-between">
@@ -336,7 +339,7 @@
 
                 <!-- Backup & CSV -->
                 <button 
-                  @click="isBackupOpen = true; closeToolsMenu()"
+                  @click="openBackupModal(); closeToolsMenu()"
                   class="w-full text-left p-2.5 rounded-xl bg-slate-900/70 hover:bg-slate-800 border border-slate-800/80 hover:border-slate-700 flex items-center gap-3 transition-colors group"
                 >
                   <div class="w-8 h-8 rounded-lg bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 group-hover:scale-105 transition-transform flex-shrink-0">
@@ -478,6 +481,22 @@
                   </div>
                 </button>
 
+                <!-- Modo de Exibição (Automático / Mobile / Desktop) -->
+                <div class="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2">
+                  <div class="flex items-center justify-between text-[11px]">
+                    <span class="font-semibold text-slate-200 flex items-center gap-1.5">
+                      <i data-lucide="smartphone" class="w-3.5 h-3.5 text-amber-400"></i>
+                      <span>Modo de Exibição</span>
+                    </span>
+                    <span class="text-[10px] font-mono text-slate-400">{{ mobileModePref === 'auto' ? 'Auto' : (mobileModePref === 'mobile' ? 'Mobile' : 'Desktop') }}</span>
+                  </div>
+                  <div class="grid grid-cols-3 gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800">
+                    <button type="button" @click="setMobileModePref('auto')" :class="mobileModePref === 'auto' ? 'bg-indigo-600 text-white font-bold' : 'text-slate-400 hover:text-white'" class="py-1.5 rounded-md text-[11px] transition-colors cursor-pointer">Auto</button>
+                    <button type="button" @click="setMobileModePref('mobile')" :class="mobileModePref === 'mobile' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-white'" class="py-1.5 rounded-md text-[11px] transition-colors cursor-pointer">Mobile</button>
+                    <button type="button" @click="setMobileModePref('desktop')" :class="mobileModePref === 'desktop' ? 'bg-indigo-600 text-white font-bold' : 'text-slate-400 hover:text-white'" class="py-1.5 rounded-md text-[11px] transition-colors cursor-pointer">Desktop</button>
+                  </div>
+                </div>
+
                 <!-- Limpar Lista (se houver jogos) -->
                 <button 
                   v-if="games.length > 0"
@@ -502,8 +521,8 @@
       </div>
     </header>
 
-    <!-- Quick Stats Bar (Visível em telas < 2xl para manter o header 100% limpo e respirável) -->
-    <div class="2xl:hidden bg-[#0d0f17] border-b border-slate-800/70 px-3 sm:px-6 py-2 overflow-x-auto scrollbar-none">
+    <!-- Quick Stats Bar (Visível em tablets/desktop < 2xl; oculto no Modo Mobile para liberar tela vertical) -->
+    <div v-if="!isMobileMode" class="hidden md:block 2xl:hidden bg-[#0d0f17] border-b border-slate-800/70 px-3 sm:px-6 py-2 overflow-x-auto scrollbar-none">
       <div class="flex items-center gap-2 min-w-max text-xs select-none">
         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-900/90 border border-slate-800 text-slate-300">
           <i data-lucide="trophy" class="w-3.5 h-3.5 text-emerald-400"></i>
@@ -511,7 +530,7 @@
           <strong class="text-white font-mono font-bold">{{ stats.totalFinished }}</strong>
         </span>
         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-900/90 border border-slate-800 text-slate-300">
-          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
           <span>Jogando:</span>
           <strong class="text-white font-mono font-bold">{{ stats.totalPlaying }}</strong>
         </span>
@@ -585,7 +604,7 @@
               <div class="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
                 <i data-lucide="plus-circle" class="w-5 h-5"></i>
               </div>
-              <h3 class="font-heading font-bold text-lg text-white">Cadastrar Jogo</h3>
+              <h2 class="font-heading font-bold text-lg text-white">Cadastrar Jogo</h2>
               <p class="text-xs text-slate-400 leading-relaxed">
                 Adicione o título que você está jogando agora ou um jogo que já finalizou.
               </p>
@@ -614,7 +633,7 @@
               <div class="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
                 <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
               </div>
-              <h3 class="font-heading font-bold text-lg text-white">Importar CSV</h3>
+              <h2 class="font-heading font-bold text-lg text-white">Importar CSV</h2>
               <p class="text-xs text-slate-400 leading-relaxed">
                 Importe sua planilha existente no formato padrão com 8 colunas e tempo em <strong class="text-cyan-300 font-mono">xx:xx:xx</strong>.
               </p>
@@ -637,7 +656,7 @@
               <div class="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
                 <i data-lucide="layers" class="w-5 h-5"></i>
               </div>
-              <h3 class="font-heading font-bold text-lg text-white">Carregar Exemplos</h3>
+              <h2 class="font-heading font-bold text-lg text-white">Carregar Exemplos</h2>
               <p class="text-xs text-slate-400 leading-relaxed">
                 Preencha com uma coleção de exemplo para testar todas as telas, gráficos e filtros.
               </p>
@@ -693,7 +712,7 @@
         <div class="flex items-center justify-between flex-wrap gap-2.5">
           
           <!-- Seletor de Abas Hero (Jogando Agora, Jogos Zerados, Backlog) -->
-          <div class="flex items-center gap-1 sm:gap-1.5 bg-slate-900/90 p-1 rounded-2xl border border-slate-800/80 shadow-sm w-full sm:w-auto overflow-x-auto">
+          <div class="hero-tabs-bar flex items-center gap-1 sm:gap-1.5 bg-slate-900/90 p-1 rounded-2xl border border-slate-800/80 shadow-sm w-full sm:w-auto overflow-x-auto">
             <!-- 1. Aba Jogando Agora -->
             <button 
               type="button" 
@@ -708,7 +727,7 @@
               class="flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs transition-all cursor-pointer select-none flex-1 sm:flex-initial whitespace-nowrap"
               title="Ver jogos em andamento no momento (ou arraste um jogo para cá para Jogar Agora)"
             >
-              <span class="w-2 h-2 rounded-full bg-emerald-400" :class="{ 'animate-pulse': heroTab === 'nowPlaying' }"></span>
+              <span class="w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0"></span>
               <span>Jogando</span>
               <span 
                 class="text-[10px] font-mono px-1.5 py-0.2 rounded-full" 
@@ -766,13 +785,13 @@
 
           <!-- Toolbar Quando heroTab === 'nowPlaying' -->
           <div v-if="heroTab === 'nowPlaying'" class="flex items-center gap-2 flex-wrap">
-            <!-- 1. Seletor de Formato: Grade vs Tabela -->
+            <!-- 1. Seletor de Formato: Grade vs Lista -->
             <div class="flex items-center gap-1 bg-slate-900/90 p-1 rounded-xl border border-slate-800 shadow-sm">
               <button 
                 type="button"
                 @click="setNowPlayingLayout('grid')" 
                 :class="nowPlayingLayout === 'grid' ? 'bg-indigo-600 text-white font-semibold shadow-sm' : 'text-slate-400 hover:text-white'"
-                class="px-2.5 py-1 rounded-lg text-xs flex items-center gap-1.5 transition-all cursor-pointer"
+                class="mobile-toolbar-btn px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5 transition-all cursor-pointer"
                 title="Visualização em Grade de Cards"
                 aria-label="Visualização em Grade"
               >
@@ -783,12 +802,12 @@
                 type="button"
                 @click="setNowPlayingLayout('table')" 
                 :class="nowPlayingLayout === 'table' ? 'bg-indigo-600 text-white font-semibold shadow-sm' : 'text-slate-400 hover:text-white'"
-                class="px-2.5 py-1 rounded-lg text-xs flex items-center gap-1.5 transition-all cursor-pointer"
-                title="Visualização em Tabela / Lista Detalhada"
-                aria-label="Visualização em Tabela"
+                class="mobile-toolbar-btn px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5 transition-all cursor-pointer"
+                title="Visualização em Lista / Tabela Detalhada"
+                aria-label="Visualização em Lista"
               >
                 <i data-lucide="list" class="w-3.5 h-3.5"></i>
-                <span>Tabela</span>
+                <span>{{ isMobileMode ? 'Lista' : 'Tabela' }}</span>
               </button>
             </div>
 
@@ -798,29 +817,29 @@
                 type="button"
                 @click="setNowPlayingViewMode('shelves')" 
                 :class="nowPlayingViewMode === 'shelves' ? 'bg-indigo-600/30 text-indigo-300 font-semibold border border-indigo-500/40' : 'text-slate-400 hover:text-white border border-transparent'"
-                class="px-2 py-1 rounded-lg text-xs flex items-center gap-1 transition-all cursor-pointer"
+                class="mobile-toolbar-btn px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5 transition-all cursor-pointer"
                 title="Organizado em Prateleiras por Categoria"
                 aria-label="Modo Prateleiras"
               >
                 <i data-lucide="layers" class="w-3.5 h-3.5"></i>
-                <span class="hidden md:inline">Prateleiras</span>
+                <span>Prateleiras</span>
               </button>
               <button 
                 type="button"
                 @click="setNowPlayingViewMode('unified')" 
                 :class="nowPlayingViewMode === 'unified' ? 'bg-indigo-600/30 text-indigo-300 font-semibold border border-indigo-500/40' : 'text-slate-400 hover:text-white border border-transparent'"
-                class="px-2 py-1 rounded-lg text-xs flex items-center gap-1 transition-all cursor-pointer"
+                class="mobile-toolbar-btn px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5 transition-all cursor-pointer"
                 title="Visão Unificada (Todos Juntos)"
                 aria-label="Modo Todos Juntos"
               >
                 <i data-lucide="grid" class="w-3.5 h-3.5"></i>
-                <span class="hidden md:inline">Todos</span>
+                <span>Todos</span>
               </button>
             </div>
 
-            <!-- 3. Botão Principal: Adicionar Jogo em Andamento -->
+            <!-- 3. Botão Principal: Adicionar Jogo em Andamento (Desktop; no Mobile há botão + central) -->
             <button 
-              v-if="!isPublicViewMode"
+              v-if="!isPublicViewMode && !isMobileMode"
               type="button" 
               @click="openAddGame('Jogando')" 
               class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-all flex items-center gap-1.5 shadow-sm active:scale-95 cursor-pointer"
@@ -836,18 +855,18 @@
               <button 
                 type="button" 
                 @click.stop="toggleNowPlayingMenu" 
-                class="px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white text-xs font-semibold transition-all flex items-center gap-1.5 shadow-sm active:scale-95 cursor-pointer select-none"
+                class="mobile-toolbar-btn px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 text-slate-200 hover:text-white text-xs font-semibold transition-all flex items-center gap-1.5 shadow-sm active:scale-95 cursor-pointer select-none"
                 title="Mais opções e configurações do Jogando Agora"
-                aria-label="Mais opções do Jogando Agora"
+                aria-label="Ferramentas do Jogando Agora"
                 :aria-expanded="isNowPlayingMenuOpen ? 'true' : 'false'"
               >
-                <i data-lucide="more-horizontal" class="w-4 h-4 text-slate-400"></i>
-                <span class="inline sm:inline">Opções</span>
+                <i data-lucide="sliders-horizontal" class="w-4 h-4 text-slate-300"></i>
+                <span>Foco</span>
               </button>
 
-              <!-- Dropdown de Opções Secundárias -->
+              <!-- Dropdown de Opções Secundárias (Desktop; no Mobile abre como Bottom Sheet) -->
               <div 
-                v-if="isNowPlayingMenuOpen" 
+                v-if="isNowPlayingMenuOpen && !isMobileMode" 
                 class="absolute right-0 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-2xl bg-[#12141c]/95 border border-slate-700/80 shadow-2xl backdrop-blur-md p-2.5 z-50 animate-in fade-in zoom-in-95 duration-150 space-y-1.5 text-xs select-none"
                 @click.stop
               >
@@ -919,7 +938,7 @@
                       @click="resetCardZoom" 
                       class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 hover:text-white border border-slate-700/60 transition-colors cursor-pointer"
                     >
-                      Reset
+                      Padrão
                     </button>
                   </div>
                   <div class="flex items-center gap-2">
@@ -953,9 +972,9 @@
               <span class="hidden sm:inline">Compartilhar</span>
             </button>
 
-            <!-- Botão Novo Jogo Zerado -->
+            <!-- Botão Novo Jogo Zerado (Desktop; no Mobile usa o botão + central) -->
             <button 
-              v-if="!isPublicViewMode"
+              v-if="!isPublicViewMode && !isMobileMode"
               type="button" 
               @click="openAddGame('Zerado')" 
               class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-all flex items-center gap-1.5 shadow-sm active:scale-95 cursor-pointer"
@@ -968,13 +987,13 @@
 
           <!-- Toolbar Quando heroTab === 'backlog' -->
           <div v-else-if="heroTab === 'backlog'" class="flex items-center gap-2 flex-wrap">
-            <!-- Seletor de Formato: Grade vs Tabela -->
+            <!-- Seletor de Formato: Grade vs Lista -->
             <div class="flex items-center gap-1 bg-slate-900/90 p-1 rounded-xl border border-slate-800 shadow-sm">
               <button 
                 type="button"
                 @click="setBacklogLayout('grid')" 
-                :class="backlogLayout === 'grid' ? 'bg-amber-600 text-white font-semibold shadow-sm' : 'text-slate-400 hover:text-white'"
-                class="px-2.5 py-1 rounded-lg text-xs flex items-center gap-1.5 transition-all cursor-pointer"
+                :class="backlogLayout === 'grid' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-white'"
+                class="mobile-toolbar-btn px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5 transition-all cursor-pointer"
                 title="Visualização em Grade de Cards"
               >
                 <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
@@ -983,12 +1002,12 @@
               <button 
                 type="button"
                 @click="setBacklogLayout('table')" 
-                :class="backlogLayout === 'table' ? 'bg-amber-600 text-white font-semibold shadow-sm' : 'text-slate-400 hover:text-white'"
-                class="px-2.5 py-1 rounded-lg text-xs flex items-center gap-1.5 transition-all cursor-pointer"
-                title="Visualização em Tabela / Lista Detalhada"
+                :class="backlogLayout === 'table' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-400 hover:text-white'"
+                class="mobile-toolbar-btn px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5 transition-all cursor-pointer"
+                title="Visualização em Lista / Tabela Detalhada"
               >
                 <i data-lucide="list" class="w-3.5 h-3.5"></i>
-                <span>Tabela</span>
+                <span>{{ isMobileMode ? 'Lista' : 'Tabela' }}</span>
               </button>
             </div>
 
@@ -1027,7 +1046,7 @@
               type="button" 
               @click="syncAllBacklogHltb"
               :disabled="isBacklogHltbSyncing"
-              class="px-3 py-1.5 rounded-xl bg-amber-600/20 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/40 text-xs font-semibold transition-all flex items-center gap-1.5 shadow-sm active:scale-95 disabled:opacity-50 cursor-pointer"
+              class="mobile-toolbar-btn px-3 py-1.5 rounded-xl bg-amber-600/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 text-xs font-semibold transition-all flex items-center gap-1.5 shadow-sm active:scale-95 disabled:opacity-50 cursor-pointer"
               title="Consultar tempos estimados no HowLongToBeat para todos os jogos do backlog"
             >
               <span v-if="isBacklogHltbSyncing" key="hltb-sync-spin" class="inline-flex items-center">
@@ -1040,9 +1059,9 @@
               <span class="sm:hidden">HLTB</span>
             </button>
 
-            <!-- Botão Adicionar ao Backlog -->
+            <!-- Botão Adicionar ao Backlog (Desktop; no Mobile usa o botão + central) -->
             <button 
-              v-if="!isPublicViewMode"
+              v-if="!isPublicViewMode && !isMobileMode"
               type="button" 
               @click="openAddGame('Backlog')" 
               class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold transition-all flex items-center gap-1.5 shadow-sm active:scale-95"
@@ -1060,7 +1079,7 @@
         <div v-if="heroTab === 'nowPlaying'" class="space-y-4">
 
           <!-- Dica de Arraste / Reordenação -->
-          <div v-if="nowPlayingGames.length > 1 && !isPublicViewMode" class="flex items-center justify-between text-[11px] text-slate-500 font-medium px-1">
+          <div v-if="nowPlayingGames.length > 1 && !isPublicViewMode" class="desktop-drag-hint flex items-center justify-between text-[11px] text-slate-400 font-medium px-1">
           <span class="flex items-center gap-1.5">
             <i data-lucide="move" class="w-3.5 h-3.5 text-slate-400"></i>
             <span>{{ playingCategories.length > 0 && nowPlayingViewMode === 'shelves' ? 'Arraste os jogos para mover entre prateleiras ou reordenar' : 'Arraste os cards para ordenar sua lista de foco' }}</span>
@@ -1265,7 +1284,7 @@
 
                   <div v-if="!isPublicViewMode" class="list-row-buttons">
                     <!-- Botões Subir/Descer Posição -->
-                    <div v-if="shelf.games.length > 1" class="hidden md:flex items-center gap-0.5 text-slate-400">
+                    <div v-if="shelf.games.length > 1" class="flex mobile-reorder-controls items-center gap-1 text-slate-400">
                       <button 
                         @click="moveNowPlayingGame(game.id, -1)" 
                         :disabled="index === 0"
@@ -1386,8 +1405,8 @@
                     </button>
                   </div>
 
-                  <!-- Tag Status Jogando / Rejogando / Zerado (Top-Right) -->
-                  <div class="absolute top-2 right-2 z-10">
+                  <!-- Tag Status Jogando / Rejogando / Zerado (Top-Right — oculto no mobile para não colidir com Prioridade e botão ⋮) -->
+                  <div class="mobile-redundant-status-badge absolute top-2 right-2 z-10">
                     <div 
                       v-if="game.status === 'Zerado'"
                       class="px-1.5 py-0.5 rounded-lg text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 backdrop-blur-md shadow-sm flex items-center gap-1 badge-tag"
@@ -1407,13 +1426,24 @@
                       v-else
                       class="px-1.5 py-0.5 rounded-lg text-[9px] font-bold bg-green-500/20 text-green-300 border border-green-500/40 backdrop-blur-md shadow-sm flex items-center gap-1 badge-tag"
                     >
-                      <span class="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse"></span>
+                      <span class="w-1.5 h-1.5 rounded-full bg-green-400"></span>
                       <span>Jogando</span>
                     </div>
                   </div>
 
                   <!-- Quick Hover Action Overlay -->
-                  <div v-if="!isPublicViewMode" class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 p-1.5 z-20">
+                  <!-- Botão de Ações Mobile (substitui hover-only em telas touch) -->
+                  <button
+                    v-if="isMobileMode && !isPublicViewMode"
+                    type="button"
+                    @click.stop="openMobileGameActions(game)"
+                    class="mobile-card-more-btn absolute top-2 right-2 z-20 cursor-pointer"
+                    :aria-label="'Ações para ' + game.title"
+                    title="Mais ações do jogo"
+                  >
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/></svg>
+                  </button>
+                  <div v-if="!isPublicViewMode" class="desktop-hover-overlay absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 p-1.5 z-20">
                     <button 
                       @click.stop="cycleGamePriority(game)" 
                       :title="game.priority ? 'Prioridade atual: ' + getPriorityMeta(game.priority)?.shortLabel + ' (Clique para alternar)' : 'Definir nível de prioridade'"
@@ -1777,7 +1807,7 @@
               <!-- Ações da Linha (Apenas Modo Dono) -->
               <div v-if="!isPublicViewMode" class="list-row-buttons">
                 <!-- Botões Subir/Descer Posição -->
-                <div v-if="nowPlayingGames.length > 1" class="hidden md:flex items-center gap-0.5 text-slate-400">
+                <div v-if="nowPlayingGames.length > 1" class="flex mobile-reorder-controls items-center gap-1 text-slate-400">
                   <button 
                     @click="moveNowPlayingGame(game.id, -1)" 
                     :disabled="index === 0"
@@ -1898,8 +1928,8 @@
                 </button>
               </div>
 
-              <!-- Tag Status Jogando / Rejogando / Zerado (Top-Right) -->
-              <div class="absolute top-2 right-2 z-10">
+              <!-- Tag Status Jogando / Rejogando / Zerado (Top-Right — oculto no mobile para não colidir com Prioridade e botão ⋮) -->
+              <div class="mobile-redundant-status-badge absolute top-2 right-2 z-10">
                 <div 
                   v-if="game.status === 'Zerado'"
                   class="px-1.5 py-0.5 rounded-lg text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 backdrop-blur-md shadow-sm flex items-center gap-1 badge-tag"
@@ -1919,13 +1949,24 @@
                   v-else
                   class="px-1.5 py-0.5 rounded-lg text-[9px] font-bold bg-green-500/20 text-green-300 border border-green-500/40 backdrop-blur-md shadow-sm flex items-center gap-1 badge-tag"
                 >
-                  <span class="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse"></span>
+                  <span class="w-1.5 h-1.5 rounded-full bg-green-400"></span>
                   <span>Jogando</span>
                 </div>
               </div>
 
               <!-- Quick Hover Action Overlay (Prioridade / Editar / Excluir) -->
-              <div v-if="!isPublicViewMode" class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 p-1.5 z-20">
+              <!-- Botão de Ações Mobile (substitui hover-only em telas touch) -->
+              <button
+                v-if="isMobileMode && !isPublicViewMode"
+                type="button"
+                @click.stop="openMobileGameActions(game)"
+                class="mobile-card-more-btn absolute top-2 right-2 z-20 cursor-pointer"
+                :aria-label="'Ações para ' + game.title"
+                title="Mais ações do jogo"
+              >
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/></svg>
+              </button>
+              <div v-if="!isPublicViewMode" class="desktop-hover-overlay absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 p-1.5 z-20">
                 <button 
                   @click.stop="cycleGamePriority(game)" 
                   :title="game.priority ? 'Prioridade atual: ' + getPriorityMeta(game.priority)?.shortLabel + ' (Clique para alternar)' : 'Definir nível de prioridade'"
@@ -2157,7 +2198,7 @@
 
           <!-- Barra Resumo do Backlog & Dica de Arraste -->
           <div class="flex items-center justify-between flex-wrap gap-2 text-[11px] text-slate-400 px-1">
-            <span v-if="!isPublicViewMode" class="flex items-center gap-1.5 font-medium">
+            <span v-if="!isPublicViewMode" class="desktop-drag-hint flex items-center gap-1.5 font-medium">
               <i data-lucide="move" class="w-3.5 h-3.5 text-amber-400"></i>
               <span>Arraste os cards para priorizar sua fila de jogos no Backlog</span>
             </span>
@@ -2311,7 +2352,7 @@
                       title="Buscar estimativa no HowLongToBeat"
                     >
                       <i data-lucide="timer" class="w-3 h-3"></i>
-                      <span>Buscar HLTB</span>
+                      <span class="hltb-touch-btn inline-flex items-center">Buscar HLTB</span>
                     </button>
                     <span v-else class="text-slate-600 font-mono text-xs">-</span>
                   </div>
@@ -2331,7 +2372,7 @@
                   </button>
 
                   <!-- Reordenação Rápida -->
-                  <div v-if="backlogGames.length > 1" class="hidden md:flex items-center gap-0.5 text-slate-400">
+                  <div v-if="backlogGames.length > 1" class="flex mobile-reorder-controls items-center gap-1 text-slate-400">
                     <button 
                       @click="moveBacklogGame(game.id, -1)" 
                       :disabled="index === 0"
@@ -2427,8 +2468,8 @@
                   </button>
                 </div>
 
-                <!-- Tag Status Backlog / Platina 100% (Top-Right) -->
-                <div class="absolute top-2 right-2 z-10 flex items-center gap-1">
+                <!-- Tag Status Backlog / Platina 100% (Top-Right — oculto no mobile para não colidir com Prioridade e botão ⋮) -->
+                <div class="mobile-redundant-status-badge absolute top-2 right-2 z-10 flex items-center gap-1">
                   <div 
                     v-if="game.isPlatinum || game.completionCondition === 'Platinado/Perfeitos'" 
                     class="px-1.5 py-0.5 rounded-lg text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 backdrop-blur-md shadow-sm flex items-center gap-1 badge-tag"
@@ -2448,7 +2489,18 @@
                 </div>
 
                 <!-- Quick Hover Action Overlay (HLTB / Prioridade / Editar / Excluir) -->
-                <div v-if="!isPublicViewMode" class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 p-1.5 z-20" @click.stop>
+                <!-- Botão de Ações Mobile (substitui hover-only em telas touch) -->
+                <button
+                  v-if="isMobileMode && !isPublicViewMode"
+                  type="button"
+                  @click.stop="openMobileGameActions(game)"
+                  class="mobile-card-more-btn absolute top-2 right-2 z-20 cursor-pointer"
+                  :aria-label="'Ações para ' + game.title"
+                  title="Mais ações do jogo"
+                >
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/></svg>
+                </button>
+                <div v-if="!isPublicViewMode" class="desktop-hover-overlay absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 p-1.5 z-20" @click.stop>
                   <button 
                     @click="fetchHltbForBacklogGame(game)" 
                     class="p-1.5 sm:p-2 rounded-xl bg-slate-800 hover:bg-amber-600 text-amber-300 hover:text-white transition-all transform translate-y-2 group-hover:translate-y-0 shadow-md cursor-pointer"
@@ -2538,7 +2590,7 @@
                       class="inline-flex items-center gap-1 text-amber-400/80 hover:text-amber-300 font-mono text-[10px] hover:underline cursor-pointer"
                     >
                       <i data-lucide="timer" class="w-2.5 h-2.5"></i>
-                      <span>Buscar HLTB</span>
+                      <span class="hltb-touch-btn inline-flex items-center">Buscar HLTB</span>
                     </button>
                     <span v-else class="text-slate-600 font-mono text-[10px]">-</span>
                   </div>
@@ -2722,15 +2774,15 @@
             <div>
               <h2 class="font-heading font-extrabold text-2xl sm:text-3xl text-white tracking-tight flex items-center gap-3">
                 <span>Biblioteca de Jogos Zerados</span>
-                <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 whitespace-nowrap flex-shrink-0">
                   {{ finishedGames.length }} {{ finishedGames.length === 1 ? 'título' : 'títulos' }}
                 </span>
               </h2>
               <p class="text-xs sm:text-sm text-slate-400">Histórico completo de jogos finalizados, platinas e avaliações.</p>
             </div>
 
-            <!-- Botão de Abertura do Menu Colapsável "Visão e busca" -->
-            <div class="flex items-center gap-2 self-start sm:self-auto">
+            <!-- Botão de Abertura do Menu Colapsável "Visão e busca" (Desktop) -->
+            <div v-if="!isMobileMode" class="flex items-center gap-2 self-start sm:self-auto">
               <button 
                 type="button"
                 @click="toggleZeradosControls"
@@ -2755,9 +2807,95 @@
           </div>
 
           <!-- ============================================================
-               NICHO COLAPSÁVEL: VISÃO, BUSCA, FILTROS, ANOS E ESTATÍSTICAS
+               BARRA MOBILE DE ZERADOS (BUSCA FULL-WIDTH + ANOS + FILTROS)
+               ============================================================ -->
+          <div v-if="isMobileMode" class="space-y-3">
+            <!-- Linha 1: Busca 100% da largura (zero truncamento mesmo em 360px) -->
+            <div class="relative w-full">
+              <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"></i>
+              <input
+                id="zerados-search-input-mobile"
+                type="search"
+                v-model="searchQuery"
+                placeholder="Buscar jogo, plataforma ou gênero..."
+                aria-label="Buscar jogo zerado"
+                class="w-full pl-10 pr-11 py-2.5 bg-slate-900 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-400 focus:outline-none focus:border-indigo-500 transition-colors"
+              />
+              <button
+                v-if="searchQuery"
+                type="button"
+                @click="searchQuery = ''"
+                aria-label="Limpar busca"
+                class="mobile-touch-target absolute right-0 top-1/2 -translate-y-1/2 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer"
+              >
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <!-- Linha 2: Pills de Anos com Fade Lateral (sempre visíveis quando há anos) -->
+            <div v-if="yearlyStatsList.length > 0" class="mobile-scroll-fade-wrap">
+              <div class="flex items-center gap-2 overflow-x-auto pb-1 pr-8 scrollbar-none">
+                <button
+                  v-for="yItem in yearlyStatsList"
+                  :key="'mob-y-' + yItem.year"
+                  type="button"
+                  @click="currentGrouping = 'year'; selectYearTab(yItem.year)"
+                  :class="currentGrouping === 'year' && selectedYearTab === yItem.year ? 'bg-indigo-600 text-white font-bold border-indigo-400 shadow-sm' : 'bg-slate-900/90 text-slate-300 border-slate-800'"
+                  class="min-h-[44px] flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs border transition-all whitespace-nowrap flex-shrink-0 cursor-pointer"
+                >
+                  <span>{{ yItem.year }}</span>
+                  <span class="px-1.5 py-0.5 rounded-full text-[11px] font-mono font-bold" :class="currentGrouping === 'year' && selectedYearTab === yItem.year ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-300'">
+                    {{ yItem.totalGames }}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  @click="currentGrouping = 'year'; selectYearTab('ALL')"
+                  :class="selectedYearTab === 'ALL' || currentGrouping === 'all' ? 'bg-indigo-600 text-white font-bold border-indigo-400 shadow-sm' : 'bg-slate-900/90 text-slate-300 border-slate-800'"
+                  class="min-h-[44px] flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs border transition-all whitespace-nowrap flex-shrink-0 cursor-pointer"
+                >
+                  <span>Todos</span>
+                  <span class="px-1.5 py-0.5 rounded-full text-[11px] font-mono font-bold" :class="selectedYearTab === 'ALL' || currentGrouping === 'all' ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-300'">
+                    {{ finishedGames.length }}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Linha 3: Botão Filtros (Bottom Sheet) + Resumo compacto + Alternador Grade/Lista -->
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-2 min-w-0">
+                <button
+                  type="button"
+                  @click="openZeradosFilterSheet"
+                  class="min-h-[44px] px-3.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer flex-shrink-0 active:scale-95"
+                  :class="activeFiltersCount > 0 ? 'bg-indigo-600 text-white border-indigo-400 shadow-sm' : 'bg-slate-900 text-slate-200 border-slate-700/80 hover:bg-slate-800'"
+                  aria-label="Abrir filtros e ordenação"
+                >
+                  <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+                  <span>Filtros</span>
+                  <span v-if="activeFiltersCount > 0" class="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black leading-none">{{ activeFiltersCount }}</span>
+                </button>
+                <button v-if="activeFiltersCount > 0 || searchQuery" type="button" @click="resetAllFilters" class="min-h-[44px] px-2 text-amber-300 underline font-semibold cursor-pointer whitespace-nowrap">Limpar</button>
+              </div>
+              <div class="flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800 flex-shrink-0">
+                <button type="button" @click="currentLayout = 'grid'" :class="currentLayout === 'grid' ? 'bg-indigo-600 text-white font-semibold' : 'text-slate-400'" class="min-h-[40px] px-3 rounded-lg text-xs flex items-center gap-1 cursor-pointer" aria-label="Grade">
+                  <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
+                  <span>Grade</span>
+                </button>
+                <button type="button" @click="currentLayout = 'table'" :class="currentLayout === 'table' ? 'bg-indigo-600 text-white font-semibold' : 'text-slate-400'" class="min-h-[40px] px-3 rounded-lg text-xs flex items-center gap-1 cursor-pointer" aria-label="Lista">
+                  <i data-lucide="list" class="w-3.5 h-3.5"></i>
+                  <span>Lista</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- ============================================================
+               NICHO COLAPSÁVEL (DESKTOP): VISÃO, BUSCA, FILTROS, ANOS E ESTATÍSTICAS
                ============================================================ -->
           <div 
+            v-if="!isMobileMode"
             v-show="isZeradosControlsOpen" 
             class="space-y-4 animate-in fade-in duration-200"
           >
@@ -2769,11 +2907,12 @@
             <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 sm:gap-3">
               
               <!-- Busca por Texto + Ordenação + Botão Toggle de Filtros -->
-              <div class="flex items-center gap-2 flex-1 min-w-0">
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1 min-w-0">
                 <!-- Campo de Busca -->
-                <div class="relative flex-1 min-w-[150px] sm:min-w-[220px]">
+                <div class="relative flex-1 min-w-[180px] sm:min-w-[220px]">
                   <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
                   <input 
+                    id="zerados-search-input"
                     type="text" 
                     v-model="searchQuery" 
                     placeholder="Buscar jogo, plataforma, gênero, ano..."
@@ -3446,7 +3585,18 @@
               </div>
 
               <!-- Quick Hover Action Overlay -->
-              <div v-if="!isPublicViewMode" class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 p-2 z-20">
+              <!-- Botão de Ações Mobile (substitui hover-only em telas touch) -->
+              <button
+                v-if="isMobileMode && !isPublicViewMode"
+                type="button"
+                @click.stop="openMobileGameActions(game)"
+                class="mobile-card-more-btn absolute bottom-2 right-2 z-20 cursor-pointer"
+                :aria-label="'Ações para ' + game.title"
+                title="Mais ações do jogo"
+              >
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/></svg>
+              </button>
+              <div v-if="!isPublicViewMode" class="desktop-hover-overlay absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 p-2 z-20">
                 <button 
                   @click.stop="toggleNowPlayingStatus(game)" 
                   :title="game.isNowPlaying ? 'Remover de Jogando Agora' : 'Incluir no Jogando Agora'"
@@ -3574,7 +3724,7 @@
                 </div>
 
                 <!-- Data Zerado, Ano e Tempo de Jogo -->
-                <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-800/60 font-mono">
+                <div class="game-card-meta-footer flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-800/60 font-mono">
                   <span v-if="isGameReleaseDateOnly(game)" class="flex items-center gap-1 truncate text-rose-400 font-semibold" :title="'Data de zerado não informada (Ano de Lançamento: ' + (game.completionYear || '-') + ')'">
                     <i data-lucide="sparkles" class="w-3 h-3 text-rose-400 flex-shrink-0"></i>
                     <span>{{ game.completionYear || '-' }}</span>
@@ -4033,7 +4183,7 @@
                 <div class="min-w-0 flex-1 space-y-1">
                   <!-- Título + Badges de Destaque -->
                   <div class="flex items-center gap-1.5 flex-wrap">
-                    <strong class="text-white font-bold text-xs truncate max-w-[170px] sm:max-w-xs block">
+                    <strong class="zerados-compact-title text-white font-bold text-xs truncate max-w-[170px] sm:max-w-xs block">
                       {{ game.title }}
                     </strong>
                     <!-- Platina -->
@@ -4104,22 +4254,16 @@
                   {{ game.rating }}/10
                 </div>
 
-                <!-- Ações Rápidas (Modo Dono) -->
-                <div v-if="!isPublicViewMode" class="flex items-center gap-0.5">
-                  <button 
-                    @click="toggleNowPlayingStatus(game)" 
-                    :title="game.isNowPlaying ? 'Remover de Jogando Agora' : 'Incluir no Jogando Agora'"
-                    :class="game.isNowPlaying ? 'text-indigo-400 bg-indigo-950/60 border border-indigo-500/40' : 'text-slate-400 hover:text-white'"
-                    class="p-1.5 rounded-lg transition-colors cursor-pointer"
+                <!-- Ações Rápidas Mobile (44x44px — Detalhes, Editar, Jogando Agora e Excluir) -->
+                <div v-if="!isPublicViewMode" class="flex items-center">
+                  <button
+                    type="button"
+                    @click.stop="openMobileGameActions(game)"
+                    :aria-label="'Ações para ' + game.title"
+                    title="Mais ações (Editar, Jogando Agora, Excluir)"
+                    class="mobile-touch-target w-11 h-11 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-200 flex items-center justify-center transition-colors cursor-pointer active:scale-95"
                   >
-                    <i data-lucide="gamepad-2" class="w-3.5 h-3.5"></i>
-                  </button>
-                  <button 
-                    @click="openEditGame(game)" 
-                    title="Editar Jogo"
-                    class="p-1.5 rounded-lg text-slate-400 hover:text-white transition-colors cursor-pointer"
-                  >
-                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/></svg>
                   </button>
                 </div>
               </div>
@@ -4212,7 +4356,18 @@
                   </div>
 
                   <!-- Quick Hover Action Overlay -->
-                  <div v-if="!isPublicViewMode" class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 p-2 z-20">
+                  <!-- Botão de Ações Mobile (substitui hover-only em telas touch) -->
+                  <button
+                    v-if="isMobileMode && !isPublicViewMode"
+                    type="button"
+                    @click.stop="openMobileGameActions(game)"
+                    class="mobile-card-more-btn absolute bottom-2 right-2 z-20 cursor-pointer"
+                    :aria-label="'Ações para ' + game.title"
+                    title="Mais ações do jogo"
+                  >
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/></svg>
+                  </button>
+                  <div v-if="!isPublicViewMode" class="desktop-hover-overlay absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 p-2 z-20">
                     <button 
                       @click.stop="toggleNowPlayingStatus(game)" 
                       :title="game.isNowPlaying ? 'Remover de Jogando Agora' : 'Incluir no Jogando Agora'"
@@ -4336,7 +4491,7 @@
                       </span>
                     </div>
 
-                    <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-800/60 font-mono">
+                    <div class="game-card-meta-footer flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-800/60 font-mono">
                       <span v-if="isGameReleaseDateOnly(game)" class="flex items-center gap-1 truncate text-rose-400 font-semibold" :title="'Data de zerado não informada (Ano de Lançamento: ' + (game.completionYear || '-') + ')'">
                         <i data-lucide="sparkles" class="w-3 h-3 text-rose-400 flex-shrink-0"></i>
                         <span>{{ game.completionYear || '-' }}</span>
@@ -4793,7 +4948,7 @@
                     <div class="min-w-0 flex-1 space-y-1">
                       <!-- Título + Badges de Destaque -->
                       <div class="flex items-center gap-1.5 flex-wrap">
-                        <strong class="text-white font-bold text-xs truncate max-w-[170px] sm:max-w-xs block">
+                        <strong class="zerados-compact-title text-white font-bold text-xs truncate max-w-[170px] sm:max-w-xs block">
                           {{ game.title }}
                         </strong>
                         <!-- Platina -->
@@ -4865,22 +5020,16 @@
                       {{ game.rating }}/10
                     </div>
 
-                    <!-- Ações Rápidas (Modo Dono) -->
-                    <div v-if="!isPublicViewMode" class="flex items-center gap-0.5">
-                      <button 
-                        @click="toggleNowPlayingStatus(game)" 
-                        :title="game.isNowPlaying ? 'Remover de Jogando Agora' : 'Incluir no Jogando Agora'"
-                        :class="game.isNowPlaying ? 'text-indigo-400 bg-indigo-950/60 border border-indigo-500/40' : 'text-slate-400 hover:text-white'"
-                        class="p-1.5 rounded-lg transition-colors cursor-pointer"
+                    <!-- Ações Rápidas Mobile (44x44px — Detalhes, Editar, Jogando Agora e Excluir) -->
+                    <div v-if="!isPublicViewMode" class="flex items-center">
+                      <button
+                        type="button"
+                        @click.stop="openMobileGameActions(game)"
+                        :aria-label="'Ações para ' + game.title"
+                        title="Mais ações (Editar, Jogando Agora, Excluir)"
+                        class="mobile-touch-target w-11 h-11 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-200 flex items-center justify-center transition-colors cursor-pointer active:scale-95"
                       >
-                        <i data-lucide="gamepad-2" class="w-3.5 h-3.5"></i>
-                      </button>
-                      <button 
-                        @click="openEditGame(game)" 
-                        title="Editar Jogo"
-                        class="p-1.5 rounded-lg text-slate-400 hover:text-white transition-colors cursor-pointer"
-                      >
-                        <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/></svg>
                       </button>
                     </div>
                   </div>
@@ -5004,7 +5153,18 @@
                       </div>
                     </div>
 
-                    <div v-if="!isPublicViewMode" class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 p-2 z-20">
+                    <!-- Botão de Ações Mobile (substitui hover-only em telas touch) -->
+                    <button
+                      v-if="isMobileMode && !isPublicViewMode"
+                      type="button"
+                      @click.stop="openMobileGameActions(game)"
+                      class="mobile-card-more-btn absolute bottom-2 right-2 z-20 cursor-pointer"
+                      :aria-label="'Ações para ' + game.title"
+                      title="Mais ações do jogo"
+                    >
+                      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/></svg>
+                    </button>
+                    <div v-if="!isPublicViewMode" class="desktop-hover-overlay absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 p-2 z-20">
                       <button 
                         @click.stop="toggleNowPlayingStatus(game)" 
                         :title="game.isNowPlaying ? 'Remover de Jogando Agora' : 'Incluir no Jogando Agora'"
@@ -5127,7 +5287,7 @@
                         </span>
                       </div>
 
-                      <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-800/60 font-mono">
+                      <div class="game-card-meta-footer flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-800/60 font-mono">
                         <span v-if="isGameReleaseDateOnly(game)" class="flex items-center gap-1 truncate text-rose-400 font-semibold" :title="'Data de zerado não informada (Ano de Lançamento: ' + (game.completionYear || '-') + ')'">
                           <i data-lucide="sparkles" class="w-3 h-3 text-rose-400 flex-shrink-0"></i>
                           <span>{{ game.completionYear || '-' }}</span>
@@ -5576,7 +5736,7 @@
                       <div class="min-w-0 flex-1 space-y-1">
                         <!-- Título + Badges de Destaque -->
                         <div class="flex items-center gap-1.5 flex-wrap">
-                          <strong class="text-white font-bold text-xs truncate max-w-[170px] sm:max-w-xs block">
+                          <strong class="zerados-compact-title text-white font-bold text-xs truncate max-w-[170px] sm:max-w-xs block">
                             {{ game.title }}
                           </strong>
                           <!-- Platina -->
@@ -5648,22 +5808,16 @@
                         {{ game.rating }}/10
                       </div>
 
-                      <!-- Ações Rápidas (Modo Dono) -->
-                      <div v-if="!isPublicViewMode" class="flex items-center gap-0.5">
-                        <button 
-                          @click="toggleNowPlayingStatus(game)" 
-                          :title="game.isNowPlaying ? 'Remover de Jogando Agora' : 'Incluir no Jogando Agora'"
-                          :class="game.isNowPlaying ? 'text-indigo-400 bg-indigo-950/60 border border-indigo-500/40' : 'text-slate-400 hover:text-white'"
-                          class="p-1.5 rounded-lg transition-colors cursor-pointer"
+                      <!-- Ações Rápidas Mobile (44x44px — Detalhes, Editar, Jogando Agora e Excluir) -->
+                      <div v-if="!isPublicViewMode" class="flex items-center">
+                        <button
+                          type="button"
+                          @click.stop="openMobileGameActions(game)"
+                          :aria-label="'Ações para ' + game.title"
+                          title="Mais ações (Editar, Jogando Agora, Excluir)"
+                          class="mobile-touch-target w-11 h-11 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-200 flex items-center justify-center transition-colors cursor-pointer active:scale-95"
                         >
-                          <i data-lucide="gamepad-2" class="w-3.5 h-3.5"></i>
-                        </button>
-                        <button 
-                          @click="openEditGame(game)" 
-                          title="Editar Jogo"
-                          class="p-1.5 rounded-lg text-slate-400 hover:text-white transition-colors cursor-pointer"
-                        >
-                          <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/></svg>
                         </button>
                       </div>
                     </div>
@@ -5707,7 +5861,7 @@
       <!-- ==================================================================
            VISÃO 2: TELA DE ESTATÍSTICAS & ANALYTICS (activePage === 'stats')
            ================================================================== -->
-      <section v-else-if="activePage === 'stats'" class="space-y-8 animate-in fade-in duration-200">
+      <section v-else-if="activePage === 'stats'" class="stats-page-root space-y-6 sm:space-y-8 animate-in fade-in duration-200">
         
         <!-- Cabeçalho do Dashboard de Estatísticas -->
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#12141c] p-6 rounded-3xl border border-slate-800/80 shadow-md">
@@ -5735,6 +5889,7 @@
               <span>Compartilhar Estatísticas</span>
             </button>
             <button 
+              v-if="!isMobileMode"
               @click="setActivePage('library')" 
               class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs sm:text-sm font-semibold border border-slate-700 transition-all active:scale-95 shadow-md cursor-pointer"
             >
@@ -5875,7 +6030,7 @@
             </div>
 
             <!-- Card 7: Early Access (Acesso Antecipado) -->
-            <div class="col-span-2 sm:col-span-1 p-4 rounded-3xl bg-[#12141c] border border-purple-500/30 shadow-lg space-y-2 relative overflow-hidden group hover:border-purple-500/60 transition-all">
+            <div class="p-4 rounded-3xl bg-[#12141c] border border-purple-500/30 shadow-lg space-y-2 relative overflow-hidden group hover:border-purple-500/60 transition-all">
               <div class="flex items-center justify-between text-slate-400">
                 <span class="text-xs font-semibold">Early Access</span>
                 <div class="w-8 h-8 rounded-xl bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-purple-400">
@@ -5905,7 +6060,7 @@
                 <span class="text-xs text-slate-400 font-mono">{{ platformDistribution.length }} plataformas</span>
               </div>
 
-              <div class="space-y-3.5 max-h-[380px] overflow-y-auto pr-1">
+              <div class="stats-nested-scroll space-y-3.5 max-h-[380px] overflow-y-auto pr-1">
                 <div 
                   v-for="(pItem, pIdx) in platformDistribution" 
                   :key="pItem.platform"
@@ -5960,7 +6115,7 @@
                 <span class="text-xs text-slate-400 font-mono">{{ genreDistribution.length }} gêneros</span>
               </div>
 
-              <div class="space-y-3.5 max-h-[380px] overflow-y-auto pr-1">
+              <div class="stats-nested-scroll space-y-3.5 max-h-[380px] overflow-y-auto pr-1">
                 <div 
                   v-for="(gItem, gIdx) in genreDistribution" 
                   :key="gItem.genre"
@@ -6157,7 +6312,7 @@
                 v-for="(mGame, mIdx) in topLongestGames" 
                 :key="mGame.id"
                 @click="openDetail(mGame)"
-                class="p-3 rounded-2xl bg-slate-900/80 hover:bg-slate-850 border border-slate-800 hover:border-indigo-500/50 transition-all flex items-center gap-3 cursor-pointer group shadow-md"
+                class="stats-top10-item p-3 rounded-2xl bg-slate-900/80 hover:bg-slate-850 border border-slate-800 hover:border-indigo-500/50 transition-all flex items-center gap-3 cursor-pointer group shadow-md"
               >
                 <!-- Badge de Posição (#1, #2, #3, ...) -->
                 <div class="w-8 h-8 rounded-xl flex items-center justify-center font-heading font-black text-xs flex-shrink-0"
@@ -6206,7 +6361,7 @@
                 </div>
 
                 <!-- Tempo de Jogo em Destaque -->
-                <div class="text-right flex-shrink-0">
+                <div class="stats-top10-time text-right flex-shrink-0">
                   <div class="text-xs sm:text-sm font-mono font-black text-cyan-300 flex items-center justify-end gap-1">
                     <i data-lucide="clock" class="w-3.5 h-3.5 text-cyan-400"></i>
                     <span>{{ formatPlaytime(mGame) }}</span>
@@ -6650,13 +6805,14 @@
                 <button 
                   type="button"
                   @click="openEditProfileModal"
-                  class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-all shadow-md active:scale-95 flex items-center gap-1.5 cursor-pointer"
+                  class="profile-action-btn px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-all shadow-md active:scale-95 flex items-center gap-1.5 cursor-pointer"
                   title="Editar informações pessoais do perfil"
                 >
                   <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
                   <span>Editar Perfil</span>
                 </button>
                 <button 
+                  v-if="!isMobileMode"
                   type="button"
                   @click="openResetProfileConfirm"
                   class="px-3 py-2 rounded-xl bg-red-950/40 hover:bg-red-900/60 text-red-300 border border-red-800/50 text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5"
@@ -7186,9 +7342,9 @@
                   </span>
                 </div>
                 <div class="p-2.5 flex-1 flex flex-col justify-between space-y-1">
-                  <h5 class="text-xs font-bold text-white group-hover:text-amber-300 transition-colors line-clamp-1" :title="game.title">
+                  <h4 class="text-xs font-bold text-white group-hover:text-amber-300 transition-colors line-clamp-1" :title="game.title">
                     {{ game.title }}
-                  </h5>
+                  </h4>
                   <div class="flex items-center justify-between text-[10px] text-slate-400">
                     <span class="truncate">{{ game.platform }}</span>
                     <span v-if="game.completionYear" class="font-mono">{{ game.completionYear }}</span>
@@ -7301,7 +7457,7 @@
           <!-- Seletor de Tipo de Data de Conclusão -->
           <div class="space-y-1.5">
             <label class="block text-xs font-semibold text-slate-300">Como deseja registrar a data de conclusão?</label>
-            <div class="grid grid-cols-3 gap-1.5 p-1 bg-slate-950/80 border border-slate-800 rounded-xl">
+            <div class="date-mode-selector-grid grid grid-cols-3 gap-1.5 p-1 bg-slate-950/80 border border-slate-800 rounded-xl">
               <button 
                 type="button" 
                 @click="setFormDateMode(quickFinishForm, 'exact')"
@@ -7520,6 +7676,16 @@
             </div>
           </div>
 
+          <!-- Opções Adicionais / Selos Especiais (Acordeão colapsado por padrão no mobile) -->
+          <details class="n11-accordion" :open="!isMobileMode">
+            <summary>
+              <span class="flex items-center gap-2">
+                <i data-lucide="sliders-horizontal" class="w-4 h-4 text-amber-400"></i>
+                <span>Opções Especiais (Rejogado, Acesso Antecipado, Recomp)</span>
+              </span>
+              <svg class="n11-acc-chevron w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+            </summary>
+            <div class="n11-acc-body space-y-2.5">
           <!-- Checkbox: Rejogando / Rejogado -->
           <div>
             <label class="flex items-center gap-3 p-3 rounded-2xl bg-slate-900 border border-slate-700/80 cursor-pointer hover:border-amber-500/50 transition-all select-none">
@@ -7604,34 +7770,36 @@
               </div>
             </label>
           </div>
+            </div>
+          </details>
 
           </div>
 
           <!-- Ações Fixadas no Rodapé -->
-          <div class="p-3 sm:p-4 border-t border-slate-800 flex items-center justify-between gap-3 flex-shrink-0 bg-slate-950/80">
+          <div class="modal-footer-safe p-3 sm:p-4 border-t border-slate-800 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2.5 flex-shrink-0 bg-slate-950/80">
             <button 
               type="button" 
               @click="moveToBacklog(gameToFinish); isQuickFinishOpen = false" 
-              class="px-3 sm:px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-amber-600/30 text-amber-400 hover:text-amber-300 border border-slate-700 hover:border-amber-500/50 font-semibold text-xs sm:text-sm transition-all cursor-pointer flex items-center gap-1.5 shadow-sm active:scale-95"
+              class="min-h-[44px] px-3 sm:px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-amber-600/30 text-amber-300 border border-slate-700 hover:border-amber-500/50 font-semibold text-xs sm:text-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm active:scale-95"
               title="Mover de volta para o Backlog em vez de finalizar"
             >
               <i data-lucide="bookmark" class="w-4 h-4"></i>
-              <span>Mover para Backlog</span>
+              <span>Mover p/ Backlog</span>
             </button>
             <div class="flex items-center gap-2 sm:gap-3">
               <button 
                 type="button" 
                 @click="isQuickFinishOpen = false" 
-                class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                class="min-h-[44px] flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
               >
                 Cancelar
               </button>
               <button 
                 type="submit" 
-                class="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold transition-all shadow-md active:scale-95 cursor-pointer"
+                class="min-h-[44px] flex-1 sm:flex-initial flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold transition-all shadow-md active:scale-95 cursor-pointer"
               >
                 <i data-lucide="check" class="w-4 h-4"></i>
-                <span>Confirmar Conclusão</span>
+                <span>Confirmar</span>
               </button>
             </div>
           </div>
@@ -7708,7 +7876,7 @@
                 type="text" 
                 v-model="gameForm.title" 
                 required
-                @keydown.enter.prevent="openAndSearchFromGameForm"
+                @keydown.enter="!isMobileMode && ($event.preventDefault(), openAndSearchFromGameForm())"
                 placeholder="Digite o nome do jogo (ex: Elden Ring, Chrono Trigger)..."
                 class="flex-1 min-w-0 px-3.5 py-2.5 bg-slate-900 border border-slate-700/80 rounded-xl text-xs sm:text-sm text-white focus:outline-none focus:border-indigo-500 transition-colors"
               />
@@ -7815,7 +7983,7 @@
             <!-- Seletor de Tipo de Data de Conclusão -->
             <div class="space-y-1.5">
               <label class="block text-xs font-semibold text-slate-300">Como deseja registrar a data de conclusão?</label>
-              <div class="grid grid-cols-3 gap-1.5 p-1 bg-slate-950/80 border border-slate-800 rounded-xl">
+              <div class="date-mode-selector-grid grid grid-cols-3 gap-1.5 p-1 bg-slate-950/80 border border-slate-800 rounded-xl">
                 <button 
                   type="button" 
                   @click="setFormDateMode(gameForm, 'exact')"
@@ -7954,7 +8122,7 @@
                   :key="score"
                   @click="gameForm.rating = score"
                   :class="getRatingBtnClass(score, gameForm.rating)"
-                  class="py-1.5 rounded-lg text-xs font-semibold"
+                  class="min-h-[40px] sm:min-h-0 py-1.5 rounded-lg text-xs font-semibold"
                 >
                   {{ score }}
                 </button>
@@ -7962,7 +8130,7 @@
                   type="button" 
                   @click="gameForm.rating = 11"
                   :class="gameForm.rating === 11 ? 'rating-btn-11 ring-2 ring-amber-300' : 'bg-amber-950/40 text-amber-300 border border-amber-500/40 hover:bg-amber-900/60'"
-                  class="py-1.5 rounded-lg text-xs font-black col-span-2 sm:col-span-1"
+                  class="min-h-[40px] sm:min-h-0 py-1.5 rounded-lg text-xs font-black col-span-2 sm:col-span-1"
                 >
                   ★11
                 </button>
@@ -8151,6 +8319,16 @@
             </div>
           </div>
 
+          <!-- Opções Adicionais / Selos Especiais (Acordeão colapsado por padrão no mobile) -->
+          <details class="n11-accordion" :open="!isMobileMode">
+            <summary>
+              <span class="flex items-center gap-2">
+                <i data-lucide="sliders-horizontal" class="w-4 h-4 text-amber-400"></i>
+                <span>Opções Especiais (Rejogado, Acesso Antecipado, Recomp)</span>
+              </span>
+              <svg class="n11-acc-chevron w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+            </summary>
+            <div class="n11-acc-body space-y-2.5">
           <!-- Checkbox: Rejogando / Rejogado -->
           <div>
             <label class="flex items-center gap-3 p-3.5 rounded-2xl bg-slate-900 border border-slate-700/80 cursor-pointer hover:border-amber-500/50 transition-all select-none">
@@ -8230,6 +8408,8 @@
               </div>
             </label>
           </div>
+            </div>
+          </details>
 
           <!-- Capa do Jogo (URL + Upload Local + IGDB + Atalho Google Imagens) -->
           <div class="space-y-2" @paste="handleCoverPaste">
@@ -8237,7 +8417,7 @@
               <label class="block text-xs font-semibold text-slate-300">
                 Capa do Jogo
               </label>
-              <span class="text-[10px] text-slate-400 font-medium">Aceita link web, arquivo local ou Ctrl+V</span>
+              <span class="text-[10px] text-slate-400 font-medium">Aceita link web, arquivo ou imagem colada</span>
             </div>
             
             <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
@@ -8246,7 +8426,7 @@
                 <input 
                   type="text" 
                   v-model="gameForm.coverUrl" 
-                  placeholder="Cole o link da imagem, cole com Ctrl+V ou escolha um arquivo..."
+                  placeholder="Cole o link da imagem ou escolha um arquivo..."
                   class="w-full pl-10 pr-3.5 py-2.5 bg-slate-900 border border-slate-700/80 rounded-xl text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors font-mono"
                 />
               </div>
@@ -8324,21 +8504,34 @@
           </div>
 
           <!-- Ações Fixadas no Rodapé -->
-          <div class="p-3 sm:p-4 border-t border-slate-800 flex items-center justify-end gap-3 flex-shrink-0 bg-slate-950/80">
-            <button 
-              type="button" 
-              @click="isAddEditOpen = false" 
-              class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+          <div class="modal-footer-safe p-3 sm:p-4 border-t border-slate-800 flex items-center justify-between gap-2.5 flex-shrink-0 bg-slate-950/80">
+            <button
+              v-if="isEditMode && gameForm.id"
+              type="button"
+              @click="deleteGameFromModal(gameForm)"
+              class="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-red-950/40 hover:bg-red-900/60 text-red-300 border border-red-800/60 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+              title="Excluir este jogo da coleção"
             >
-              Cancelar
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+              <span>Excluir</span>
             </button>
-            <button 
-              type="submit" 
-              class="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold shadow-md transition-all active:scale-95 cursor-pointer"
-            >
-              <i data-lucide="save" class="w-4 h-4"></i>
-              <span>{{ isEditMode ? 'Salvar Alterações' : 'Adicionar Jogo' }}</span>
-            </button>
+            <div v-else></div>
+            <div class="flex items-center gap-2 sm:gap-3">
+              <button 
+                type="button" 
+                @click="isAddEditOpen = false" 
+                class="min-h-[44px] px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button 
+                type="submit" 
+                class="min-h-[44px] flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold shadow-md transition-all active:scale-95 cursor-pointer"
+              >
+                <i data-lucide="save" class="w-4 h-4"></i>
+                <span>{{ isEditMode ? 'Salvar' : 'Adicionar' }}</span>
+              </button>
+            </div>
           </div>
 
         </form>
@@ -8371,35 +8564,35 @@
                 <p class="text-xs text-slate-400">Mantenha seus dados seguros e migre facilmente entre dispositivos.</p>
               </div>
             </div>
-            <button @click="isBackupOpen = false" class="text-slate-400 hover:text-white p-1 rounded-lg cursor-pointer" aria-label="Fechar modal">
-              <i data-lucide="x" class="w-5 h-5"></i>
+            <button @click="isBackupOpen = false" class="mobile-touch-target w-11 h-11 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white flex items-center justify-center flex-shrink-0 cursor-pointer" aria-label="Fechar modal">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
           </div>
 
           <!-- Abas -->
-          <div class="flex items-center gap-2 bg-slate-900/90 p-1 rounded-xl border border-slate-800">
+          <div class="grid grid-cols-3 gap-1.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800">
             <button 
               @click="activeBackupTab = 'csv'" 
               :class="activeBackupTab === 'csv' ? 'bg-indigo-600 text-white font-semibold shadow-sm' : 'text-slate-400 hover:text-white'"
-              class="flex-1 py-2 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+              class="min-h-[44px] py-2 px-1.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
-              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
-              <span>CSV (Planilhas)</span>
+              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 hidden sm:inline"></i>
+              <span>CSV</span>
             </button>
             <button 
               @click="activeBackupTab = 'json'" 
               :class="activeBackupTab === 'json' ? 'bg-indigo-600 text-white font-semibold shadow-sm' : 'text-slate-400 hover:text-white'"
-              class="flex-1 py-2 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+              class="min-h-[44px] py-2 px-1.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
-              <i data-lucide="database" class="w-3.5 h-3.5"></i>
-              <span>JSON (Backup Total)</span>
+              <i data-lucide="database" class="w-3.5 h-3.5 hidden sm:inline"></i>
+              <span>JSON</span>
             </button>
             <button 
               @click="activeBackupTab = 'samples'" 
               :class="activeBackupTab === 'samples' ? 'bg-indigo-600 text-white font-semibold shadow-sm' : 'text-slate-400 hover:text-white'"
-              class="flex-1 py-2 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+              class="min-h-[44px] py-2 px-1.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
-              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <i data-lucide="sparkles" class="w-3.5 h-3.5 hidden sm:inline"></i>
               <span>Exemplos</span>
             </button>
           </div>
@@ -8476,7 +8669,7 @@
         <!-- Conteúdo da Aba 3: Exemplos & Reset -->
         <div v-if="activeBackupTab === 'samples'" class="space-y-4">
           <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
-            <h5 class="text-xs font-bold text-white">Carregar Biblioteca de Demonstração</h5>
+            <h4 class="text-xs font-bold text-white">Carregar Biblioteca de Demonstração</h4>
             <p class="text-xs text-slate-400">
               Preenche sua lista com uma seleção de jogos de exemplo (Elden Ring ★11, Zelda TotK, Cyberpunk 2077 e outros).
             </p>
@@ -8489,10 +8682,10 @@
           </div>
 
           <div class="p-4 rounded-2xl bg-red-950/20 border border-red-800/30 space-y-3">
-            <h5 class="text-xs font-bold text-red-400 flex items-center gap-1.5">
+            <h4 class="text-xs font-bold text-red-400 flex items-center gap-1.5">
               <i data-lucide="alert-triangle" class="w-4 h-4 text-red-400"></i>
               <span>Começar do Zero / Limpar Tudo</span>
-            </h5>
+            </h4>
             <p class="text-xs text-slate-400">Apaga permanentemente todos os dados armazenados localmente e volta para a tela inicial.</p>
             <button 
               @click="openClearAllModal" 
@@ -8567,7 +8760,7 @@
           </button>
 
           <!-- Card Flutuante com Capa Real -->
-          <div class="absolute bottom-4 left-6 flex items-end gap-4 z-10">
+          <div class="absolute bottom-4 left-4 right-14 sm:left-6 flex items-end gap-3.5 z-10">
             <img 
               :src="detailGame.coverUrl" 
               :alt="detailGame.title" 
@@ -8819,7 +9012,7 @@
         </div>
 
         <!-- Ações Fixadas no Rodapé -->
-        <div class="flex items-center justify-between flex-wrap gap-2 p-3 sm:p-4 border-t border-slate-800 flex-shrink-0 bg-slate-950/80">
+        <div class="modal-footer-safe flex items-center justify-between flex-wrap gap-2 p-3 sm:p-4 border-t border-slate-800 flex-shrink-0 bg-slate-950/80">
           <!-- Ações Contextuais por Status -->
           <div v-if="!isPublicViewMode" class="flex items-center gap-2 flex-wrap">
             <!-- Botão Mover para Jogando Agora se estiver no Backlog -->
@@ -8827,24 +9020,34 @@
               v-if="detailGame.status === 'Backlog'"
               type="button" 
               @click="startPlayingBacklogGame(detailGame); isDetailOpen = false" 
-              class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-md active:scale-95 transition-all cursor-pointer"
+              class="min-h-[44px] px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-md active:scale-95 transition-all cursor-pointer"
               title="Colocar no estado 'Jogando Agora' e abrir na biblioteca"
             >
               <i data-lucide="play-circle" class="w-4 h-4"></i>
               <span>Jogar Agora</span>
             </button>
 
-            <!-- Botão Mover para Backlog se estiver Jogando -->
-            <button 
-              v-else-if="detailGame.status === 'Jogando'"
-              type="button" 
-              @click="moveToBacklog(detailGame); isDetailOpen = false" 
-              class="px-3.5 py-2 rounded-xl bg-amber-600/20 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/40 font-semibold text-xs flex items-center gap-1.5 shadow-sm active:scale-95 transition-all cursor-pointer"
-              title="Mover de Jogando Agora para a fila do Backlog"
-            >
-              <i data-lucide="bookmark" class="w-3.5 h-3.5"></i>
-              <span>Mover para o Backlog</span>
-            </button>
+            <!-- Ações para status Jogando: Finalizar + Mover p/ Backlog -->
+            <template v-else-if="detailGame.status === 'Jogando'">
+              <button 
+                type="button" 
+                @click="finishGameFromDetail(detailGame)" 
+                class="min-h-[44px] px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-md active:scale-95 transition-all cursor-pointer"
+                title="Marcar este jogo como Zerado"
+              >
+                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                <span>Finalizar</span>
+              </button>
+              <button 
+                type="button" 
+                @click="moveToBacklog(detailGame); isDetailOpen = false" 
+                class="min-h-[44px] px-3.5 py-2 rounded-xl bg-amber-600/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 font-semibold text-xs flex items-center gap-1.5 shadow-sm active:scale-95 transition-all cursor-pointer"
+                title="Mover de Jogando Agora para a fila do Backlog"
+              >
+                <i data-lucide="bookmark" class="w-3.5 h-3.5"></i>
+                <span>Backlog</span>
+              </button>
+            </template>
 
             <!-- Toggle Jogando Agora para jogos Zerados -->
             <div v-else-if="detailGame.status === 'Zerado'" class="flex items-center gap-2 flex-wrap">
@@ -8885,15 +9088,25 @@
             </button>
             <button 
               v-if="!isPublicViewMode"
+              type="button"
+              @click="deleteGameFromModal(detailGame)" 
+              class="min-h-[44px] px-3.5 py-2 rounded-xl bg-red-950/40 hover:bg-red-900/60 text-red-300 border border-red-800/50 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
+              title="Excluir este jogo permanentemente"
+            >
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              <span>Excluir</span>
+            </button>
+            <button 
+              v-if="!isPublicViewMode"
               @click="isDetailOpen = false; openEditGame(detailGame)" 
-              class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
+              class="min-h-[44px] px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
             >
               <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
               <span>Editar</span>
             </button>
             <button 
               @click="isDetailOpen = false" 
-              class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-all cursor-pointer"
+              class="min-h-[44px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-all cursor-pointer"
             >
               Fechar
             </button>
@@ -9604,7 +9817,7 @@
                   <img :src="game.coverUrl" :alt="game.title" class="w-8 h-11 object-cover rounded-lg bg-slate-950 flex-shrink-0" />
                   <!-- Dados -->
                   <div class="min-w-0">
-                    <h5 class="text-xs font-bold text-white truncate">{{ game.title }}</h5>
+                    <h4 class="text-xs font-bold text-white truncate">{{ game.title }}</h4>
                     <div class="flex items-center gap-2 text-[10px] text-slate-400">
                       <span class="truncate">{{ game.platform }}</span>
                       <span v-if="game.completionYear">• {{ game.completionYear }}</span>
@@ -9993,7 +10206,7 @@
                 <div class="flex items-center gap-2">
                   <label class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-semibold cursor-pointer border border-slate-700 inline-flex items-center gap-1.5 transition-colors">
                     <i data-lucide="upload" class="w-3.5 h-3.5 text-cyan-400"></i>
-                    <span>Carregar do Computador</span>
+                    <span>Escolher Imagem</span>
                     <input type="file" accept="image/*" @change="handleAvatarUpload" class="hidden" />
                   </label>
                   <button 
@@ -10162,15 +10375,16 @@
             </div>
           </div>
 
-          <!-- Redes Sociais & Links -->
-          <div class="space-y-3 pt-3 border-t border-slate-800/80">
-            <div class="flex items-center justify-between">
-              <label class="block text-xs font-bold text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
-                <i data-lucide="share-2" class="w-3.5 h-3.5 text-indigo-400"></i>
-                <span>Redes Sociais & Links</span>
-              </label>
-              <span class="text-[10px] text-slate-400">Opcional</span>
-            </div>
+          <!-- Redes Sociais & Links (Acordeão colapsável no mobile para reduzir carga cognitiva) -->
+          <details class="n11-accordion" :open="!isMobileMode">
+            <summary>
+              <span class="flex items-center gap-2">
+                <i data-lucide="share-2" class="w-4 h-4 text-indigo-400"></i>
+                <span>Redes Sociais & Links (Opcional)</span>
+              </span>
+              <svg class="n11-acc-chevron w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+            </summary>
+            <div class="n11-acc-body space-y-3">
 
             <!-- Twitter / X & Instagram -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -10280,36 +10494,42 @@
                 />
               </div>
             </div>
-          </div>
+            </div>
+          </details>
 
-          </div>
-
-          <!-- Botões Fixados no Rodapé -->
-          <div class="flex items-center justify-between gap-3 p-3 sm:p-4 border-t border-slate-800 flex-shrink-0 bg-slate-950/80">
+          <!-- Zona de Perigo separada do rodapé principal -->
+          <div class="p-3.5 rounded-2xl bg-red-950/20 border border-red-900/40 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <strong class="text-xs font-bold text-red-300 block">Redefinir Perfil</strong>
+              <span class="text-[11px] text-slate-400">Limpa nome, bio, avatar e links (seus jogos permanecem salvos).</span>
+            </div>
             <button 
               type="button" 
               @click="openResetProfileConfirm" 
-              class="px-3 py-2.5 rounded-xl bg-red-950/40 hover:bg-red-900/60 text-red-300 border border-red-800/60 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+              class="min-h-[44px] px-3.5 py-2 rounded-xl bg-red-950/50 hover:bg-red-900/70 text-red-300 border border-red-800/60 text-xs font-semibold transition-colors flex items-center gap-1.5 flex-shrink-0 cursor-pointer"
             >
-              <i data-lucide="user-x" class="w-3.5 h-3.5"></i>
-              <span>Limpar Perfil</span>
+              <i data-lucide="user-x" class="w-4 h-4"></i>
+              <span>Limpar</span>
             </button>
+          </div>
 
-            <div class="flex items-center gap-2">
-              <button 
-                type="button" 
-                @click="isEditProfileOpen = false" 
-                class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-colors cursor-pointer"
-              >
-                Cancelar
-              </button>
-              <button 
-                type="submit" 
-                class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md transition-all active:scale-95 cursor-pointer"
-              >
-                Salvar Perfil
-              </button>
-            </div>
+          </div>
+
+          <!-- Botões Fixados no Rodapé (Alinhados e com Safe-Area) -->
+          <div class="modal-footer-safe flex items-center justify-end gap-2.5 p-3 sm:p-4 border-t border-slate-800 flex-shrink-0 bg-slate-950/80">
+            <button 
+              type="button" 
+              @click="isEditProfileOpen = false" 
+              class="min-h-[44px] flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button 
+              type="submit" 
+              class="min-h-[44px] flex-1 sm:flex-initial px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold shadow-md transition-all active:scale-95 cursor-pointer"
+            >
+              Salvar Perfil
+            </button>
           </div>
 
         </form>
@@ -12327,8 +12547,8 @@
                 <span v-if="cloudUser" class="px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[9px] font-bold border border-emerald-500/30">ONLINE</span>
               </div>
               <p class="text-[11px] text-slate-400 truncate">
-                <span v-if="cloudUser">Sincronização entre dispositivos e GitHub Pages</span>
-                <span v-else>Zero custo • Supabase Free Tier • 100% Seguro</span>
+                <span v-if="cloudUser">Sincronização ativa entre celular e computador</span>
+                <span v-else>Sincronize sua biblioteca grátis entre celular e PC</span>
               </p>
             </div>
           </div>
@@ -12435,7 +12655,7 @@
                 <button 
                   type="button" 
                   @click="cloudAuthForm.showPassword = !cloudAuthForm.showPassword" 
-                  class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
+                  class="password-toggle-btn absolute right-1 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
                   :title="cloudAuthForm.showPassword ? 'Ocultar senha' : 'Ver senha'"
                 >
                   <i :data-lucide="cloudAuthForm.showPassword ? 'eye-off' : 'eye'" class="w-4 h-4"></i>
@@ -12513,7 +12733,7 @@
                 <button 
                   type="button" 
                   @click="cloudAuthForm.showPassword = !cloudAuthForm.showPassword" 
-                  class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
+                  class="password-toggle-btn absolute right-1 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
                 >
                   <i :data-lucide="cloudAuthForm.showPassword ? 'eye-off' : 'eye'" class="w-4 h-4"></i>
                 </button>
@@ -12629,7 +12849,7 @@
                 <button 
                   type="button" 
                   @click="cloudResetForm.showPassword = !cloudResetForm.showPassword" 
-                  class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
+                  class="password-toggle-btn absolute right-1 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
                 >
                   <i :data-lucide="cloudResetForm.showPassword ? 'eye-off' : 'eye'" class="w-4 h-4"></i>
                 </button>
@@ -12948,306 +13168,496 @@
 
 
     <!-- ====================================================================
-         GAVETA / BOTTOM SHEET MOBILE DE OPÇÕES & FERRAMENTAS (md:hidden)
+         GAVETA / BOTTOM SHEET MOBILE DE OPÇÕES & FERRAMENTAS (Full-Width)
          ==================================================================== -->
     <div 
-      v-if="isToolsMenuOpen" 
+      v-if="isToolsMenuOpen && isMobileMode" 
       class="mobile-tools-sheet-wrapper fixed inset-0 z-50 select-none"
       role="dialog"
       aria-modal="true"
       aria-label="Menu de opções e ferramentas"
     >
-      <!-- Backdrop translúcido -->
-      <div 
-        class="fixed inset-0 bg-black/70 backdrop-blur-sm transition-opacity animate-in fade-in duration-200"
-        @click="closeToolsMenu"
-      ></div>
+      <div class="mobile-sheet-backdrop" @click="closeToolsMenu"></div>
 
-      <!-- Gaveta Inferior (Bottom Sheet) -->
-      <div 
-        class="fixed bottom-0 inset-x-0 z-50 bg-[#12141c] border-t border-slate-700/80 rounded-t-3xl shadow-2xl max-h-[85vh] flex flex-col animate-in slide-in-from-bottom duration-200"
-        @click.stop
-        data-mobile-tools-sheet
-      >
-        <!-- Barra de Arraste / Header da Gaveta -->
-        <div class="px-5 pt-3 pb-2.5 flex-shrink-0 border-b border-slate-800/80">
-          <div class="w-10 h-1 bg-slate-700/80 rounded-full mx-auto mb-2.5"></div>
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2.5">
-              <div class="w-8 h-8 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
-                <i data-lucide="database" class="w-4 h-4"></i>
+      <div class="mobile-sheet-panel" @click.stop data-mobile-tools-sheet>
+        <!-- Header da Gaveta -->
+        <div class="px-5 pt-3 pb-3 flex-shrink-0 border-b border-slate-800/80">
+          <div class="w-10 h-1 bg-slate-600 rounded-full mx-auto mb-3"></div>
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-center text-amber-400 flex-shrink-0">
+                <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
               </div>
-              <div>
+              <div class="min-w-0">
                 <h3 class="text-sm font-bold text-white leading-tight">Opções & Ferramentas</h3>
-                <span class="text-[10px] text-slate-400 font-medium">{{ games.length }} jogos na biblioteca</span>
+                <span class="text-xs text-slate-400 font-medium">{{ games.length }} jogos na biblioteca</span>
               </div>
             </div>
             <button 
               type="button" 
               @click="closeToolsMenu"
-              class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+              class="mobile-touch-target w-11 h-11 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center transition-colors cursor-pointer flex-shrink-0"
               aria-label="Fechar menu de opções"
             >
-              <i data-lucide="x" class="w-4 h-4"></i>
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
           </div>
         </div>
 
-        <!-- Conteúdo Rolável da Gaveta -->
-        <div class="p-4 space-y-2 overflow-y-auto overscroll-contain pb-8 text-xs">
-          <!-- Compartilhar Snapshot (PNG) -->
-          <button 
-            type="button"
-            @click="openShareModal('nowPlaying'); closeToolsMenu()"
-            class="w-full text-left p-2.5 rounded-xl bg-purple-950/30 hover:bg-purple-900/40 border border-purple-500/30 flex items-center gap-3 transition-colors cursor-pointer active:scale-[0.98]"
-          >
-            <div class="w-8 h-8 rounded-lg bg-purple-500/20 border border-purple-500/40 flex items-center justify-center text-purple-300 flex-shrink-0">
-              <i data-lucide="share-2" class="w-4 h-4"></i>
+        <!-- Conteúdo Rolável Organizado por Grupos -->
+        <div class="mobile-sheet-body p-4 space-y-4 text-xs">
+          <!-- Grupo 1: Modo de Exibição (Automático / Mobile / Desktop) -->
+          <div class="p-3 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-white flex items-center gap-1.5">
+                <i data-lucide="smartphone" class="w-4 h-4 text-amber-400"></i>
+                <span>Modo de Exibição</span>
+              </span>
+              <span class="text-[11px] font-mono text-amber-300 font-semibold">
+                {{ mobileModePref === 'auto' ? 'Automático' : (mobileModePref === 'mobile' ? 'Sempre Mobile' : 'Desktop') }}
+              </span>
             </div>
-            <div class="min-w-0 flex-1">
-              <strong class="text-purple-200 block font-semibold text-xs">Compartilhar Snapshot (PNG)</strong>
-              <span class="text-[10px] text-purple-300/70">Gerar imagem para Steam e redes sociais</span>
+            <div class="grid grid-cols-3 gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
+              <button type="button" @click="setMobileModePref('auto')" :class="mobileModePref === 'auto' ? 'bg-indigo-600 text-white font-bold shadow-sm' : 'text-slate-300'" class="min-h-[40px] rounded-lg text-xs transition-all cursor-pointer">Automático</button>
+              <button type="button" @click="setMobileModePref('mobile')" :class="mobileModePref === 'mobile' ? 'bg-amber-500 text-slate-950 font-bold shadow-sm' : 'text-slate-300'" class="min-h-[40px] rounded-lg text-xs transition-all cursor-pointer">Mobile</button>
+              <button type="button" @click="setMobileModePref('desktop')" :class="mobileModePref === 'desktop' ? 'bg-indigo-600 text-white font-bold shadow-sm' : 'text-slate-300'" class="min-h-[40px] rounded-lg text-xs transition-all cursor-pointer">Desktop</button>
             </div>
-          </button>
+          </div>
 
-          <!-- Nuvem & Supabase -->
-          <button 
-            type="button"
-            @click="openCloudModal(); closeToolsMenu()"
-            class="w-full text-left p-2.5 rounded-xl bg-emerald-950/30 hover:bg-emerald-900/40 border border-emerald-500/30 flex items-center gap-3 transition-colors cursor-pointer active:scale-[0.98]"
-          >
-            <div class="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 flex-shrink-0">
-              <i data-lucide="cloud" class="w-4 h-4"></i>
-            </div>
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center justify-between">
-                <strong class="text-emerald-200 block font-semibold text-xs">Nuvem & Supabase</strong>
-                <span v-if="cloudUser" class="px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[9px] font-bold">CONECTADO</span>
-                <span v-else class="px-1.5 py-0.5 rounded-md bg-slate-800 text-slate-400 text-[9px] font-bold">OFFLINE</span>
+          <!-- Grupo 2: Nuvem & Compartilhar -->
+          <div class="space-y-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1 block">Nuvem & Compartilhamento</span>
+            <button 
+              type="button"
+              @click="openCloudModal(); closeToolsMenu()"
+              class="w-full min-h-[52px] text-left p-3 rounded-2xl bg-emerald-950/35 hover:bg-emerald-900/45 border border-emerald-500/35 flex items-center gap-3 transition-colors cursor-pointer active:scale-[0.99]"
+            >
+              <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/35 flex items-center justify-center text-emerald-300 flex-shrink-0">
+                <i data-lucide="cloud" class="w-4 h-4"></i>
               </div>
-              <span class="text-[10px] text-emerald-300/70">{{ cloudUser ? cloudUser.email : 'Login, cadastro e sync online gratuito' }}</span>
-            </div>
-          </button>
-
-          <!-- Backup & CSV -->
-          <button 
-            type="button"
-            @click="isBackupOpen = true; closeToolsMenu()"
-            class="w-full text-left p-2.5 rounded-xl bg-slate-900/70 hover:bg-slate-800 border border-slate-800/80 flex items-center gap-3 transition-colors cursor-pointer active:scale-[0.98]"
-          >
-            <div class="w-8 h-8 rounded-lg bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 flex-shrink-0">
-              <i data-lucide="arrow-down-up" class="w-4 h-4"></i>
-            </div>
-            <div class="min-w-0 flex-1">
-              <strong class="text-white block font-semibold text-xs">Backup & Planilhas</strong>
-              <span class="text-[10px] text-slate-400">Exportar/Importar CSV e JSON</span>
-            </div>
-          </button>
-
-          <!-- Edição Massiva -->
-          <button 
-            type="button"
-            @click="startBatchEditMode(); closeToolsMenu()"
-            class="w-full text-left p-2.5 rounded-xl bg-slate-900/70 hover:bg-slate-800 border border-slate-800/80 flex items-center gap-3 transition-colors cursor-pointer active:scale-[0.98]"
-          >
-            <div class="w-8 h-8 rounded-lg bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 flex-shrink-0">
-              <i data-lucide="check-square" class="w-4 h-4"></i>
-            </div>
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center justify-between">
-                <strong class="text-white block font-semibold text-xs">Edição Massiva</strong>
-                <span class="px-1.5 py-0.5 rounded-md bg-rose-500/20 text-rose-300 text-[9px] font-bold">LOTE</span>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-2">
+                  <strong class="text-emerald-200 font-bold text-xs">Sincronização na Nuvem</strong>
+                  <span v-if="cloudUser" class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">CONECTADO</span>
+                  <span v-else class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 text-[10px] font-bold">OFFLINE</span>
+                </div>
+                <span class="text-[11px] text-slate-300 truncate block">{{ cloudUser ? cloudUser.email : 'Entrar ou sincronizar entre dispositivos' }}</span>
               </div>
-              <span class="text-[10px] text-slate-400">Operações em lote na coleção de zerados</span>
-            </div>
-          </button>
+            </button>
 
-          <!-- Baixar Capas IGDB -->
-          <button 
-            type="button"
-            @click="openScraperModal(); closeToolsMenu()"
-            class="w-full text-left p-2.5 rounded-xl bg-slate-900/70 hover:bg-slate-800 border border-slate-800/80 flex items-center gap-3 transition-colors cursor-pointer active:scale-[0.98]"
-          >
-            <div class="w-8 h-8 rounded-lg bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-purple-400 flex-shrink-0">
-              <i data-lucide="download-cloud" class="w-4 h-4"></i>
-            </div>
-            <div class="min-w-0 flex-1">
-              <strong class="text-white block font-semibold text-xs">Baixar Capas (IGDB)</strong>
-              <span class="text-[10px] text-slate-400">Varredura automática oficial em HD</span>
-            </div>
-          </button>
-
-          <!-- Revisar Gêneros IGDB -->
-          <button 
-            type="button"
-            @click="openGenreReviewModal(); closeToolsMenu()"
-            class="w-full text-left p-2.5 rounded-xl bg-slate-900/70 hover:bg-slate-800 border border-slate-800/80 flex items-center gap-3 transition-colors cursor-pointer active:scale-[0.98]"
-          >
-            <div class="w-8 h-8 rounded-lg bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-400 flex-shrink-0">
-              <i data-lucide="tags" class="w-4 h-4"></i>
-            </div>
-            <div class="min-w-0 flex-1">
-              <strong class="text-white block font-semibold text-xs">Revisar Gêneros (IGDB)</strong>
-              <span class="text-[10px] text-slate-400">Completar tags e gêneros pendentes</span>
-            </div>
-          </button>
-
-          <!-- Estimar Tempos (HLTB) -->
-          <button 
-            type="button"
-            @click="openHltbModal(); closeToolsMenu()"
-            class="w-full text-left p-2.5 rounded-xl bg-slate-900/70 hover:bg-slate-800 border border-slate-800/80 flex items-center gap-3 transition-colors cursor-pointer active:scale-[0.98]"
-          >
-            <div class="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 flex-shrink-0">
-              <i data-lucide="timer" class="w-4 h-4"></i>
-            </div>
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center justify-between">
-                <strong class="text-white block font-semibold text-xs">Estimar Tempos (HLTB)</strong>
-                <span v-if="hltbEligibleCount > 0" class="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[9px] font-bold font-mono">{{ hltbEligibleCount }}</span>
+            <button 
+              type="button"
+              @click="openShareModal('nowPlaying'); closeToolsMenu()"
+              class="w-full min-h-[52px] text-left p-3 rounded-2xl bg-purple-950/35 hover:bg-purple-900/45 border border-purple-500/35 flex items-center gap-3 transition-colors cursor-pointer active:scale-[0.99]"
+            >
+              <div class="w-9 h-9 rounded-xl bg-purple-500/20 border border-purple-500/40 flex items-center justify-center text-purple-300 flex-shrink-0">
+                <i data-lucide="share-2" class="w-4 h-4"></i>
               </div>
-              <span class="text-[10px] text-slate-400">Preencher jogos com 00:00:00</span>
+              <div class="min-w-0 flex-1">
+                <strong class="text-purple-200 block font-bold text-xs">Compartilhar Snapshot (PNG)</strong>
+                <span class="text-[11px] text-purple-200/80">Gerar imagem das suas listas e conquistas</span>
+              </div>
+            </button>
+          </div>
+
+          <!-- Grupo 3: Dados & Automação -->
+          <div class="space-y-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1 block">Backup & Ferramentas do Catálogo</span>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" @click="openBackupModal(); closeToolsMenu()" class="min-h-[56px] text-left p-3 rounded-2xl bg-slate-900/80 border border-slate-800 flex items-center gap-2.5 cursor-pointer active:scale-[0.98]">
+                <i data-lucide="arrow-down-up" class="w-4 h-4 text-cyan-400 flex-shrink-0"></i>
+                <div class="min-w-0"><strong class="text-white block text-xs">Backup CSV</strong><span class="text-[11px] text-slate-400">Importar/Exportar</span></div>
+              </button>
+              <button type="button" @click="startBatchEditMode(); closeToolsMenu()" class="min-h-[56px] text-left p-3 rounded-2xl bg-slate-900/80 border border-slate-800 flex items-center gap-2.5 cursor-pointer active:scale-[0.98]">
+                <i data-lucide="check-square" class="w-4 h-4 text-rose-400 flex-shrink-0"></i>
+                <div class="min-w-0"><strong class="text-white block text-xs">Edição em Lote</strong><span class="text-[11px] text-slate-400">Zerados</span></div>
+              </button>
+              <button type="button" @click="openScraperModal(); closeToolsMenu()" class="min-h-[56px] text-left p-3 rounded-2xl bg-slate-900/80 border border-slate-800 flex items-center gap-2.5 cursor-pointer active:scale-[0.98]">
+                <i data-lucide="download-cloud" class="w-4 h-4 text-purple-400 flex-shrink-0"></i>
+                <div class="min-w-0"><strong class="text-white block text-xs">Capas IGDB</strong><span class="text-[11px] text-slate-400">Buscar em HD</span></div>
+              </button>
+              <button type="button" @click="openGenreReviewModal(); closeToolsMenu()" class="min-h-[56px] text-left p-3 rounded-2xl bg-slate-900/80 border border-slate-800 flex items-center gap-2.5 cursor-pointer active:scale-[0.98]">
+                <i data-lucide="tags" class="w-4 h-4 text-indigo-400 flex-shrink-0"></i>
+                <div class="min-w-0"><strong class="text-white block text-xs">Gêneros</strong><span class="text-[11px] text-slate-400">Completar tags</span></div>
+              </button>
+              <button type="button" @click="openHltbModal(); closeToolsMenu()" class="col-span-2 min-h-[52px] text-left p-3 rounded-2xl bg-slate-900/80 border border-slate-800 flex items-center justify-between gap-2.5 cursor-pointer active:scale-[0.98]">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <i data-lucide="timer" class="w-4 h-4 text-amber-400 flex-shrink-0"></i>
+                  <div class="min-w-0"><strong class="text-white block text-xs">Estimar Tempos (HowLongToBeat)</strong><span class="text-[11px] text-slate-400">Preencher duração de jogos sem tempo</span></div>
+                </div>
+                <span v-if="hltbEligibleCount > 0" class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[11px] font-bold font-mono">{{ hltbEligibleCount }}</span>
+              </button>
             </div>
-          </button>
+          </div>
 
           <!-- Armazenamento Local -->
-          <div class="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800/80 space-y-1.5">
-            <div class="flex items-center justify-between text-[11px]">
-              <span class="text-slate-400 flex items-center gap-1">
-                <i data-lucide="hard-drive" class="w-3 h-3 text-cyan-400"></i>
-                <span>Espaço Ocupado</span>
+          <div class="p-3 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-slate-300 flex items-center gap-1.5">
+                <i data-lucide="hard-drive" class="w-3.5 h-3.5 text-cyan-400"></i>
+                <span>Armazenamento no Aparelho</span>
               </span>
               <strong class="text-white font-mono font-bold">{{ storageInfo.totalFormatted }}</strong>
             </div>
             <div class="w-full h-1.5 rounded-full bg-slate-950 overflow-hidden border border-slate-800">
-              <div 
-                class="h-full rounded-full bg-gradient-to-r from-cyan-500 to-purple-500 transition-all duration-300"
-                :style="{ width: `${Math.max(2, storageInfo.percentUsed)}%` }"
-              ></div>
+              <div class="h-full rounded-full bg-indigo-500 transition-all duration-300" :style="{ width: `${Math.max(2, storageInfo.percentUsed)}%` }"></div>
             </div>
-            <div class="flex items-center justify-between text-[10px] text-slate-500">
+            <div class="flex items-center justify-between text-[11px] text-slate-400">
               <span>{{ storageInfo.coversTotalCount }} capas em cache</span>
-              <span>{{ storageInfo.percentUsed }}% do LocalStorage</span>
+              <span>{{ storageInfo.percentUsed }}% usado</span>
             </div>
           </div>
 
-          <!-- Ações Secundárias / Sistema -->
-          <div class="grid grid-cols-2 gap-2 pt-1">
-            <button 
-              type="button"
-              @click="openResetProfileConfirm(); closeToolsMenu()"
-              class="p-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white flex items-center justify-center gap-1.5 transition-colors cursor-pointer text-[11px]"
-            >
-              <i data-lucide="user-x" class="w-3.5 h-3.5 text-amber-400"></i>
-              <span>Limpar Perfil</span>
+          <!-- Grupo 4: Sistema & Zona de Perigo -->
+          <div class="space-y-2 pt-1 border-t border-slate-800/80">
+            <button type="button" @click="openAboutModal(); closeToolsMenu()" class="w-full min-h-[46px] p-3 rounded-xl bg-slate-900/80 border border-slate-800 text-slate-200 flex items-center justify-center gap-2 text-xs font-semibold cursor-pointer">
+              <i data-lucide="info" class="w-4 h-4 text-indigo-400"></i>
+              <span>Sobre o Nota 11 ({{ appVersion }})</span>
             </button>
-            <button 
-              type="button"
-              @click="openAboutModal(); closeToolsMenu()"
-              class="p-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white flex items-center justify-center gap-1.5 transition-colors cursor-pointer text-[11px]"
-            >
-              <i data-lucide="info" class="w-3.5 h-3.5 text-indigo-400"></i>
-              <span>Sobre o App</span>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" @click="openResetProfileConfirm(); closeToolsMenu()" class="min-h-[46px] p-2.5 rounded-xl bg-red-950/20 border border-red-900/40 text-red-300 flex items-center justify-center gap-1.5 text-xs font-semibold cursor-pointer">
+                <i data-lucide="user-x" class="w-4 h-4"></i>
+                <span>Limpar Perfil</span>
+              </button>
+              <button v-if="games.length > 0" type="button" @click="openClearAllModal(); closeToolsMenu()" class="min-h-[46px] p-2.5 rounded-xl bg-red-950/30 border border-red-900/50 text-red-300 flex items-center justify-center gap-1.5 text-xs font-semibold cursor-pointer">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                <span>Limpar Biblioteca</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====================================================================
+         BOTTOM SHEET MOBILE: FERRAMENTAS DE FOCO (JOGANDO AGORA)
+         ==================================================================== -->
+    <div 
+      v-if="isNowPlayingMenuOpen && isMobileMode" 
+      class="fixed inset-0 z-50 select-none"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Ferramentas de foco do Jogando Agora"
+    >
+      <div class="mobile-sheet-backdrop" @click="closeNowPlayingMenu"></div>
+      <div class="mobile-sheet-panel" @click.stop data-mobile-nowplaying-sheet>
+        <div class="px-5 pt-3 pb-3 border-b border-slate-800/80 flex-shrink-0">
+          <div class="w-10 h-1 bg-slate-600 rounded-full mx-auto mb-3"></div>
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-white">Ferramentas de Foco</h3>
+              <span class="text-xs text-emerald-400 font-mono">{{ nowPlayingGames.length }} jogos ativos</span>
+            </div>
+            <button type="button" @click="closeNowPlayingMenu" class="mobile-touch-target w-11 h-11 rounded-xl bg-slate-800 text-slate-200 flex items-center justify-center cursor-pointer" aria-label="Fechar menu de foco">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
           </div>
-
-          <button 
-            type="button"
-            v-if="games.length > 0"
-            @click="openClearAllModal(); closeToolsMenu()"
-            class="w-full text-center p-2 rounded-xl bg-red-950/20 hover:bg-red-950/40 border border-red-900/30 text-red-400 hover:text-red-300 flex items-center justify-center gap-2 transition-colors cursor-pointer text-[11px]"
-          >
-            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-            <span>Limpar Biblioteca Inteira</span>
+        </div>
+        <div class="mobile-sheet-body p-4 space-y-2.5 text-xs">
+          <button type="button" @click="openPickFinishedGameModal(); closeNowPlayingMenu()" class="w-full min-h-[54px] text-left p-3.5 rounded-2xl bg-slate-900 border border-slate-800 flex items-center gap-3 cursor-pointer active:scale-[0.99]">
+            <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-center text-amber-400 flex-shrink-0"><i data-lucide="bookmark-plus" class="w-4 h-4"></i></div>
+            <div><strong class="text-white block text-xs font-bold">Incluir Jogo Zerado</strong><span class="text-[11px] text-slate-400">Continuar jogando título já finalizado</span></div>
+          </button>
+          <button type="button" @click="isManagePlayingCategoriesOpen = true; closeNowPlayingMenu()" class="w-full min-h-[54px] text-left p-3.5 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-between gap-3 cursor-pointer active:scale-[0.99]">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/35 flex items-center justify-center text-indigo-400 flex-shrink-0"><i data-lucide="folder-plus" class="w-4 h-4"></i></div>
+              <div><strong class="text-white block text-xs font-bold">Gerenciar Prateleiras</strong><span class="text-[11px] text-slate-400">Criar ou editar categorias de foco</span></div>
+            </div>
+            <span class="px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 font-mono text-xs font-bold">{{ playingCategories.length }}</span>
+          </button>
+          <button type="button" @click="openShareModal('nowPlaying'); closeNowPlayingMenu()" class="w-full min-h-[54px] text-left p-3.5 rounded-2xl bg-purple-950/35 border border-purple-500/35 flex items-center gap-3 cursor-pointer active:scale-[0.99]">
+            <div class="w-9 h-9 rounded-xl bg-purple-500/20 border border-purple-500/40 flex items-center justify-center text-purple-300 flex-shrink-0"><i data-lucide="share-2" class="w-4 h-4"></i></div>
+            <div><strong class="text-purple-200 block text-xs font-bold">Compartilhar Snapshot PNG</strong><span class="text-[11px] text-purple-200/80">Gerar imagem do que você está jogando</span></div>
           </button>
         </div>
       </div>
     </div>
 
     <!-- ====================================================================
-         BARRA DE NAVEGAÇÃO INFERIOR MOBILE (BOTTOM NAV BAR) - md:hidden
+         BOTTOM SHEET MOBILE: FILTROS E ORDENAÇÃO DE ZERADOS
          ==================================================================== -->
-    <nav class="mobile-bottom-nav md:hidden flex items-center justify-around px-1 pt-1 text-[9px] select-none">
-      <!-- 1. Jogando -->
-      <button 
-        type="button"
-        @click="setActivePage('library'); setHeroTab('nowPlaying')" 
-        class="flex flex-col items-center justify-center gap-0.5 py-1 px-1 rounded-xl transition-all cursor-pointer flex-1"
-        :class="activePage === 'library' && heroTab === 'nowPlaying' ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-200 font-medium'"
-      >
-        <i data-lucide="gamepad-2" class="w-4 h-4" :class="{ 'stroke-[2.5]': activePage === 'library' && heroTab === 'nowPlaying' }"></i>
-        <span>Jogando</span>
-      </button>
+    <div 
+      v-if="isZeradosFilterSheetOpen" 
+      class="fixed inset-0 z-50 select-none"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Filtros e ordenação de jogos zerados"
+    >
+      <div class="mobile-sheet-backdrop" @click="closeZeradosFilterSheet"></div>
+      <div class="mobile-sheet-panel" @click.stop data-mobile-filter-sheet>
+        <div class="px-5 pt-3 pb-3 border-b border-slate-800/80 flex-shrink-0">
+          <div class="w-10 h-1 bg-slate-600 rounded-full mx-auto mb-3"></div>
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-white">Filtros & Ordenação</h3>
+              <span class="text-xs text-slate-400">{{ filteredFinishedGames.length }} de {{ finishedGames.length }} jogos</span>
+            </div>
+            <button type="button" @click="closeZeradosFilterSheet" class="mobile-touch-target w-11 h-11 rounded-xl bg-slate-800 text-slate-200 flex items-center justify-center cursor-pointer" aria-label="Fechar filtros">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+        </div>
 
-      <!-- 2. Zerados -->
-      <button 
-        type="button"
-        @click="setActivePage('library'); setHeroTab('finished')" 
-        class="flex flex-col items-center justify-center gap-0.5 py-1 px-1 rounded-xl transition-all cursor-pointer flex-1"
-        :class="activePage === 'library' && heroTab === 'finished' ? 'text-indigo-400 font-bold' : 'text-slate-400 hover:text-slate-200 font-medium'"
-      >
-        <i data-lucide="trophy" class="w-4 h-4" :class="{ 'stroke-[2.5]': activePage === 'library' && heroTab === 'finished' }"></i>
-        <span>Zerados</span>
-      </button>
+        <div class="mobile-sheet-body p-4 space-y-4 text-xs">
+          <!-- Organização & Ordenação -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1.5">Agrupamento</label>
+              <div class="grid grid-cols-2 gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                <button type="button" @click="currentGrouping = 'year'" :class="currentGrouping === 'year' ? 'bg-indigo-600 text-white font-bold' : 'text-slate-300'" class="min-h-[40px] rounded-lg text-xs cursor-pointer">Por Ano</button>
+                <button type="button" @click="currentGrouping = 'all'" :class="currentGrouping === 'all' ? 'bg-indigo-600 text-white font-bold' : 'text-slate-300'" class="min-h-[40px] rounded-lg text-xs cursor-pointer">Geral</button>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1.5">Ordenar por</label>
+              <select v-model="sortBy" aria-label="Ordenar jogos zerados" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-sm text-white">
+                <option value="date-desc">Mais recentes</option>
+                <option value="date-asc">Mais antigos</option>
+                <option value="rating-desc">Maior nota</option>
+                <option value="rating-asc">Menor nota</option>
+                <option value="time-desc">Mais horas</option>
+                <option value="time-asc">Menos horas</option>
+                <option value="title-asc">Título (A-Z)</option>
+                <option value="title-desc">Título (Z-A)</option>
+                <option value="custom">Personalizada</option>
+              </select>
+            </div>
+          </div>
 
-      <!-- 3. Backlog -->
-      <button 
-        type="button"
-        @click="setActivePage('library'); setHeroTab('backlog')" 
-        class="flex flex-col items-center justify-center gap-0.5 py-1 px-1 rounded-xl transition-all cursor-pointer flex-1"
-        :class="activePage === 'library' && heroTab === 'backlog' ? 'text-amber-400 font-bold' : 'text-slate-400 hover:text-slate-200 font-medium'"
-      >
-        <i data-lucide="bookmark" class="w-4 h-4" :class="{ 'stroke-[2.5]': activePage === 'library' && heroTab === 'backlog' }"></i>
-        <span>Backlog</span>
-      </button>
+          <!-- Filtros Principais -->
+          <div class="grid grid-cols-1 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Plataforma</label>
+              <select v-model="platformFilter" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-sm text-white">
+                <option value="ALL">Todas as Plataformas</option>
+                <optgroup v-for="cat in platformCategories" :key="'mf-' + cat.group" :label="cat.group">
+                  <option v-for="plat in cat.items" :key="'mf-p-' + plat" :value="plat">{{ plat }}</option>
+                </optgroup>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Gênero</label>
+                <select v-model="genreFilter" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-sm text-white">
+                  <option value="ALL">Todos</option>
+                  <option v-for="g in availableGenres" :key="'mf-g-' + g.name" :value="g.name">{{ g.name }} ({{ g.count }})</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Nota</label>
+                <select v-model="ratingFilter" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-sm text-white">
+                  <option value="ALL">Todas</option>
+                  <option value="11">★ 11 (Obra-Prima)</option>
+                  <option value="9-10">9 a 10</option>
+                  <option value="7-8">7 a 8</option>
+                  <option value="1-6">1 a 6</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Ano</label>
+                <select v-model="yearFilter" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-sm text-white">
+                  <option value="ALL">Todos</option>
+                  <option v-for="y in availableYears" :key="'mf-y-' + y" :value="y">{{ y }}</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Condição</label>
+                <select v-model="conditionFilter" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-sm text-white">
+                  <option value="ALL">Todas</option>
+                  <option value="Platinado/Perfeitos">Platinado / 100%</option>
+                  <option value="Condição Padrão">Campanha</option>
+                  <option value="Condição Reduzida">História Rápida</option>
+                  <option value="Jogo sem fim">Sem Fim / MMO</option>
+                </select>
+              </div>
+            </div>
+          </div>
 
-      <!-- 4. Botão Centralizado "+" (Verde) -->
-      <div v-if="!isPublicViewMode" class="flex flex-col items-center justify-center px-0.5 flex-shrink-0 -mt-3">
-        <button 
-          type="button"
-          @click="openAddGame(heroTab === 'nowPlaying' ? 'Jogando' : (heroTab === 'backlog' ? 'Backlog' : 'Zerado'))" 
-          class="w-10 h-10 rounded-full bg-emerald-500 hover:bg-emerald-400 active:bg-emerald-600 text-white flex items-center justify-center shadow-lg shadow-emerald-500/40 border-2 border-[#0e1018] active:scale-90 transition-all cursor-pointer"
-          title="Adicionar Novo Jogo (+)"
-          aria-label="Adicionar Novo Jogo"
-        >
-          <i data-lucide="plus" class="w-5 h-5 stroke-[3]"></i>
-        </button>
+          <!-- Toggles Especiais -->
+          <div class="space-y-2">
+            <span class="block text-xs font-semibold text-slate-300">Filtros Rápidos</span>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" @click="onlyPlatinumFilter = !onlyPlatinumFilter" :class="onlyPlatinumFilter ? 'bg-amber-500 text-slate-950 font-bold border-amber-400' : 'bg-slate-900 text-slate-200 border-slate-700'" class="min-h-[42px] px-3.5 rounded-xl border text-xs cursor-pointer">Platinados</button>
+              <button type="button" @click="onlyHandheldFilter = !onlyHandheldFilter" :class="onlyHandheldFilter ? 'bg-cyan-600 text-white font-bold border-cyan-400' : 'bg-slate-900 text-slate-200 border-slate-700'" class="min-h-[42px] px-3.5 rounded-xl border text-xs cursor-pointer">Portáteis</button>
+              <button type="button" @click="onlyReplayFilter = !onlyReplayFilter" :class="onlyReplayFilter ? 'bg-amber-500 text-slate-950 font-bold border-amber-400' : 'bg-slate-900 text-slate-200 border-slate-700'" class="min-h-[42px] px-3.5 rounded-xl border text-xs cursor-pointer">Rejogados</button>
+              <button type="button" @click="onlyEarlyAccessFilter = !onlyEarlyAccessFilter" :class="onlyEarlyAccessFilter ? 'bg-purple-600 text-white font-bold border-purple-400' : 'bg-slate-900 text-slate-200 border-slate-700'" class="min-h-[42px] px-3.5 rounded-xl border text-xs cursor-pointer">Acesso Antecipado</button>
+              <button type="button" @click="onlyRecompFilter = !onlyRecompFilter" :class="onlyRecompFilter ? 'bg-emerald-600 text-white font-bold border-emerald-400' : 'bg-slate-900 text-slate-200 border-slate-700'" class="min-h-[42px] px-3.5 rounded-xl border text-xs cursor-pointer">Recomp/Decomp</button>
+              <button type="button" @click="onlyDuplicatesFilter = !onlyDuplicatesFilter" :class="onlyDuplicatesFilter ? 'bg-rose-600 text-white font-bold border-rose-400' : 'bg-slate-900 text-slate-200 border-slate-700'" class="min-h-[42px] px-3.5 rounded-xl border text-xs cursor-pointer">Duplicados</button>
+            </div>
+          </div>
+
+          <!-- Rodapé de Ação -->
+          <div class="flex items-center gap-2.5 pt-2 border-t border-slate-800">
+            <button v-if="activeFiltersCount > 0 || searchQuery" type="button" @click="resetAllFilters" class="min-h-[48px] px-4 rounded-xl bg-slate-800 text-slate-200 font-semibold text-xs cursor-pointer">
+              Limpar
+            </button>
+            <button type="button" @click="closeZeradosFilterSheet" class="min-h-[48px] flex-1 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm cursor-pointer shadow-md">
+              Ver {{ filteredFinishedGames.length }} {{ filteredFinishedGames.length === 1 ? 'jogo' : 'jogos' }}
+            </button>
+          </div>
+        </div>
       </div>
+    </div>
 
-      <!-- 5. Perfil -->
+    <!-- ====================================================================
+         BOTTOM SHEET MOBILE: AÇÕES RÁPIDAS DO JOGO (Substitui Hover-Only!)
+         ==================================================================== -->
+    <div 
+      v-if="mobileActionGame" 
+      class="fixed inset-0 z-50 select-none"
+      role="dialog"
+      aria-modal="true"
+      :aria-label="'Ações para ' + mobileActionGame.title"
+    >
+      <div class="mobile-sheet-backdrop" @click="closeMobileGameActions"></div>
+      <div class="mobile-sheet-panel" @click.stop data-mobile-game-actions-sheet>
+        <div class="px-5 pt-3 pb-3 border-b border-slate-800/80 flex-shrink-0">
+          <div class="w-10 h-1 bg-slate-600 rounded-full mx-auto mb-3"></div>
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <img :src="mobileActionGame.coverUrl" :alt="mobileActionGame.title" @error="handleImageError($event, mobileActionGame)" class="w-10 h-13 rounded-lg object-cover bg-slate-900 border border-slate-700 flex-shrink-0" />
+              <div class="min-w-0">
+                <h3 class="text-sm font-bold text-white truncate">{{ mobileActionGame.title }}</h3>
+                <span class="text-xs text-slate-400 truncate block">{{ mobileActionGame.platform }} • {{ mobileActionGame.status }}</span>
+              </div>
+            </div>
+            <button type="button" @click="closeMobileGameActions" class="mobile-touch-target w-11 h-11 rounded-xl bg-slate-800 text-slate-200 flex items-center justify-center flex-shrink-0 cursor-pointer" aria-label="Fechar ações do jogo">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="mobile-sheet-body p-4 space-y-2 text-sm">
+          <!-- Ver Detalhes -->
+          <button type="button" @click="openDetail(mobileActionGame); closeMobileGameActions()" class="w-full min-h-[48px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-white font-semibold flex items-center gap-3 cursor-pointer">
+            <i data-lucide="eye" class="w-4 h-4 text-indigo-400"></i>
+            <span>Ver Detalhes Completos</span>
+          </button>
+
+          <!-- Finalizar (se Jogando) -->
+          <button v-if="mobileActionGame.status === 'Jogando'" type="button" @click="finishGameFromDetail(mobileActionGame)" class="w-full min-h-[48px] px-4 rounded-xl bg-emerald-600 text-white font-bold flex items-center gap-3 cursor-pointer">
+            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+            <span>Marcar como Zerado</span>
+          </button>
+
+          <!-- Jogar Agora (se Backlog) -->
+          <button v-if="mobileActionGame.status === 'Backlog'" type="button" @click="startPlayingBacklogGame(mobileActionGame); closeMobileGameActions()" class="w-full min-h-[48px] px-4 rounded-xl bg-emerald-600 text-white font-bold flex items-center gap-3 cursor-pointer">
+            <i data-lucide="play-circle" class="w-4 h-4"></i>
+            <span>Começar a Jogar Agora</span>
+          </button>
+
+          <!-- Alternar Prioridade (se Jogando ou Backlog) -->
+          <button v-if="mobileActionGame.status === 'Jogando' || mobileActionGame.status === 'Backlog'" type="button" @click="cycleGamePriority(mobileActionGame)" class="w-full min-h-[48px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-100 font-semibold flex items-center justify-between gap-3 cursor-pointer">
+            <span class="flex items-center gap-3"><i data-lucide="flag" class="w-4 h-4 text-amber-400"></i><span>Alterar Prioridade</span></span>
+            <span class="text-xs font-mono text-amber-300">{{ getPriorityMeta(mobileActionGame.priority)?.shortLabel || 'Nenhuma' }}</span>
+          </button>
+
+          <!-- Buscar HLTB (se Backlog) -->
+          <button v-if="mobileActionGame.status === 'Backlog'" type="button" @click="fetchHltbForBacklogGame(mobileActionGame); closeMobileGameActions()" class="w-full min-h-[48px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-amber-300 font-semibold flex items-center gap-3 cursor-pointer">
+            <i data-lucide="timer" class="w-4 h-4"></i>
+            <span>Consultar Tempo (HowLongToBeat)</span>
+          </button>
+
+          <!-- Mover para Backlog (se Jogando ou Zerado ativo em Jogando Agora) -->
+          <button v-if="mobileActionGame.status === 'Jogando' || mobileActionGame.isNowPlaying" type="button" @click="moveToBacklog(mobileActionGame); closeMobileGameActions()" class="w-full min-h-[48px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-amber-300 font-semibold flex items-center gap-3 cursor-pointer">
+            <i data-lucide="bookmark" class="w-4 h-4"></i>
+            <span>Mover para o Backlog</span>
+          </button>
+
+          <!-- Toggle Jogando Agora (se Zerado) -->
+          <button v-if="mobileActionGame.status === 'Zerado'" type="button" @click="toggleNowPlayingStatus(mobileActionGame); closeMobileGameActions()" class="w-full min-h-[48px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-indigo-300 font-semibold flex items-center gap-3 cursor-pointer">
+            <i data-lucide="gamepad-2" class="w-4 h-4"></i>
+            <span>{{ mobileActionGame.isNowPlaying ? 'Remover de Jogando Agora' : 'Incluir em Jogando Agora' }}</span>
+          </button>
+
+          <!-- Compartilhar (se Zerado) -->
+          <button v-if="mobileActionGame.status === 'Zerado'" type="button" @click="openGameShareModal(mobileActionGame); closeMobileGameActions()" class="w-full min-h-[48px] px-4 rounded-xl bg-purple-950/35 border border-purple-500/35 text-purple-200 font-semibold flex items-center gap-3 cursor-pointer">
+            <i data-lucide="share-2" class="w-4 h-4 text-purple-300"></i>
+            <span>Compartilhar Snapshot PNG</span>
+          </button>
+
+          <!-- Editar -->
+          <button type="button" @click="openEditGame(mobileActionGame); closeMobileGameActions()" class="w-full min-h-[48px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-white font-semibold flex items-center gap-3 cursor-pointer">
+            <i data-lucide="pencil" class="w-4 h-4 text-cyan-400"></i>
+            <span>Editar Informações</span>
+          </button>
+
+          <!-- Excluir (Agora acessível em TODOS os status no mobile!) -->
+          <button type="button" @click="deleteGameFromModal(mobileActionGame)" class="w-full min-h-[48px] px-4 rounded-xl bg-red-950/35 hover:bg-red-900/50 border border-red-800/50 text-red-300 font-bold flex items-center gap-3 cursor-pointer mt-2">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+            <span>Excluir Jogo</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====================================================================
+         BARRA DE NAVEGAÇÃO INFERIOR MOBILE ERGONÔMICA (5 ITENS, >= 48px)
+         ==================================================================== -->
+    <nav v-if="isMobileMode" class="mobile-bottom-nav flex items-center justify-around gap-1 select-none" aria-label="Navegação principal mobile">
+      <!-- 1. Biblioteca -->
       <button 
         type="button"
-        @click="setActivePage('profile')" 
-        class="flex flex-col items-center justify-center gap-0.5 py-1 px-1 rounded-xl transition-all cursor-pointer flex-1"
-        :class="activePage === 'profile' ? 'text-indigo-400 font-bold' : 'text-slate-400 hover:text-slate-200 font-medium'"
+        @click="setActivePage('library')" 
+        class="mobile-bottom-nav-item cursor-pointer"
+        :class="activePage === 'library' ? 'is-active text-amber-400 font-bold' : 'text-slate-300 font-medium'"
+        :aria-current="activePage === 'library' ? 'page' : undefined"
       >
-        <i data-lucide="user" class="w-4 h-4" :class="{ 'stroke-[2.5]': activePage === 'profile' }"></i>
-        <span>Perfil</span>
+        <i data-lucide="gamepad-2" class="w-5 h-5"></i>
+        <span>Biblioteca</span>
       </button>
 
-      <!-- 6. Estatísticas -->
+      <!-- 2. Estatísticas -->
       <button 
         type="button"
         @click="setActivePage('stats')" 
-        class="flex flex-col items-center justify-center gap-0.5 py-1 px-1 rounded-xl transition-all cursor-pointer flex-1"
-        :class="activePage === 'stats' ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200 font-medium'"
+        class="mobile-bottom-nav-item cursor-pointer"
+        :class="activePage === 'stats' ? 'is-active text-cyan-400 font-bold' : 'text-slate-300 font-medium'"
+        :aria-current="activePage === 'stats' ? 'page' : undefined"
       >
-        <i data-lucide="bar-chart-3" class="w-4 h-4" :class="{ 'stroke-[2.5]': activePage === 'stats' }"></i>
-        <span>Stats</span>
+        <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+        <span>Estatísticas</span>
       </button>
 
-      <!-- 7. Opções / Ferramentas -->
+      <!-- 3. Botão Central "+" Dourado Nota 11 -->
+      <div v-if="!isPublicViewMode" class="flex items-center justify-center px-1 flex-shrink-0">
+        <button 
+          type="button"
+          @click="openAddGame(heroTab === 'nowPlaying' ? 'Jogando' : (heroTab === 'backlog' ? 'Backlog' : 'Zerado'))" 
+          class="mobile-bottom-nav-add cursor-pointer"
+          title="Adicionar Novo Jogo"
+          aria-label="Adicionar Novo Jogo"
+        >
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+      </div>
+
+      <!-- 4. Perfil -->
+      <button 
+        type="button"
+        @click="setActivePage('profile')" 
+        class="mobile-bottom-nav-item cursor-pointer"
+        :class="activePage === 'profile' ? 'is-active text-indigo-400 font-bold' : 'text-slate-300 font-medium'"
+        :aria-current="activePage === 'profile' ? 'page' : undefined"
+      >
+        <i data-lucide="user" class="w-5 h-5"></i>
+        <span>Perfil</span>
+      </button>
+
+      <!-- 5. Opções / Ferramentas -->
       <button 
         v-if="!isPublicViewMode"
         type="button"
         data-mobile-tools-btn
         @click.stop="toggleToolsMenu" 
-        class="flex flex-col items-center justify-center gap-0.5 py-1 px-1 rounded-xl transition-all cursor-pointer flex-1"
-        :class="isToolsMenuOpen ? 'text-amber-400 font-bold' : 'text-slate-400 hover:text-slate-200 font-medium'"
-        aria-label="Opções e ferramentas da biblioteca"
+        class="mobile-bottom-nav-item cursor-pointer"
+        :class="isToolsMenuOpen ? 'is-active text-amber-400 font-bold' : 'text-slate-300 font-medium'"
+        aria-label="Opções e ferramentas"
         :aria-expanded="isToolsMenuOpen ? 'true' : 'false'"
       >
-        <i data-lucide="database" class="w-4 h-4"></i>
+        <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
         <span>Opções</span>
       </button>
     </nav>
@@ -13291,6 +13701,6 @@
   <script src="js/services/hltbService.js?v=1.2.6"></script>
   <script src="js/services/supabaseService.js?v=1.3.8"></script>
   <script src="js/services/storageService.js?v=1.3.9"></script>
-  <script src="js/app.js?v=1.5.4"></script>
+  <script src="js/app.js?v=1.5.5"></script>
 </body>
 </html>

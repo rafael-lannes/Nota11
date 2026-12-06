@@ -116,6 +116,80 @@ function initApp() {
         nextTick(() => refreshLucideIcons());
       };
       const isNarrowScreen = ref(typeof window !== 'undefined' ? window.innerWidth < 768 : false);
+      const savedMobilePref = (typeof localStorage !== 'undefined' && localStorage.getItem('nota11_mobile_mode_pref')) || 'auto';
+      const mobileModePref = ref(['auto', 'mobile', 'desktop'].includes(savedMobilePref) ? savedMobilePref : 'auto');
+      const isMobileMode = computed(() => {
+        if (mobileModePref.value === 'mobile') return true;
+        if (mobileModePref.value === 'desktop') return false;
+        return isNarrowScreen.value;
+      });
+      const applyMobileModeClasses = () => {
+        if (typeof document === 'undefined') return;
+        const root = document.documentElement;
+        root.classList.toggle('is-mobile-mode', isMobileMode.value);
+        root.classList.toggle('force-mobile-mode', mobileModePref.value === 'mobile');
+        root.classList.toggle('force-desktop-mode', mobileModePref.value === 'desktop');
+      };
+      const setMobileModePref = (mode) => {
+        const valid = ['auto', 'mobile', 'desktop'].includes(mode) ? mode : 'auto';
+        mobileModePref.value = valid;
+        try { localStorage.setItem('nota11_mobile_mode_pref', valid); } catch (e) {}
+        applyMobileModeClasses();
+        const labels = {
+          auto: 'Modo de exibição: Automático (adapta à tela)',
+          mobile: 'Modo Mobile ativado manualmente',
+          desktop: 'Modo Desktop forçado'
+        };
+        showToast(labels[valid], 'info');
+        nextTick(() => refreshLucideIcons());
+      };
+
+      // Bottom Sheets dedicados para o Modo Mobile
+      const isZeradosFilterSheetOpen = ref(false);
+      const openZeradosFilterSheet = () => {
+        isZeradosFilterSheetOpen.value = true;
+        nextTick(() => refreshLucideIcons());
+      };
+      const closeZeradosFilterSheet = () => {
+        isZeradosFilterSheetOpen.value = false;
+      };
+
+      const mobileActionGame = ref(null);
+      const openMobileGameActions = (game) => {
+        if (!game) return;
+        mobileActionGame.value = game;
+        nextTick(() => refreshLucideIcons());
+      };
+      const closeMobileGameActions = () => {
+        mobileActionGame.value = null;
+      };
+
+      const openBackupModal = () => {
+        isBackupOpen.value = true;
+        nextTick(() => refreshLucideIcons());
+      };
+
+      const deleteGameFromModal = (gameOrForm) => {
+        if (!gameOrForm) return;
+        const target = (gameOrForm.id && games.value.find(g => g.id === gameOrForm.id)) || gameOrForm;
+        isDetailOpen.value = false;
+        isAddEditOpen.value = false;
+        mobileActionGame.value = null;
+        nextTick(() => {
+          openDeleteConfirm(target);
+          nextTick(() => refreshLucideIcons());
+        });
+      };
+
+      const finishGameFromDetail = (game) => {
+        if (!game) return;
+        isDetailOpen.value = false;
+        mobileActionGame.value = null;
+        nextTick(() => {
+          openQuickFinish(game);
+          nextTick(() => refreshLucideIcons());
+        });
+      };
 
       const activeFiltersCount = computed(() => {
         let count = 0;
@@ -861,6 +935,8 @@ function initApp() {
         isShareModalOpen.value = false;
         isFinishSharePromptOpen.value = false;
         isPickFinishedGameOpen.value = false;
+        isZeradosFilterSheetOpen.value = false;
+        mobileActionGame.value = null;
         gameToFinish.value = null;
         recentlyFinishedGame.value = null;
         gameToDelete.value = null;
@@ -959,10 +1035,43 @@ function initApp() {
           }
         }
 
-        refreshLucideIcons();
-        window.addEventListener('resize', () => {
-          isNarrowScreen.value = window.innerWidth < 768;
+        applyMobileModeClasses();
+        watch([isMobileMode, mobileModePref], () => {
+          applyMobileModeClasses();
+          nextTick(() => refreshLucideIcons());
         });
+
+        // Garante hidratação automática de ícones Lucide ao abrir qualquer modal ou bottom sheet
+        watch([
+          isBackupOpen,
+          activeBackupTab,
+          isDetailOpen,
+          isAddEditOpen,
+          isQuickFinishOpen,
+          isEditProfileOpen,
+          isToolsMenuOpen,
+          isNowPlayingMenuOpen,
+          isZeradosFilterSheetOpen,
+          mobileActionGame
+        ], () => {
+          nextTick(() => refreshLucideIcons());
+        });
+
+        refreshLucideIcons();
+        const mqMobile = window.matchMedia ? window.matchMedia('(max-width: 767px)') : null;
+        const syncViewportWidth = () => {
+          isNarrowScreen.value = mqMobile ? mqMobile.matches : window.innerWidth < 768;
+          applyMobileModeClasses();
+        };
+        window.addEventListener('resize', syncViewportWidth);
+        if (mqMobile && mqMobile.addEventListener) {
+          mqMobile.addEventListener('change', syncViewportWidth);
+        }
+
+        // Registro do Service Worker PWA (Cache rápido de vendors/ícones em HTTPS ou localhost)
+        if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        }
 
         // Global Keyboard Shortcuts (Escape, /, Ctrl+K, N)
         window.addEventListener('keydown', (e) => {
@@ -976,11 +1085,24 @@ function initApp() {
 
           if ((e.key === '/' && !isInput) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
             e.preventDefault();
-            const searchInput = document.querySelector('input[placeholder*="Buscar"]');
-            if (searchInput) {
-              searchInput.focus();
-              searchInput.select();
+            if (activePage.value !== 'library') activePage.value = 'library';
+            if (heroTab.value !== 'finished') heroTab.value = 'finished';
+            if (!isMobileMode.value && !isZeradosControlsOpen.value) {
+              isZeradosControlsOpen.value = true;
             }
+            nextTick(() => {
+              const searchInput = document.getElementById('zerados-search-input-mobile') || document.getElementById('zerados-search-input') || document.querySelector('input[placeholder*="Buscar"]');
+              if (searchInput && searchInput.offsetParent !== null) {
+                searchInput.focus();
+                searchInput.select();
+              } else {
+                const visibleInput = Array.from(document.querySelectorAll('input[placeholder*="Buscar"]')).find(el => el.offsetParent !== null);
+                if (visibleInput) {
+                  visibleInput.focus();
+                  visibleInput.select();
+                }
+              }
+            });
             return;
           }
 
@@ -1003,7 +1125,8 @@ function initApp() {
           }
           if (isNowPlayingMenuOpen.value) {
             const npMenuEl = document.querySelector('[data-nowplaying-options-menu]');
-            if (npMenuEl && !npMenuEl.contains(e.target)) {
+            const npMobileSheet = document.querySelector('[data-mobile-nowplaying-sheet]');
+            if ((!npMenuEl || !npMenuEl.contains(e.target)) && (!npMobileSheet || !npMobileSheet.contains(e.target))) {
               isNowPlayingMenuOpen.value = false;
             }
           }
@@ -7261,7 +7384,21 @@ Headset / Áudio: `;
         selectBatchEligible,
         clearBatchSelection,
         openBatchConfirmModal,
-        executeBatchOperation
+        executeBatchOperation,
+
+        // Modo Mobile Adaptativo & Bottom Sheets
+        mobileModePref,
+        isMobileMode,
+        setMobileModePref,
+        isZeradosFilterSheetOpen,
+        openZeradosFilterSheet,
+        closeZeradosFilterSheet,
+        mobileActionGame,
+        openMobileGameActions,
+        closeMobileGameActions,
+        openBackupModal,
+        deleteGameFromModal,
+        finishGameFromDetail
       };
     }
   });

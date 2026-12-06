@@ -1,0 +1,554 @@
+/* ==========================================================================
+   NOTA 11 - MODO MOBILE ADAPTATIVO, ACESSIBILIDADE WCAG AA & ERGONOMIA TOUCH
+   Ativado automaticamente em < 768px (a menos que o usuário force Desktop)
+   ou manualmente via html.force-mobile-mode nas configurações.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. PISO GLOBAL DE CONTRASTE WCAG AA, TIPOGRAFIA & SUPERFÍCIES DO NAVEGADOR
+   -------------------------------------------------------------------------- */
+:root {
+  --target-size: 28px;
+  --mobile-nav-height: 64px;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --target-size: 44px;
+  }
+}
+
+html.is-mobile-mode {
+  --target-size: 44px;
+  scroll-padding-top: calc(4.25rem + env(safe-area-inset-top, 0px));
+  scroll-padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* Balanceamento tipográfico moderno */
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+/* Contraste WCAG AA: elevar slate-500 em fundos escuros (#090a0f / #12141c / #1e293b) para >= 5.2:1 */
+.text-slate-500 {
+  color: #8b9bb4 !important;
+}
+
+.placeholder-slate-500::placeholder {
+  color: #8b9bb4 !important;
+  opacity: 1;
+}
+
+/* Contraste WCAG AA em botões verdes e âmbar com texto branco */
+.bg-emerald-600 {
+  background-color: #047857 !important; /* contrast ~5.48:1 with #fff */
+}
+
+.hover\:bg-emerald-500:hover,
+.bg-emerald-500 {
+  background-color: #059669 !important;
+}
+
+.bg-amber-600.text-white,
+.bg-amber-500.text-white {
+  background-color: #f59e0b !important;
+  color: #090a0f !important; /* contrast ~10.3:1 AAA */
+}
+
+.bg-amber-600.text-white i,
+.bg-amber-600.text-white svg,
+.bg-amber-500.text-white i,
+.bg-amber-500.text-white svg {
+  color: #090a0f !important;
+}
+
+/* Craft floor: não escalar imagens no hover; feedback vai para o card container */
+img.group-hover\:scale-105,
+img.group-hover\:scale-110,
+img.group-hover\:scale-\[1\.02\],
+.group:hover img.group-hover\:scale-105,
+.group:hover img.group-hover\:scale-110,
+.group:hover img.group-hover\:scale-\[1\.02\] {
+  transform: none !important;
+}
+
+/* Conter encadeamento de scroll em modais e bottom sheets */
+.glass-modal,
+[data-mobile-tools-sheet],
+[data-mobile-filter-sheet],
+[data-mobile-game-actions-sheet],
+[data-mobile-nowplaying-sheet] {
+  overscroll-behavior: contain;
+}
+
+/* Accordion nativo (<details> / <summary>) para divulgação progressiva em formulários */
+details.n11-accordion {
+  border: 1px solid rgba(51, 65, 85, 0.75);
+  border-radius: 1rem;
+  background: rgba(15, 18, 30, 0.72);
+  overflow: hidden;
+}
+
+details.n11-accordion > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 46px;
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  user-select: none;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #e2e8f0;
+  transition: background-color 0.15s ease;
+}
+
+details.n11-accordion > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.n11-accordion > summary:hover {
+  background: rgba(30, 41, 59, 0.55);
+}
+
+details.n11-accordion > summary .n11-acc-chevron {
+  transition: transform 0.2s ease;
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+details.n11-accordion[open] > summary .n11-acc-chevron {
+  transform: rotate(180deg);
+}
+
+details.n11-accordion > .n11-acc-body {
+  padding: 0.75rem 1rem 1rem;
+  border-top: 1px solid rgba(51, 65, 85, 0.6);
+}
+
+/* Fade lateral para trilhos horizontais roláveis (ex.: Pills de Anos) */
+.mobile-scroll-fade-wrap {
+  position: relative;
+}
+
+.mobile-scroll-fade-wrap::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 2.25rem;
+  pointer-events: none;
+  background: linear-gradient(to left, #090a0f 15%, rgba(9, 10, 15, 0));
+}
+
+/* --------------------------------------------------------------------------
+   2. BOTTOM SHEETS FULL-WIDTH (GAVETAS INFERIORES NATIVAS DE SMARTPHONE)
+   -------------------------------------------------------------------------- */
+.mobile-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.76);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.mobile-sheet-panel {
+  position: fixed;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100% !important;
+  max-width: 100vw !important;
+  max-height: calc(88dvh - env(safe-area-inset-top, 0px));
+  background: #12141c;
+  border-top: 1px solid rgba(100, 116, 139, 0.45);
+  border-radius: 1.5rem 1.5rem 0 0;
+  box-shadow: 0 -18px 48px rgba(0, 0, 0, 0.78);
+  display: flex;
+  flex-direction: column;
+  z-index: 60;
+  overscroll-behavior: contain;
+}
+
+.mobile-sheet-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: max(1.5rem, calc(1rem + env(safe-area-inset-bottom, 0px)));
+}
+
+/* Em desktop, se o usuário forçar Modo Mobile, centraliza a gaveta com largura máxima confortável */
+@media (min-width: 768px) {
+  html.force-mobile-mode .mobile-sheet-panel {
+    max-width: 480px !important;
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%);
+    border-left: 1px solid rgba(100, 116, 139, 0.35);
+    border-right: 1px solid rgba(100, 116, 139, 0.35);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   3. REGRAS DO MODO MOBILE (html.is-mobile-mode)
+   -------------------------------------------------------------------------- */
+html.is-mobile-mode #app {
+  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+/* Se o usuário estiver no Desktop e forçar Modo Mobile, simula frame focado sem quebrar */
+@media (min-width: 768px) {
+  html.force-mobile-mode .mobile-bottom-nav {
+    display: flex !important;
+  }
+  html.force-mobile-mode .tools-menu-dropdown-desktop {
+    display: none !important;
+  }
+  html.force-mobile-mode .mobile-tools-sheet-wrapper {
+    display: block !important;
+  }
+  html.force-mobile-mode .zerados-table-desktop {
+    display: none !important;
+  }
+  html.force-mobile-mode .zerados-compact-list-mobile {
+    display: block !important;
+  }
+}
+
+/* Se o usuário forçar Modo Desktop numa tela menor, respeita sua escolha */
+html.force-desktop-mode .mobile-bottom-nav {
+  display: none !important;
+}
+
+html.force-desktop-mode #app {
+  padding-bottom: 1.5rem !important;
+}
+
+/* Header Mobile Limpo e Compacto */
+html.is-mobile-mode .glass-header {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+html.is-mobile-mode .mobile-header-inner {
+  height: 3.75rem !important; /* 60px */
+}
+
+/* Main com espaçamento respirável verticalmente em smartphones */
+html.is-mobile-mode main {
+  padding-left: 0.875rem !important;
+  padding-right: 0.875rem !important;
+  padding-top: 1rem !important;
+  padding-bottom: 1.5rem !important;
+}
+
+/* --------------------------------------------------------------------------
+   4. BARRA DE NAVEGAÇÃO INFERIOR ERGONÔMICA (5 ITENS, >= 44px, 11px PT-BR)
+   -------------------------------------------------------------------------- */
+.mobile-bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 45;
+  min-height: 60px;
+  background: rgba(12, 14, 22, 0.97);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+  padding: 0.25rem max(0.5rem, env(safe-area-inset-left, 0px)) max(0.45rem, env(safe-area-inset-bottom, 0px)) max(0.5rem, env(safe-area-inset-right, 0px));
+  box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.55);
+}
+
+.mobile-bottom-nav-item {
+  min-height: 48px;
+  min-width: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  border-radius: 0.875rem;
+  font-size: 11px;
+  line-height: 1.15;
+  position: relative;
+  flex: 1 1 0%;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.mobile-bottom-nav-item.is-active {
+  background: rgba(99, 102, 241, 0.12);
+}
+
+.mobile-bottom-nav-item.is-active::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 24px;
+  height: 2.5px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.mobile-bottom-nav-add {
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+  color: #090a0f !important;
+  border: 3px solid #0c0e16;
+  box-shadow: 0 8px 22px rgba(245, 158, 11, 0.42);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: -1rem;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.mobile-bottom-nav-add:active {
+  transform: scale(0.92);
+}
+
+/* --------------------------------------------------------------------------
+   5. ALVOS DE TOQUE >= 44px E LEGIBILIDADE EM CONTROLES MOBILE
+   -------------------------------------------------------------------------- */
+html.is-mobile-mode .hero-tabs-bar {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  width: 100% !important;
+  gap: 0.25rem !important;
+  overflow: visible !important;
+}
+
+html.is-mobile-mode .hero-tabs-bar > button {
+  min-height: 44px !important;
+  padding: 0.5rem 0.35rem !important;
+  font-size: 12px !important;
+  gap: 0.3rem !important;
+}
+
+/* Botões de fechar modal (X) sempre >= 44x44px no mobile */
+html.is-mobile-mode [role="dialog"] button[aria-label*="Fechar"],
+html.is-mobile-mode [role="dialog"] button[aria-label*="fechar"],
+html.is-mobile-mode .mobile-touch-target {
+  min-width: 44px !important;
+  min-height: 44px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+/* Inputs, selects e botões de toolbar >= 44px no mobile */
+html.is-mobile-mode input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html.is-mobile-mode select {
+  min-height: 44px;
+  font-size: 16px !important;
+}
+
+html.is-mobile-mode .mobile-toolbar-btn {
+  min-height: 44px !important;
+  padding-left: 0.75rem !important;
+  padding-right: 0.75rem !important;
+  font-size: 12.5px !important;
+}
+
+/* Botão ⋮ de ações nos cards e linhas mobile (substitui hover-only) */
+.mobile-card-more-btn {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: 0.75rem;
+  background: rgba(9, 10, 15, 0.84);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  color: #f8fafc;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.mobile-card-more-btn:active {
+  transform: scale(0.92);
+  background: rgba(30, 41, 59, 0.95);
+}
+
+/* No modo touch/mobile, desativa overlays hover-only que bloqueiam o clique na capa */
+@media (hover: none), (max-width: 767px) {
+  html:not(.force-desktop-mode) .desktop-hover-overlay {
+    display: none !important;
+  }
+}
+
+html.force-mobile-mode .desktop-hover-overlay {
+  display: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   6. CARDS MOBILE LIMPOS (ZERO COLISÃO DE BADGES E DATA/TEMPO)
+   -------------------------------------------------------------------------- */
+html.is-mobile-mode .dynamic-cards-grid,
+html.is-mobile-mode .grid-cards-compact,
+html.is-mobile-mode .grid-cards-normal,
+html.is-mobile-mode .grid-cards-large,
+html.is-mobile-mode .grid-compact-cards {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 0.65rem !important;
+}
+
+/* Ocultar selo redundante "Jogando" / "Backlog" dentro da própria aba no mobile */
+html.is-mobile-mode .mobile-redundant-status-badge {
+  display: none !important;
+}
+
+/* Dica "Arraste os cards" ocultada no touch/mobile */
+@media (hover: none), (max-width: 767px) {
+  html:not(.force-desktop-mode) .desktop-drag-hint {
+    display: none !important;
+  }
+}
+
+html.force-mobile-mode .desktop-drag-hint {
+  display: none !important;
+}
+
+/* Empilha data + tempo no rodapé de cards 2 colunas para nunca colidir */
+html.is-mobile-mode .game-card-meta-footer {
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 0.2rem !important;
+}
+
+/* Compact row mobile: títulos respiram e botões >= 40-44px */
+html.is-mobile-mode .zerados-compact-row {
+  padding: 0.75rem 0.65rem !important;
+  gap: 0.5rem !important;
+}
+
+html.is-mobile-mode .zerados-compact-title {
+  max-width: none !important;
+  font-size: 0.84rem !important;
+  line-height: 1.25 !important;
+}
+
+/* Reordenar no modo lista: botões sempre acessíveis no mobile */
+html.is-mobile-mode .mobile-reorder-controls {
+  display: flex !important;
+}
+
+html.is-mobile-mode .mobile-reorder-controls button {
+  min-width: 36px !important;
+  min-height: 36px !important;
+}
+
+/* Link Buscar HLTB ergonômico no mobile */
+html.is-mobile-mode .hltb-touch-btn {
+  min-height: 38px !important;
+  padding: 0.35rem 0.65rem !important;
+  font-size: 11.5px !important;
+  border-radius: 0.65rem !important;
+}
+
+/* --------------------------------------------------------------------------
+   7. ESTATÍSTICAS, PERFIL E MODAIS NO MOBILE
+   -------------------------------------------------------------------------- */
+html.is-mobile-mode .stats-page-root {
+  overflow-x: clip;
+}
+
+/* Remove scroll aninhado (scroll dentro de scroll) em Estatísticas no mobile */
+html.is-mobile-mode .stats-nested-scroll {
+  max-height: none !important;
+  overflow-y: visible !important;
+}
+
+/* Top 10 Mais Jogados: evita mutilação de títulos no mobile */
+html.is-mobile-mode .stats-top10-item {
+  flex-wrap: wrap !important;
+  align-items: flex-start !important;
+}
+
+html.is-mobile-mode .stats-top10-time {
+  width: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding-top: 0.45rem !important;
+  margin-top: 0.25rem !important;
+  border-top: 1px solid rgba(51, 65, 85, 0.55) !important;
+  text-align: left !important;
+}
+
+/* Modais no mobile: safe-area inferior e botões de ação alinhados */
+html.is-mobile-mode .glass-modal {
+  max-height: calc(92dvh - env(safe-area-inset-top, 0px)) !important;
+  width: calc(100% - 1rem) !important;
+  margin: 0 0.5rem !important;
+}
+
+html.is-mobile-mode .modal-footer-safe {
+  padding-bottom: max(0.875rem, env(safe-area-inset-bottom, 0px)) !important;
+}
+
+/* Snapshot PNG preview no mobile: corrige bug do justify-content: center em 1080px */
+html.is-mobile-mode .snapshot-preview-viewport {
+  justify-content: flex-start !important;
+  align-items: flex-start !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+  padding: 0.75rem !important;
+}
+
+html.is-mobile-mode .snapshot-export-target {
+  transform-origin: top left;
+}
+
+@media (max-width: 767px) {
+  html:not(.force-desktop-mode) .snapshot-preview-viewport {
+    justify-content: flex-start !important;
+    padding: 0.75rem !important;
+  }
+}
+
+/* Botões de modo de data (Data Exata / Apenas Ano / Lançamento): 1 coluna no mobile para nunca truncar */
+html.is-mobile-mode .date-mode-selector-grid {
+  grid-template-columns: 1fr !important;
+  gap: 0.375rem !important;
+}
+
+html.is-mobile-mode .date-mode-selector-grid > button {
+  min-height: 44px !important;
+  justify-content: flex-start !important;
+  padding: 0.625rem 0.875rem !important;
+  font-size: 0.8125rem !important;
+}
+
+/* Botão Ver Senha no modal de Nuvem >= 44x44px */
+html.is-mobile-mode .password-toggle-btn {
+  min-width: 44px !important;
+  min-height: 44px !important;
+  right: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+/* Botões do Perfil e Cards de Ação no mobile >= 44px */
+html.is-mobile-mode .profile-action-btn {
+  min-height: 44px !important;
+  padding-left: 1rem !important;
+  padding-right: 1rem !important;
+  font-size: 0.8125rem !important;
+}
