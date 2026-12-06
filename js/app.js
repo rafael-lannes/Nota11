@@ -5043,8 +5043,9 @@ Headset / Áudio: `;
         }
         const count = shareGamesList.value.length;
         if (count <= 1) return 'snapshot-story-grid snapshot-story-grid-1';
-        if (count <= 6) return 'snapshot-story-grid snapshot-story-grid-2';
-        if (count <= 12) return 'snapshot-story-grid snapshot-story-grid-3';
+        if (count <= 2) return 'snapshot-story-grid snapshot-story-grid-2-duo';
+        if (count <= 4) return 'snapshot-story-grid snapshot-story-grid-2';
+        if (count <= 9) return 'snapshot-story-grid snapshot-story-grid-3';
         return 'snapshot-story-grid snapshot-story-grid-4';
       });
 

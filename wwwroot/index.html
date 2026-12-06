@@ -41,7 +41,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='25' fill='%2312141c'/><rect x='3' y='3' width='94' height='94' rx='22' fill='none' stroke='%23f59e0b' stroke-width='6'/><text x='50%' y='69%' font-family='system-ui, -apple-system, sans-serif' font-weight='900' font-size='56' fill='%23f59e0b' text-anchor='middle'>11</text></svg>">
 
   <!-- Estilos Customizados & Modo Mobile Adaptativo -->
-  <link rel="stylesheet" href="css/styles.css?v=1.3.3">
+  <link rel="stylesheet" href="css/styles.css?v=1.3.4">
   <link rel="stylesheet" href="css/mobile.css?v=1.0.1">
 </head>
 <body class="bg-[#090a0f] text-slate-200 min-h-screen antialiased selection:bg-purple-600 selection:text-white">
@@ -11307,6 +11307,14 @@
               class="snapshot-export-target"
               :class="['snapshot-theme-' + shareTheme, { 'snapshot-format-story': shareFormat === 'story' }]"
             >
+              <!-- Fundo Cinematográfico Desfocado no Modo Story (Jogo Finalizado / Jogando 1) -->
+              <div v-if="shareFormat === 'story' && shareSnapshotType === 'game' && shareSelectedGame" class="snapshot-story-ambient-bg" aria-hidden="true">
+                <img :src="getSnapshotCover(shareSelectedGame)" alt="" />
+              </div>
+              <div v-else-if="shareFormat === 'story' && shareSnapshotType === 'nowPlaying' && shareGamesList.length > 0" class="snapshot-story-ambient-bg" aria-hidden="true">
+                <img :src="getSnapshotCover(shareGamesList[0])" alt="" />
+              </div>
+
               <!-- Topo do Snapshot: Logo + Título Dinâmico + Perfil do Usuário -->
               <div class="snapshot-header-bar flex items-center justify-between gap-4 pb-5 border-b border-white/10">
                 <!-- Marca & Título -->
@@ -11975,8 +11983,29 @@
                 <p class="text-sm font-semibold text-slate-400">Cadastre ou finalize seus primeiros jogos para gerar o infográfico da coleção.</p>
               </div>
 
-              <!-- Rodapé / Marca D'água do Snapshot -->
-              <div class="snapshot-footer-bar flex items-center justify-between text-[11px] text-slate-500 pt-4 border-t border-white/10 mt-3">
+              <!-- Rodapé / Divulgação do Aplicativo Nota 11 -->
+              <div v-if="shareFormat === 'story'" class="snapshot-story-promo-footer">
+                <div class="flex items-center gap-4 min-w-0">
+                  <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 via-amber-500 to-yellow-600 flex items-center justify-center shadow-lg border-2 border-yellow-200/70 flex-shrink-0">
+                    <span class="font-heading font-black text-3xl text-slate-950 leading-none">11</span>
+                  </div>
+                  <div class="min-w-0">
+                    <strong class="font-heading font-black text-2xl text-white tracking-tight block leading-tight">
+                      NOTA <span class="text-amber-400">11</span> • GAME TRACKER
+                    </strong>
+                    <span class="text-base text-slate-200 font-medium block mt-0.5">
+                      Organize sua coleção e zere mais jogos
+                    </span>
+                  </div>
+                </div>
+                <div class="text-right flex-shrink-0">
+                  <span class="inline-block px-3.5 py-2 rounded-xl bg-amber-500 text-slate-950 font-mono font-black text-sm shadow-md">
+                    rafael-lannes.github.io/Nota11
+                  </span>
+                  <span class="block text-sm font-mono text-slate-300 mt-1.5">{{ new Date().toLocaleDateString('pt-BR') }}</span>
+                </div>
+              </div>
+              <div v-else class="snapshot-footer-bar flex items-center justify-between text-[11px] text-slate-500 pt-4 border-t border-white/10 mt-3">
                 <span class="font-semibold text-slate-400">⭐ Nota 11 Game Tracker • Coleção & Vitrine Pessoal</span>
                 <span class="font-mono text-slate-500">{{ new Date().toLocaleDateString('pt-BR') }}</span>
               </div>
