@@ -445,9 +445,12 @@ function initApp() {
 
       // Estado do Gerador de Snapshots (Compartilhamento PNG)
       const currentCalendarMonth = new Date().getMonth() + 1;
-      const shareSnapshotType = ref('nowPlaying'); // 'nowPlaying' | 'year' | 'stats'
+      const shareSnapshotType = ref('nowPlaying'); // 'nowPlaying' | 'year' | 'stats' | 'game'
       const shareSelectedYear = ref(currentCalendarYear);
       const shareSelectedMonth = ref('ALL'); // 'ALL' | 1..12
+      const shareSelectedGameId = ref(null);
+      const isFinishSharePromptOpen = ref(false);
+      const recentlyFinishedGame = ref(null);
       const shareTheme = ref('gold'); // 'gold' | 'steam' | 'emerald' | 'purple'
       const shareShowStats = ref(true);
       const shareShowProfile = ref(true);
@@ -856,8 +859,10 @@ function initApp() {
         isBacklogLayoutMenuOpen.value = false;
         isManagePlayingCategoriesOpen.value = false;
         isShareModalOpen.value = false;
+        isFinishSharePromptOpen.value = false;
         isPickFinishedGameOpen.value = false;
         gameToFinish.value = null;
+        recentlyFinishedGame.value = null;
         gameToDelete.value = null;
         detailGame.value = null;
       };
@@ -1946,6 +1951,161 @@ function initApp() {
         };
       });
 
+      const getRatingVerdictLabel = (rating) => {
+        if (rating === null || rating === undefined || rating === '') return 'Sem Nota';
+        const r = Math.round(Number(rating));
+        if (r === 11) return 'Obra-Prima Nota 11';
+        if (r === 10) return 'Excepcional';
+        if (r === 9) return 'Incrível';
+        if (r === 8) return 'Muito Bom';
+        if (r === 7) return 'Bom';
+        if (r === 6) return 'Legal';
+        if (r === 5) return 'Mediano';
+        if (r === 4) return 'Abaixo da Média';
+        if (r === 3) return 'Fraco';
+        if (r === 2) return 'Ruim';
+        return 'Terrível';
+      };
+
+      const shareFinishedGamesOptions = computed(() => {
+        const list = [...(finishedGames.value || [])];
+        return list.sort((a, b) => {
+          const dateA = a.completionDate ? new Date(a.completionDate).getTime() : (a.completionYear ? new Date(`${a.completionYear}-12-31`).getTime() : 0);
+          const dateB = b.completionDate ? new Date(b.completionDate).getTime() : (b.completionYear ? new Date(`${b.completionYear}-12-31`).getTime() : 0);
+          if (dateB !== dateA) return dateB - dateA;
+          const updA = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
+          const updB = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
+          return updB - updA;
+        });
+      });
+
+      const shareSelectedGame = computed(() => {
+        const list = shareFinishedGamesOptions.value;
+        if (!list || list.length === 0) return null;
+        if (shareSelectedGameId.value) {
+          const found = list.find(g => g.id === shareSelectedGameId.value);
+          if (found) return found;
+        }
+        return list[0];
+      });
+
+      const shareGameStats = computed(() => {
+        const game = shareSelectedGame.value;
+        if (!game) return null;
+
+        const allFinished = finishedGames.value || [];
+        const totalFinished = allFinished.length;
+        const dateInfo = getGameCompletionDateInfo(game);
+        const year = dateInfo && dateInfo.year ? Number(dateInfo.year) : null;
+
+        // Data de conclusão formatada
+        let completionDateDisplay = 'Não informada';
+        let completionDateSub = 'Data de Conclusão';
+        if (isGameReleaseDateOnly(game)) {
+          completionDateDisplay = game.completionYear ? String(game.completionYear) : '-';
+          completionDateSub = 'Ano de Lançamento';
+        } else if (isGameYearOnly(game)) {
+          completionDateDisplay = String(game.completionYear || year || '-');
+          completionDateSub = 'Ano da Conclusão';
+        } else if (game.completionDate) {
+          completionDateDisplay = formatDate(game.completionDate);
+          completionDateSub = 'Data de Conclusão';
+        } else if (year) {
+          completionDateDisplay = String(year);
+          completionDateSub = 'Ano da Conclusão';
+        }
+
+        // Posição no ano (ex: 4º zerado em 2026)
+        let yearTotal = 0;
+        let yearRank = null;
+        if (year) {
+          const sameYear = allFinished.filter(g => {
+            const info = getGameCompletionDateInfo(g);
+            return info && Number(info.year) === year;
+          });
+          yearTotal = sameYear.length;
+          // Ordena cronologicamente (do mais antigo para o mais recente) para obter o ordinal correto
+          const sortedYear = [...sameYear].sort((a, b) => {
+            const tA = a.completionDate ? new Date(a.completionDate).getTime() : (a.createdAt ? new Date(a.createdAt).getTime() : 0);
+            const tB = b.completionDate ? new Date(b.completionDate).getTime() : (b.createdAt ? new Date(b.createdAt).getTime() : 0);
+            if (tA !== tB) return tA - tB;
+            return String(a.id).localeCompare(String(b.id));
+          });
+          const idx = sortedYear.findIndex(g => g.id === game.id);
+          yearRank = idx !== -1 ? idx + 1 : yearTotal;
+        }
+
+        // Comparação de nota com média da coleção
+        const avgRatingNum = parseFloat(stats.value.averageRating) || 0;
+        let ratingComparisonLabel = 'Avaliação registrada';
+        let ratingComparisonTone = 'neutral';
+        if (game.rating === 11) {
+          const mpCount = stats.value.masterpiecesCount || 1;
+          ratingComparisonLabel = mpCount === 1 ? '1ª Obra-Prima da coleção' : `Hall Nota 11 (${mpCount} obras-primas)`;
+          ratingComparisonTone = 'gold';
+        } else if (game.rating !== null && game.rating !== undefined && avgRatingNum > 0) {
+          const diff = Number(game.rating) - avgRatingNum;
+          if (diff >= 0.3) {
+            ratingComparisonLabel = `+${diff.toFixed(1)} acima da média (${avgRatingNum.toFixed(1)})`;
+            ratingComparisonTone = 'positive';
+          } else if (diff <= -0.3) {
+            ratingComparisonLabel = `${diff.toFixed(1)} frente à média (${avgRatingNum.toFixed(1)})`;
+            ratingComparisonTone = 'low';
+          } else {
+            ratingComparisonLabel = `Na média da coleção (${avgRatingNum.toFixed(1)})`;
+            ratingComparisonTone = 'neutral';
+          }
+        }
+
+        // Comparação de tempo de jogo
+        const gameHours = Number(game.playtimeHours) || 0;
+        const playtimeDisplay = hasPlaytime(game) ? formatPlaytime(game) : 'Não informado';
+        const gamesWithTime = allFinished.filter(g => (Number(g.playtimeHours) || 0) > 0);
+        let playtimeComparisonLabel = 'Tempo total registrado';
+        if (gameHours > 0 && gamesWithTime.length > 1) {
+          const sortedByTime = [...gamesWithTime].sort((a, b) => (Number(b.playtimeHours) || 0) - (Number(a.playtimeHours) || 0));
+          const rank = sortedByTime.findIndex(g => g.id === game.id) + 1;
+          const totalHrs = gamesWithTime.reduce((acc, g) => acc + (Number(g.playtimeHours) || 0), 0);
+          const avgHrs = totalHrs / gamesWithTime.length;
+          if (rank > 0 && rank <= 10) {
+            playtimeComparisonLabel = `#${rank} mais longo da coleção`;
+          } else if (gameHours >= avgHrs * 1.15) {
+            playtimeComparisonLabel = `Acima da média (${Math.round(avgHrs)}h)`;
+          } else if (gameHours <= avgHrs * 0.85) {
+            playtimeComparisonLabel = `Abaixo da média (${Math.round(avgHrs)}h)`;
+          } else {
+            playtimeComparisonLabel = `Na média da coleção (${Math.round(avgHrs)}h)`;
+          }
+        } else if (gameHours === 0) {
+          playtimeComparisonLabel = 'Sem horas registradas';
+        }
+
+        // Estatística da plataforma
+        const platformCount = allFinished.filter(g => (g.platform || '').trim() === (game.platform || '').trim()).length;
+
+        // Progresso da barra visual de nota (0 a 100%)
+        const ratingNum = game.rating !== null && game.rating !== undefined ? Number(game.rating) : 0;
+        const ratingBarPercent = ratingNum === 11 ? 100 : Math.max(0, Math.min(100, Math.round((ratingNum / 10) * 100)));
+
+        return {
+          ratingLabel: getRatingVerdictLabel(game.rating),
+          ratingBarPercent,
+          completionDateDisplay,
+          completionDateSub,
+          playtimeDisplay,
+          playtimeComparisonLabel,
+          year,
+          yearRank,
+          yearTotal,
+          totalFinished,
+          platformCount,
+          avgLibraryRating: stats.value.averageRating,
+          ratingComparisonLabel,
+          ratingComparisonTone,
+          genres: parseGameGenres(game)
+        };
+      });
+
       // =======================================================================
       // COMPUTED PROPERTIES: DASHBOARD DE ESTATÍSTICAS AVANÇADAS
       // =======================================================================
@@ -2223,6 +2383,7 @@ function initApp() {
         const keepPlaying = Boolean(quickFinishForm.value.keepPlaying);
 
         const index = games.value.findIndex(g => g.id === gameToFinish.value.id);
+        let finishedGameForShare = null;
         if (index !== -1) {
           const finalPlat = quickFinishForm.value.platform || games.value[index].platform || 'PC - Computador';
           const isHandheldFinal = isPcPlatform(finalPlat) ? (Boolean(quickFinishForm.value.isHandheld) || finalPlat === 'PC - Steam Deck' || finalPlat === 'PC - Rog Ally') : false;
@@ -2246,6 +2407,7 @@ function initApp() {
             genre: quickFinishForm.value.genre || games.value[index].genre || '',
             updatedAt: new Date().toISOString()
           };
+          finishedGameForShare = games.value[index];
 
           if (StorageService) {
             StorageService.saveGames(games.value);
@@ -2261,6 +2423,9 @@ function initApp() {
 
         isQuickFinishOpen.value = false;
         gameToFinish.value = null;
+        if (finishedGameForShare) {
+          openFinishSharePrompt(finishedGameForShare);
+        }
         refreshLucideIcons();
       };
 
@@ -2494,10 +2659,12 @@ function initApp() {
           cover = PlaceholderGenerator.generate(title, plat);
         }
 
+        let justFinishedGame = null;
         if (isEditMode.value && gameForm.value.id) {
           // Atualizar
           const idx = games.value.findIndex(g => g.id === gameForm.value.id);
           if (idx !== -1) {
+            const wasZerado = games.value[idx].status === 'Zerado';
             games.value[idx] = {
               ...games.value[idx],
               title,
@@ -2523,6 +2690,9 @@ function initApp() {
               igdbId: (gameForm.value.igdbId || '').trim() || null,
               updatedAt: new Date().toISOString()
             };
+            if (!wasZerado && gameForm.value.status === 'Zerado') {
+              justFinishedGame = games.value[idx];
+            }
             if (StorageService) {
               StorageService.saveGames(games.value);
             }
@@ -2559,6 +2729,9 @@ function initApp() {
             updatedAt: new Date().toISOString()
           };
           games.value.unshift(newGame);
+          if (gameForm.value.status === 'Zerado') {
+            justFinishedGame = newGame;
+          }
           if (StorageService) {
             StorageService.saveGames(games.value);
             StorageService.clearAddGameDraft();
@@ -2576,6 +2749,9 @@ function initApp() {
         }
 
         isAddEditOpen.value = false;
+        if (justFinishedGame) {
+          openFinishSharePrompt(justFinishedGame);
+        }
         refreshLucideIcons();
       };
 
@@ -4665,6 +4841,8 @@ Headset / Áudio: `;
           let listToPreload = [];
           if (shareSnapshotType.value === 'stats') {
             listToPreload = [...(topLongestGames.value || [])];
+          } else if (shareSnapshotType.value === 'game') {
+            listToPreload = shareSelectedGame.value ? [shareSelectedGame.value] : [];
           } else {
             listToPreload = [...(shareGamesList.value || [])];
           }
@@ -4709,8 +4887,13 @@ Headset / Áudio: `;
         return userProfile.value?.avatarUrl || '';
       };
 
-      const openShareModal = (type = 'nowPlaying', year = null, month = 'ALL') => {
+      const openShareModal = (type = 'nowPlaying', year = null, month = 'ALL', game = null) => {
         shareSnapshotType.value = type;
+        if (game && game.id) {
+          shareSelectedGameId.value = game.id;
+        } else if (type === 'game' && !shareSelectedGameId.value && shareFinishedGamesOptions.value.length > 0) {
+          shareSelectedGameId.value = shareFinishedGamesOptions.value[0].id;
+        }
         if (year) {
           shareSelectedYear.value = year;
         } else if (type === 'year') {
@@ -4725,12 +4908,44 @@ Headset / Áudio: `;
         });
       };
 
+      const openGameShareModal = (game) => {
+        if (!game) return;
+        isDetailOpen.value = false;
+        isFinishSharePromptOpen.value = false;
+        recentlyFinishedGame.value = null;
+        openShareModal('game', null, 'ALL', game);
+      };
+
+      const openFinishSharePrompt = (game) => {
+        if (!game) return;
+        recentlyFinishedGame.value = game;
+        isFinishSharePromptOpen.value = true;
+        nextTick(() => refreshLucideIcons());
+      };
+
+      const closeFinishSharePrompt = () => {
+        isFinishSharePromptOpen.value = false;
+        recentlyFinishedGame.value = null;
+      };
+
+      const confirmFinishShareAndOpen = () => {
+        const target = recentlyFinishedGame.value;
+        isFinishSharePromptOpen.value = false;
+        recentlyFinishedGame.value = null;
+        if (target) {
+          openGameShareModal(target);
+        }
+      };
+
       const closeShareModal = () => {
         isShareModalOpen.value = false;
       };
 
-      // Observadores para re-carregar capas quando o usuário mudar abas ou anos/meses no snapshot
-      watch([shareSnapshotType, shareSelectedYear, shareSelectedMonth, () => shareGamesList.value.length], () => {
+      // Observadores para re-carregar capas quando o usuário mudar abas, anos/meses ou jogo selecionado no snapshot
+      watch([shareSnapshotType, shareSelectedYear, shareSelectedMonth, shareSelectedGameId, () => shareGamesList.value.length], () => {
+        if (shareSnapshotType.value === 'game' && !shareSelectedGameId.value && shareFinishedGamesOptions.value.length > 0) {
+          shareSelectedGameId.value = shareFinishedGamesOptions.value[0].id;
+        }
         if (isShareModalOpen.value) {
           nextTick(() => {
             preloadSnapshotImages();
@@ -4746,6 +4961,16 @@ Headset / Áudio: `;
       });
 
       const getSnapshotTitle = () => {
+        if (shareSnapshotType.value === 'game') {
+          const g = shareSelectedGame.value;
+          if (g && g.rating === 11) {
+            return 'OBRA-PRIMA ZERADA!';
+          }
+          if (g && (g.isPlatinum || g.completionCondition === 'Platinado/Perfeitos')) {
+            return 'JOGO PLATINADO & FINALIZADO!';
+          }
+          return 'JOGO FINALIZADO!';
+        }
         if (shareSnapshotType.value === 'nowPlaying') {
           return 'O QUE ESTOU JOGANDO AGORA';
         }
@@ -4802,7 +5027,15 @@ Headset / Áudio: `;
           });
 
           let typeLabel = 'estatisticas_colecao';
-          if (shareSnapshotType.value === 'nowPlaying') {
+          if (shareSnapshotType.value === 'game' && shareSelectedGame.value) {
+            const safeSlug = (shareSelectedGame.value.title || 'jogo')
+              .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, '_')
+              .replace(/^_+|_+$/g, '')
+              .slice(0, 40) || 'jogo';
+            typeLabel = `zerado_${safeSlug}`;
+          } else if (shareSnapshotType.value === 'nowPlaying') {
             typeLabel = 'jogando_agora';
           } else if (shareSnapshotType.value === 'year') {
             typeLabel = `zerados_${shareSelectedYear.value}`;
@@ -6697,6 +6930,17 @@ Headset / Áudio: `;
         shareSnapshotType,
         shareSelectedYear,
         shareSelectedMonth,
+        shareSelectedGameId,
+        shareFinishedGamesOptions,
+        shareSelectedGame,
+        shareGameStats,
+        getRatingVerdictLabel,
+        isFinishSharePromptOpen,
+        recentlyFinishedGame,
+        openFinishSharePrompt,
+        closeFinishSharePrompt,
+        confirmFinishShareAndOpen,
+        openGameShareModal,
         shareAvailableYears,
         shareAvailableMonths,
         getYearGameCount,
