@@ -530,6 +530,13 @@ function initApp() {
       const shareShowProfile = ref(true);
       const shareShowDates = ref(true);
       const shareShowHighlights = ref(true);
+      const savedShareFormat = (typeof localStorage !== 'undefined' && localStorage.getItem('nota11_share_format')) || '';
+      const shareFormat = ref(['landscape', 'story'].includes(savedShareFormat) ? savedShareFormat : (isNarrowScreen.value ? 'story' : 'landscape'));
+      const setShareFormat = (fmt) => {
+        const valid = fmt === 'story' ? 'story' : 'landscape';
+        shareFormat.value = valid;
+        try { localStorage.setItem('nota11_share_format', valid); } catch (e) {}
+      };
       const isGeneratingSnapshot = ref(false);
       const snapshotCoverMap = ref({});
       const isPreloadingSnapshotCovers = ref(false);
@@ -5030,6 +5037,17 @@ Headset / Áudio: `;
         snapshotNeedsGestureTap.value = false;
       };
 
+      const storyGridClass = computed(() => {
+        if (shareFormat.value !== 'story') {
+          return 'grid grid-cols-4 sm:grid-cols-5 gap-3.5 my-5';
+        }
+        const count = shareGamesList.value.length;
+        if (count <= 1) return 'snapshot-story-grid snapshot-story-grid-1';
+        if (count <= 6) return 'snapshot-story-grid snapshot-story-grid-2';
+        if (count <= 12) return 'snapshot-story-grid snapshot-story-grid-3';
+        return 'snapshot-story-grid snapshot-story-grid-4';
+      });
+
       const updateSnapshotPreviewScale = () => {
         if (!isShareModalOpen.value || typeof document === 'undefined') return;
         const stage = document.getElementById('snapshot-preview-stage');
@@ -5038,9 +5056,15 @@ Headset / Áudio: `;
         const availableWidth = stage.clientWidth;
         if (!availableWidth || availableWidth <= 0) return;
         const targetWidth = 1080;
-        const scale = availableWidth >= targetWidth ? 1 : Math.max(0.22, Math.min(1, (availableWidth - 2) / targetWidth));
+        const naturalHeight = card.scrollHeight || card.offsetHeight || (shareFormat.value === 'story' ? 1920 : 680);
+        let scale = availableWidth >= targetWidth ? 1 : (availableWidth - 2) / targetWidth;
+        // No desktop em formato Story 9:16, ajusta também pela altura para o usuário ver o Story inteiro de uma vez
+        if (shareFormat.value === 'story' && !isMobileMode.value && typeof window !== 'undefined') {
+          const maxPreviewHeight = Math.max(460, window.innerHeight * 0.64);
+          scale = Math.min(scale, maxPreviewHeight / naturalHeight);
+        }
+        scale = Math.max(0.2, Math.min(1, scale));
         snapshotPreviewScale.value = Number(scale.toFixed(4));
-        const naturalHeight = card.scrollHeight || card.offsetHeight || 680;
         snapshotScaledHeight.value = Math.ceil(naturalHeight * snapshotPreviewScale.value);
       };
 
@@ -5103,7 +5127,7 @@ Headset / Áudio: `;
       };
 
       // Observadores para re-carregar capas e recalcular escala quando o usuário mudar opções no snapshot
-      watch([shareSnapshotType, shareSelectedYear, shareSelectedMonth, shareSelectedGameId, shareTheme, shareShowStats, shareShowProfile, shareShowDates, shareShowHighlights, () => shareGamesList.value.length], () => {
+      watch([shareSnapshotType, shareFormat, shareSelectedYear, shareSelectedMonth, shareSelectedGameId, shareTheme, shareShowStats, shareShowProfile, shareShowDates, shareShowHighlights, () => shareGamesList.value.length], () => {
         clearReadySnapshot();
         if (shareSnapshotType.value === 'game' && !shareSelectedGameId.value && shareFinishedGamesOptions.value.length > 0) {
           shareSelectedGameId.value = shareFinishedGamesOptions.value[0].id;
@@ -5170,7 +5194,8 @@ Headset / Áudio: `;
             typeLabel = `zerados_${shareSelectedYear.value}_mes_${String(shareSelectedMonth.value).padStart(2, '0')}`;
           }
         }
-        return `nota11_${typeLabel}_${Date.now()}.png`;
+        const fmtSuffix = shareFormat.value === 'story' ? '_story' : '';
+        return `nota11_${typeLabel}${fmtSuffix}_${Date.now()}.png`;
       };
 
       const renderSnapshotBlob = async () => {
@@ -5196,10 +5221,11 @@ Headset / Áudio: `;
 
         await new Promise(r => setTimeout(r, 120));
 
-        // 3. Limita pixelRatio no mobile para evitar estourar limite de memória do canvas (16.7MP no iOS Safari)
+        // 3. Limita pixelRatio no mobile/Stories para nitidez 1080p sem estourar memória do canvas
         const cardWidth = 1080;
-        const cardHeight = Math.max(400, node.scrollHeight || node.offsetHeight || 800);
-        let ratio = isMobileMode.value ? 1.5 : 2;
+        const measuredHeight = node.scrollHeight || node.offsetHeight || 800;
+        const cardHeight = shareFormat.value === 'story' ? Math.max(1920, measuredHeight) : Math.max(400, measuredHeight);
+        let ratio = (isMobileMode.value || shareFormat.value === 'story') ? 1.5 : 2;
         const maxPixels = isMobileMode.value ? 10500000 : 24000000;
         if (cardWidth * cardHeight * ratio * ratio > maxPixels) {
           ratio = Math.max(1, Math.sqrt(maxPixels / (cardWidth * cardHeight)));
@@ -7203,6 +7229,9 @@ Headset / Áudio: `;
         shareShowProfile,
         shareShowDates,
         shareShowHighlights,
+        shareFormat,
+        setShareFormat,
+        storyGridClass,
         isGeneratingSnapshot,
         snapshotCoverMap,
         isPreloadingSnapshotCovers,

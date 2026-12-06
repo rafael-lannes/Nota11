@@ -4,8 +4,8 @@
  * - Network-First com fallback offline para HTML, CSS e JS da aplicação
  * - Requisições externas (Supabase, IGDB, HLTB, capas remotas) passam direto pela rede
  */
-const CACHE_STATIC = 'nota11-static-v1.5.6';
-const CACHE_SHELL = 'nota11-shell-v1.5.6';
+const CACHE_STATIC = 'nota11-static-v1.5.7';
+const CACHE_SHELL = 'nota11-shell-v1.5.7';
 
 const PRECACHE_URLS = [
   './',
@@ -13,7 +13,7 @@ const PRECACHE_URLS = [
   './manifest.json',
   './app.png',
   './css/tailwind.min.css',
-  './css/styles.css?v=1.3.2',
+  './css/styles.css?v=1.3.3',
   './css/mobile.css?v=1.0.1',
   './vendor/vue.global.prod.js',
   './vendor/lucide.min.js',
