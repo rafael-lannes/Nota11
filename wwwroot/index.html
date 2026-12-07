@@ -41,7 +41,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='25' fill='%2312141c'/><rect x='3' y='3' width='94' height='94' rx='22' fill='none' stroke='%23f59e0b' stroke-width='6'/><text x='50%' y='69%' font-family='system-ui, -apple-system, sans-serif' font-weight='900' font-size='56' fill='%23f59e0b' text-anchor='middle'>11</text></svg>">
 
   <!-- Estilos Customizados & Modo Mobile Adaptativo -->
-  <link rel="stylesheet" href="css/styles.css?v=1.3.6">
+  <link rel="stylesheet" href="css/styles.css?v=1.3.7">
   <link rel="stylesheet" href="css/mobile.css?v=1.0.1">
 </head>
 <body class="bg-[#090a0f] text-slate-200 min-h-screen antialiased selection:bg-purple-600 selection:text-white">
@@ -11032,7 +11032,7 @@
             <div class="min-w-0">
               <h3 class="font-heading font-extrabold text-sm sm:text-lg text-white flex items-center gap-2 truncate">
                 <span class="truncate"><span class="sm:hidden">Compartilhar</span><span class="hidden sm:inline">Compartilhar em Imagem</span></span>
-                <span class="text-[10px] uppercase font-mono px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 font-bold flex-shrink-0">{{ shareFormat === 'story' ? 'STORY 9:16' : 'PNG HD' }}</span>
+                <span class="text-[10px] uppercase font-mono px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 font-bold flex-shrink-0">{{ shareFormat === 'story' ? 'STORY 1080×1610' : 'PNG HD' }}</span>
               </h3>
               <p class="hidden sm:block text-xs text-slate-400">Gere um snapshot estilizado pronto para postar na Steam, Discord, WhatsApp e Instagram.</p>
             </div>
@@ -11116,8 +11116,8 @@
                 class="min-h-[40px] sm:min-h-0 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap"
               >
                 <svg class="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
-                <span class="sm:hidden">Stories (9:16)</span>
-                <span class="hidden sm:inline">Instagram Stories (9:16)</span>
+                <span class="sm:hidden">Stories (Seguro)</span>
+                <span class="hidden sm:inline">Instagram Stories (1080×1610)</span>
               </button>
             </div>
           </div>
@@ -11288,13 +11288,13 @@
         <!-- Área de Pré-Visualização Proporcional (Escala automaticamente 1080px para caber na tela do celular) -->
         <div class="p-3 sm:p-6 space-y-2">
           <div class="flex items-center justify-between text-[11px] text-slate-400 px-1">
-            <span>Prévia {{ shareFormat === 'story' ? 'vertical para Instagram / Stories' : 'da imagem' }}</span>
-            <span class="font-mono text-purple-300">{{ shareFormat === 'story' ? '9:16 • 1080×1920' : 'HD (1080p)' }}</span>
+            <span>Prévia {{ shareFormat === 'story' ? 'área segura para Instagram Stories' : 'da imagem' }}</span>
+            <span class="font-mono text-purple-300">{{ shareFormat === 'story' ? 'Área Segura • 1080×1610' : 'HD (1080p)' }}</span>
           </div>
           <div id="snapshot-preview-stage" class="snapshot-scale-stage">
             <div 
               class="snapshot-scale-box"
-              :style="snapshotPreviewScale < 1 ? { width: Math.ceil(1080 * snapshotPreviewScale) + 'px', height: (snapshotScaledHeight || (shareFormat === 'story' ? 620 : 420)) + 'px' } : {}"
+              :style="snapshotPreviewScale < 1 ? { width: Math.ceil(1080 * snapshotPreviewScale) + 'px', height: (snapshotScaledHeight || (shareFormat === 'story' ? 520 : 420)) + 'px' } : {}"
             >
               <div 
                 class="snapshot-scale-inner"
@@ -13734,6 +13734,6 @@
   <script src="js/services/hltbService.js?v=1.2.6"></script>
   <script src="js/services/supabaseService.js?v=1.3.8"></script>
   <script src="js/services/storageService.js?v=1.3.9"></script>
-  <script src="js/app.js?v=1.5.7"></script>
+  <script src="js/app.js?v=1.5.8"></script>
 </body>
 </html>

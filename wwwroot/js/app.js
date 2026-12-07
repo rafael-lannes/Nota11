@@ -5057,9 +5057,9 @@ Headset / Áudio: `;
         const availableWidth = stage.clientWidth;
         if (!availableWidth || availableWidth <= 0) return;
         const targetWidth = 1080;
-        const naturalHeight = card.scrollHeight || card.offsetHeight || (shareFormat.value === 'story' ? 1920 : 680);
+        const naturalHeight = card.scrollHeight || card.offsetHeight || (shareFormat.value === 'story' ? 1610 : 680);
         let scale = availableWidth >= targetWidth ? 1 : (availableWidth - 2) / targetWidth;
-        // No desktop em formato Story 9:16, ajusta também pela altura para o usuário ver o Story inteiro de uma vez
+        // No desktop em formato Story (área segura 1080x1610), ajusta também pela altura para o usuário ver o Story inteiro de uma vez
         if (shareFormat.value === 'story' && !isMobileMode.value && typeof window !== 'undefined') {
           const maxPreviewHeight = Math.max(460, window.innerHeight * 0.64);
           scale = Math.min(scale, maxPreviewHeight / naturalHeight);
@@ -5225,7 +5225,7 @@ Headset / Áudio: `;
         // 3. Limita pixelRatio no mobile/Stories para nitidez 1080p sem estourar memória do canvas
         const cardWidth = 1080;
         const measuredHeight = node.scrollHeight || node.offsetHeight || 800;
-        const cardHeight = shareFormat.value === 'story' ? Math.max(1920, measuredHeight) : Math.max(400, measuredHeight);
+        const cardHeight = shareFormat.value === 'story' ? Math.max(1610, measuredHeight) : Math.max(400, measuredHeight);
         let ratio = (isMobileMode.value || shareFormat.value === 'story') ? 1.5 : 2;
         const maxPixels = isMobileMode.value ? 10500000 : 24000000;
         if (cardWidth * cardHeight * ratio * ratio > maxPixels) {
