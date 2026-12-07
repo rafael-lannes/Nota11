@@ -1758,18 +1758,18 @@ tr.game-row, .game-table-row {
 
 /* ==========================================================================
    SNAPSHOT FORMATO INSTAGRAM STORIES (9:16 VERTICAL — 1080 x 1920px)
-   Escala editorial ampliada para máxima leitura e impacto visual em Stories
+   Escala máxima estilo Spotify Wrapped / Poster Editorial — ZERO espaço morto
    ========================================================================== */
 .snapshot-export-target.snapshot-format-story {
   width: 1080px;
   min-width: 1080px;
   min-height: 1920px;
-  padding: 3.25rem 2.5rem 3rem; /* Zonas seguras do Instagram Stories mantendo 1080x1920 exato */
+  padding: 2.5rem 2.25rem 2.5rem;
   border-radius: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 1.35rem;
+  gap: 1.25rem;
 }
 
 .snapshot-format-story > *:not(.snapshot-story-ambient-bg) {
@@ -1789,19 +1789,19 @@ tr.game-row, .game-table-row {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: blur(44px) saturate(1.25);
+  filter: blur(42px) saturate(1.3);
   transform: scale(1.18);
-  opacity: 0.24;
+  opacity: 0.28;
 }
 
 .snapshot-story-ambient-bg::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(9, 10, 15, 0.84) 0%, rgba(9, 10, 15, 0.56) 42%, rgba(9, 10, 15, 0.92) 100%);
+  background: linear-gradient(180deg, rgba(9, 10, 15, 0.8) 0%, rgba(9, 10, 15, 0.48) 42%, rgba(9, 10, 15, 0.9) 100%);
 }
 
-/* Cabeçalho Story Bold e Compacto (encaixa perfeitamente em 1080x1920) */
+/* Cabeçalho Story Bold */
 .snapshot-format-story .snapshot-header-bar {
   flex-direction: row;
   align-items: center;
@@ -1809,80 +1809,83 @@ tr.game-row, .game-table-row {
   text-align: left;
   gap: 1.25rem;
   padding-bottom: 1.15rem;
-  border-bottom-color: rgba(255, 255, 255, 0.14);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.14);
 }
 
 .snapshot-format-story .snapshot-header-brand {
   flex-direction: row;
   align-items: center;
-  gap: 1rem;
+  gap: 1.1rem;
   min-width: 0;
 }
 
 .snapshot-format-story .snapshot-header-brand .snapshot-brand-logo {
-  width: 4.5rem !important;
-  height: 4.5rem !important;
+  width: 4.75rem !important;
+  height: 4.75rem !important;
   border-radius: 1.35rem !important;
 }
 
 .snapshot-format-story .snapshot-header-brand .snapshot-brand-logo span {
-  font-size: 2.35rem !important;
+  font-size: 2.5rem !important;
 }
 
 .snapshot-format-story .snapshot-header-brand > div > span {
-  font-size: 1rem !important;
+  font-size: 1.1rem !important;
   letter-spacing: 0.18em !important;
 }
 
 .snapshot-format-story .snapshot-header-brand h2 {
-  font-size: 2.35rem !important;
-  line-height: 1.06 !important;
+  font-size: 2.65rem !important;
+  line-height: 1.04 !important;
 }
 
 .snapshot-format-story .snapshot-header-profile {
-  padding: 0.65rem 1.2rem !important;
-  border-radius: 1.25rem !important;
-  gap: 0.75rem !important;
-  background: rgba(9, 10, 15, 0.58) !important;
-  border-color: rgba(255, 255, 255, 0.16) !important;
+  padding: 0.75rem 1.35rem !important;
+  border-radius: 1.35rem !important;
+  gap: 0.85rem !important;
+  background: rgba(9, 10, 15, 0.65) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.18) !important;
   flex-shrink: 0;
 }
 
 .snapshot-format-story .snapshot-header-profile > div:first-child {
-  width: 3.15rem !important;
-  height: 3.15rem !important;
-  border-radius: 0.85rem !important;
+  width: 3.5rem !important;
+  height: 3.5rem !important;
+  border-radius: 0.9rem !important;
 }
 
 .snapshot-format-story .snapshot-header-profile strong {
-  font-size: 1.2rem !important;
+  font-size: 1.35rem !important;
 }
 
 .snapshot-format-story .snapshot-header-profile span {
-  font-size: 0.9rem !important;
+  font-size: 1rem !important;
   color: #cbd5e1 !important;
 }
 
-/* --- STORY MODO 0: JOGO FINALIZADO INDIVIDUAL (POSTER VIRAL 9:16 — EXATO 1080x1920) --- */
+/* --- STORY MODO 0: JOGO FINALIZADO INDIVIDUAL (CAPA GIGANTE 600px + INFO BOLD) --- */
 .snapshot-format-story .snapshot-game-layout {
   flex: 1;
   margin: 0;
-  justify-content: center;
-  gap: 1.35rem;
+  justify-content: space-between;
+  gap: 1.25rem;
 }
 
 .snapshot-format-story .snapshot-game-hero {
+  flex: 1;
   flex-direction: column;
   align-items: center;
-  gap: 1.4rem;
+  justify-content: space-evenly;
+  gap: 1.35rem;
 }
 
 .snapshot-format-story .snapshot-game-cover-wrap {
-  width: 500px;
-  min-width: 500px;
-  border-radius: 1.85rem;
+  width: 560px;
+  min-width: 560px;
+  aspect-ratio: 4 / 5;
+  border-radius: 2rem;
   border-width: 4px;
-  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.85);
+  box-shadow: 0 32px 72px rgba(0, 0, 0, 0.88);
 }
 
 .snapshot-format-story .snapshot-game-cover-badge-left,
@@ -1899,20 +1902,20 @@ tr.game-row, .game-table-row {
 }
 
 .snapshot-format-story .snapshot-game-cover-badge-left > span {
-  font-size: 1.15rem !important;
-  padding: 0.55rem 1.15rem !important;
-  border-radius: 0.9rem !important;
+  font-size: 1.3rem !important;
+  padding: 0.6rem 1.25rem !important;
+  border-radius: 1rem !important;
 }
 
 .snapshot-format-story .snapshot-game-cover-badge-left svg {
-  width: 1.35rem !important;
-  height: 1.35rem !important;
+  width: 1.45rem !important;
+  height: 1.45rem !important;
 }
 
 .snapshot-format-story .snapshot-game-cover-badge-right > span {
-  font-size: 1.95rem !important;
-  padding: 0.55rem 1.25rem !important;
-  border-radius: 1rem !important;
+  font-size: 2.3rem !important;
+  padding: 0.6rem 1.35rem !important;
+  border-radius: 1.15rem !important;
 }
 
 .snapshot-format-story .snapshot-game-details {
@@ -1922,83 +1925,83 @@ tr.game-row, .game-table-row {
 
 .snapshot-format-story .snapshot-game-details > div:first-child {
   justify-content: center;
-  gap: 0.65rem !important;
+  gap: 0.7rem !important;
 }
 
 .snapshot-format-story .snapshot-game-pill {
-  font-size: 1rem;
-  padding: 0.45rem 0.95rem;
-  border-radius: 0.8rem;
+  font-size: 1.15rem;
+  padding: 0.5rem 1.1rem;
+  border-radius: 0.85rem;
 }
 
 .snapshot-format-story .snapshot-game-pill svg,
 .snapshot-format-story .snapshot-game-pill img {
-  width: 1.15rem !important;
-  height: 1.15rem !important;
+  width: 1.35rem !important;
+  height: 1.35rem !important;
 }
 
 .snapshot-format-story .snapshot-game-title {
-  font-size: 3.5rem;
-  line-height: 1.05;
+  font-size: 4rem;
+  line-height: 1.04;
   text-align: center;
   -webkit-line-clamp: 2;
 }
 
 .snapshot-format-story .snapshot-game-details > div:nth-child(2) > div {
   justify-content: center;
-  gap: 0.5rem !important;
+  gap: 0.55rem !important;
   margin-top: 0.65rem !important;
 }
 
 .snapshot-format-story .snapshot-game-genre-chip {
-  font-size: 0.95rem;
-  padding: 0.35rem 0.85rem;
-  border-radius: 0.7rem;
+  font-size: 1.05rem;
+  padding: 0.4rem 0.95rem;
+  border-radius: 0.75rem;
 }
 
 .snapshot-format-story .snapshot-game-rating-box {
-  padding: 1.25rem 1.65rem;
-  border-radius: 1.5rem;
+  padding: 1.35rem 1.75rem;
+  border-radius: 1.65rem;
   border-width: 2px;
 }
 
 .snapshot-format-story .snapshot-game-score-badge {
-  min-width: 116px;
-  height: 86px;
-  border-radius: 1.2rem;
+  min-width: 132px;
+  height: 96px;
+  border-radius: 1.3rem;
 }
 
 .snapshot-format-story .snapshot-score-star {
-  font-size: 1.85rem;
+  font-size: 2.1rem;
 }
 
 .snapshot-format-story .snapshot-score-num {
-  font-size: 3rem;
+  font-size: 3.45rem;
 }
 
 .snapshot-format-story .snapshot-score-denom {
-  font-size: 1.25rem;
+  font-size: 1.4rem;
 }
 
 .snapshot-format-story .snapshot-game-rating-box span.text-\[10px\] {
-  font-size: 0.9rem !important;
+  font-size: 1.05rem !important;
 }
 
 .snapshot-format-story .snapshot-game-rating-box strong.text-lg {
-  font-size: 1.75rem !important;
+  font-size: 2rem !important;
 }
 
 .snapshot-format-story .snapshot-game-rating-box span.text-\[11px\] {
-  font-size: 0.98rem !important;
+  font-size: 1.1rem !important;
   color: #cbd5e1 !important;
 }
 
 .snapshot-format-story .snapshot-game-rating-meter-wrap {
-  width: 230px !important;
+  width: 245px !important;
 }
 
 .snapshot-format-story .snapshot-game-rating-meter-track {
-  height: 13px !important;
+  height: 16px !important;
 }
 
 .snapshot-format-story .snapshot-game-metrics-grid {
@@ -2006,27 +2009,26 @@ tr.game-row, .game-table-row {
 }
 
 .snapshot-format-story .snapshot-game-metric-card {
-  padding: 1.15rem 1.25rem;
-  border-radius: 1.25rem;
+  padding: 1.25rem 1.35rem;
+  border-radius: 1.35rem;
 }
 
 .snapshot-format-story .snapshot-game-metric-card span {
-  font-size: 0.92rem !important;
+  font-size: 1.05rem !important;
 }
 
 .snapshot-format-story .snapshot-game-metric-card svg {
-  width: 1.35rem !important;
-  height: 1.35rem !important;
+  width: 1.55rem !important;
+  height: 1.55rem !important;
 }
 
 .snapshot-format-story .snapshot-game-metric-card strong {
-  font-size: 1.95rem !important;
-  margin-top: 0.4rem !important;
+  font-size: 2.2rem !important;
+  margin-top: 0.45rem !important;
 }
 
-/* Evita corte em textos longos de Condição (ex: Platinado/Perfeitos) */
 .snapshot-format-story .snapshot-game-metric-card strong.text-sm {
-  font-size: 1.35rem !important;
+  font-size: 1.45rem !important;
   line-height: 1.2 !important;
   white-space: normal !important;
   overflow: visible !important;
@@ -2036,188 +2038,257 @@ tr.game-row, .game-table-row {
 
 .snapshot-format-story .snapshot-game-context-strip {
   grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-  gap: 0.85rem;
-  padding: 1.15rem 1.25rem;
-  border-radius: 1.4rem;
+  gap: 0.9rem;
+  padding: 1.25rem 1.35rem;
+  border-radius: 1.5rem;
 }
 
 .snapshot-format-story .snapshot-game-context-item span {
-  font-size: 0.88rem !important;
+  font-size: 0.98rem !important;
 }
 
 .snapshot-format-story .snapshot-game-context-item svg {
-  width: 1.15rem !important;
-  height: 1.15rem !important;
+  width: 1.25rem !important;
+  height: 1.25rem !important;
 }
 
 .snapshot-format-story .snapshot-game-context-item strong {
-  font-size: 1.9rem !important;
+  font-size: 2.15rem !important;
 }
 
-/* --- STORY MODO 1: ESTATÍSTICAS DA COLEÇÃO (WRAPPED VERTICAL 9:16 — EXATO 1080x1920) --- */
+/* --- STORY MODO 1: ESTATÍSTICAS DA COLEÇÃO (WRAPPED VERTICAL GIGANTE, ZERO VAZIO) --- */
 .snapshot-format-story .snapshot-stats-root {
   flex: 1;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 1.25rem;
+  gap: 0.85rem;
   margin: 0 !important;
 }
 
+/* 4 KPIs Hero gigantes (2x2) + 3 KPIs secundários abaixo (grade de 6 colunas) */
 .snapshot-format-story .snapshot-stats-kpis-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-  gap: 0.85rem !important;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  gap: 0.75rem !important;
 }
 
-.snapshot-format-story .snapshot-stats-kpis-grid > :last-child {
+.snapshot-format-story .snapshot-stats-kpis-grid > :nth-child(1),
+.snapshot-format-story .snapshot-stats-kpis-grid > :nth-child(2),
+.snapshot-format-story .snapshot-stats-kpis-grid > :nth-child(3),
+.snapshot-format-story .snapshot-stats-kpis-grid > :nth-child(4) {
   grid-column: span 3 / span 3;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.8rem 1.35rem;
+  padding: 1rem 1.35rem;
+}
+
+.snapshot-format-story .snapshot-stats-kpis-grid > :nth-child(5),
+.snapshot-format-story .snapshot-stats-kpis-grid > :nth-child(6),
+.snapshot-format-story .snapshot-stats-kpis-grid > :nth-child(7) {
+  grid-column: span 2 / span 2;
+  padding: 0.8rem 1.1rem;
 }
 
 .snapshot-format-story .snapshot-stats-kpi {
-  padding: 1.1rem 1.15rem;
   border-radius: 1.25rem;
 }
 
 .snapshot-format-story .snapshot-stats-kpi svg {
+  width: 1.55rem !important;
+  height: 1.55rem !important;
+}
+
+.snapshot-format-story .snapshot-stats-kpis-grid > :nth-child(-n+4) strong {
+  font-size: 3.15rem !important;
+  line-height: 1.02 !important;
+  margin-top: 0.2rem;
+}
+
+.snapshot-format-story .snapshot-stats-kpis-grid > :nth-child(n+5) strong {
+  font-size: 2.2rem !important;
+  line-height: 1.02 !important;
+  margin-top: 0.15rem;
+}
+
+.snapshot-format-story .snapshot-stats-kpi span {
+  font-size: 1.1rem !important;
+}
+
+/* Desempacota as 2 colunas internas para montar layout Wrapped: Plataformas + Gêneros | Histograma Full-Width | Condições Full-Width */
+.snapshot-format-story .snapshot-stats-columns {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 0.8rem !important;
+}
+
+.snapshot-format-story .snapshot-stats-columns > div {
+  display: contents !important;
+}
+
+/* Painel 3 (Histograma 1–11) e Painel 4 (Condições) ocupam 100% da largura! */
+.snapshot-format-story .snapshot-stats-columns > div:nth-child(2) > .snapshot-stats-panel {
+  grid-column: 1 / -1;
+}
+
+/* Em Plataformas e Gêneros, mostra Top 3 com fontes GRANDES, barras grossas e sem encostar texto */
+.snapshot-format-story .snapshot-stats-columns > div:nth-child(1) .snapshot-stats-panel > div:last-child > div:nth-child(n+4) {
+  display: none !important;
+}
+
+.snapshot-format-story .snapshot-stats-columns > div:nth-child(1) .snapshot-stats-panel .space-y-3 > :not([hidden]) ~ :not([hidden]),
+.snapshot-format-story .snapshot-stats-columns > div:nth-child(1) .snapshot-stats-panel > div:last-child > div + div {
+  margin-top: 0.55rem !important;
+}
+
+.snapshot-format-story .snapshot-stats-columns > div:nth-child(1) .snapshot-stats-panel .flex.items-center.justify-between {
+  gap: 0.5rem;
+}
+
+.snapshot-format-story .snapshot-stats-columns > div:nth-child(1) .snapshot-stats-panel .flex.items-center.justify-between > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.05rem !important;
+}
+
+.snapshot-format-story .snapshot-stats-columns > div:nth-child(1) .snapshot-stats-panel .flex.items-center.justify-between > span:last-child {
+  flex-shrink: 0;
+  font-size: 0.92rem !important;
+}
+
+.snapshot-format-story .snapshot-stats-columns > div:nth-child(2) > .snapshot-stats-panel:last-child .grid-cols-2 {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 0.7rem !important;
+}
+
+.snapshot-format-story .snapshot-stats-panel {
+  padding: 0.95rem 1.25rem;
+  border-radius: 1.3rem;
+}
+
+.snapshot-format-story .snapshot-stats-panel > div:first-child {
+  padding-bottom: 0.45rem !important;
+  margin-bottom: 0.55rem !important;
+}
+
+.snapshot-format-story .snapshot-stats-panel > div:first-child span.text-xs {
+  font-size: 1.3rem !important;
+}
+
+.snapshot-format-story .snapshot-stats-panel > div:first-child span.text-\[10px\] {
+  font-size: 1rem !important;
+}
+
+.snapshot-format-story .snapshot-stats-panel > div:first-child svg {
   width: 1.35rem !important;
   height: 1.35rem !important;
 }
 
-.snapshot-format-story .snapshot-stats-kpi strong {
-  font-size: 2.45rem !important;
-  line-height: 1.05 !important;
-  margin-top: 0.2rem;
-}
-
-.snapshot-format-story .snapshot-stats-kpi span {
-  font-size: 0.95rem !important;
-}
-
-/* Lado a lado no Story (490px cada painel) para caber em 1080x1920 sem esticar! */
-.snapshot-format-story .snapshot-stats-columns {
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  gap: 1.15rem !important;
-}
-
-.snapshot-format-story .snapshot-stats-panel {
-  padding: 1.25rem 1.3rem;
-  border-radius: 1.4rem;
-}
-
-.snapshot-format-story .snapshot-stats-panel > div:first-child span.text-xs {
-  font-size: 1.15rem !important;
-}
-
-.snapshot-format-story .snapshot-stats-panel > div:first-child span.text-\[10px\] {
-  font-size: 0.9rem !important;
-}
-
-.snapshot-format-story .snapshot-stats-panel > div:first-child svg {
-  width: 1.25rem !important;
-  height: 1.25rem !important;
-}
-
 .snapshot-format-story .snapshot-stats-panel .text-\[11px\],
 .snapshot-format-story .snapshot-stats-panel .text-\[10px\] {
-  font-size: 0.98rem !important;
+  font-size: 1.08rem !important;
 }
 
 .snapshot-format-story .snapshot-stats-panel .text-\[9px\] {
-  font-size: 0.9rem !important;
+  font-size: 0.98rem !important;
 }
 
 .snapshot-format-story .snapshot-stats-panel .h-1\.5 {
-  height: 0.55rem !important;
+  height: 0.65rem !important;
+}
+
+.snapshot-format-story .snapshot-stats-panel .h-1 {
+  height: 0.42rem !important;
 }
 
 .snapshot-format-story .snapshot-stats-panel .h-32 {
-  height: 10.5rem !important;
+  height: 8.25rem !important;
 }
 
 .snapshot-format-story .snapshot-stats-top4-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  gap: 0.95rem !important;
+  gap: 0.8rem !important;
 }
 
 .snapshot-format-story .snapshot-stats-top4-grid > div {
-  padding: 0.85rem !important;
-  gap: 0.85rem !important;
-  border-radius: 1.1rem !important;
+  padding: 0.75rem 0.9rem !important;
+  gap: 0.9rem !important;
+  border-radius: 1.15rem !important;
 }
 
 .snapshot-format-story .snapshot-stats-top4-grid > div > div:first-child {
-  width: 4rem !important;
-  height: 5.35rem !important;
-  border-radius: 0.7rem !important;
+  width: 4.85rem !important;
+  height: 6.35rem !important;
+  border-radius: 0.75rem !important;
 }
 
 .snapshot-format-story .snapshot-stats-top4-grid strong.text-xs {
-  font-size: 1.15rem !important;
-  line-height: 1.2 !important;
+  font-size: 1.3rem !important;
+  line-height: 1.18 !important;
 }
 
-/* --- STORY MODO 2: ZERADOS POR PERÍODO & JOGANDO AGORA (EXATO 1080x1920) --- */
+/* --- STORY MODO 2: ZERADOS POR PERÍODO & JOGANDO AGORA (CAPAS FULL-WIDTH GIGANTES) --- */
 .snapshot-format-story .snapshot-list-root {
   flex: 1;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 1.35rem;
+  justify-content: space-evenly;
+  gap: 1.25rem;
 }
 
 .snapshot-format-story .snapshot-year-stats-bar {
   grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
-  gap: 0.85rem !important;
-  padding: 1.25rem 1rem !important;
+  gap: 0.75rem !important;
+  padding: 1.35rem 1rem !important;
   margin: 0 !important;
-  border-radius: 1.4rem;
+  border-radius: 1.5rem;
 }
 
 .snapshot-format-story .snapshot-year-stats-bar strong {
-  font-size: 2.15rem !important;
+  font-size: 2.55rem !important;
   line-height: 1.08 !important;
 }
 
 .snapshot-format-story .snapshot-year-stats-bar span {
-  font-size: 0.9rem !important;
+  font-size: 1.05rem !important;
 }
 
 .snapshot-format-story .snapshot-year-stats-bar svg {
-  width: 1.15rem !important;
-  height: 1.15rem !important;
+  width: 1.25rem !important;
+  height: 1.25rem !important;
 }
 
 .snapshot-story-grid {
   display: grid;
-  gap: 1.2rem;
+  gap: 1.25rem;
   margin: 0;
   width: 100%;
 }
 
+/* 1 jogo: pôster gigante centralizado de 760px! */
 .snapshot-story-grid-1 {
-  grid-template-columns: minmax(0, 680px);
+  grid-template-columns: minmax(0, 760px);
   justify-content: center;
 }
 
+/* 2 jogos: 2 capas gigantes ocupando 100% da largura! */
 .snapshot-story-grid-2-duo {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.65rem;
+  gap: 1.5rem;
 }
 
-/* 3–4 jogos: 2 colunas de 395px centralizadas -> 2 linhas cabem perfeitamente dentro de 1920px! */
+/* 3–4 jogos: 2 colunas ocupando 100% da largura (492px cada!) com capa 4:5 -> encaixa em 1080x1920! */
 .snapshot-story-grid-2 {
-  grid-template-columns: repeat(2, minmax(0, 395px));
-  justify-content: center;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.25rem;
+}
+
+.snapshot-story-grid-2 .snapshot-cover-box {
+  aspect-ratio: 5 / 6;
 }
 
 .snapshot-story-grid-3 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.1rem;
+  gap: 1.15rem;
 }
 
 .snapshot-story-grid-4 {
@@ -2226,68 +2297,77 @@ tr.game-row, .game-table-row {
 }
 
 .snapshot-format-story .snapshot-card-item {
-  border-radius: 1.35rem;
-  border-width: 2px;
+  border-radius: 1.5rem;
+  border-width: 2.5px;
 }
 
 .snapshot-format-story .snapshot-card-item > div:last-child {
-  padding: 0.9rem 1.05rem !important;
-  gap: 0.35rem !important;
+  padding: 1rem 1.2rem !important;
+  gap: 0.4rem !important;
 }
 
 .snapshot-format-story .snapshot-card-item strong {
-  font-size: 1.35rem !important;
-  line-height: 1.2 !important;
+  font-size: 1.65rem !important;
+  line-height: 1.18 !important;
 }
 
 .snapshot-format-story .snapshot-card-item .snapshot-card-platform {
-  font-size: 0.98rem !important;
+  font-size: 1.15rem !important;
   color: #cbd5e1 !important;
 }
 
 .snapshot-format-story .snapshot-card-item .text-\[9px\],
 .snapshot-format-story .snapshot-card-item .text-\[8px\] {
-  font-size: 0.92rem !important;
+  font-size: 1.05rem !important;
+}
+
+.snapshot-format-story .snapshot-card-item .text-\[10px\] {
+  font-size: 1.15rem !important;
 }
 
 .snapshot-format-story .snapshot-card-item .snapshot-badge-nota-11 {
-  font-size: 1.3rem !important;
-  padding: 0.35rem 0.8rem !important;
-  border-radius: 0.75rem !important;
+  font-size: 1.65rem !important;
+  padding: 0.45rem 0.95rem !important;
+  border-radius: 0.85rem !important;
 }
 
 .snapshot-format-story .snapshot-card-item .snapshot-badge-nota-11 span:first-child {
-  font-size: 1.1rem !important;
+  font-size: 1.4rem !important;
 }
 
 .snapshot-format-story .snapshot-story-grid-1 .snapshot-card-item strong {
-  font-size: 2.1rem !important;
+  font-size: 2.65rem !important;
 }
 
 .snapshot-format-story .snapshot-story-grid-1 .snapshot-card-item .snapshot-card-platform {
-  font-size: 1.25rem !important;
+  font-size: 1.5rem !important;
+}
+
+.snapshot-format-story .snapshot-story-grid-1 .snapshot-card-item .text-\[9px\],
+.snapshot-format-story .snapshot-story-grid-1 .snapshot-card-item .text-\[8px\] {
+  font-size: 1.3rem !important;
 }
 
 .snapshot-format-story .snapshot-story-grid-2-duo .snapshot-card-item strong {
-  font-size: 1.6rem !important;
+  font-size: 1.85rem !important;
 }
 
 .snapshot-format-story .snapshot-story-grid-3 .snapshot-card-item strong {
-  font-size: 1.15rem !important;
+  font-size: 1.25rem !important;
 }
 
 .snapshot-format-story .snapshot-story-grid-3 .snapshot-card-item .snapshot-card-platform,
 .snapshot-format-story .snapshot-story-grid-3 .snapshot-card-item .text-\[9px\] {
-  font-size: 0.88rem !important;
+  font-size: 0.95rem !important;
 }
 
 .snapshot-format-story .snapshot-story-grid-4 .snapshot-card-item strong {
-  font-size: 0.98rem !important;
+  font-size: 1.05rem !important;
 }
 
 .snapshot-format-story .snapshot-story-grid-4 .snapshot-card-item .snapshot-card-platform,
 .snapshot-format-story .snapshot-story-grid-4 .snapshot-card-item .text-\[9px\] {
-  font-size: 0.8rem !important;
+  font-size: 0.85rem !important;
 }
 
 /* Rodapé Promocional Viral do Nota 11 no Story */
@@ -2296,11 +2376,11 @@ tr.game-row, .game-table-row {
   align-items: center;
   justify-content: space-between;
   gap: 1.25rem;
-  padding: 1.2rem 1.5rem;
+  padding: 1.25rem 1.6rem;
   border-radius: 1.5rem;
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.16) 0%, rgba(15, 23, 42, 0.88) 58%, rgba(99, 102, 241, 0.18) 100%);
-  border: 2px solid rgba(245, 158, 11, 0.45);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.2) 0%, rgba(15, 23, 42, 0.92) 55%, rgba(99, 102, 241, 0.22) 100%);
+  border: 2px solid rgba(245, 158, 11, 0.55);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
   margin-top: auto;
 }
 
