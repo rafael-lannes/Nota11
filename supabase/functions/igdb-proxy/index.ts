@@ -21,6 +21,103 @@ const CORS_HEADERS: Record<string, string> = {
 // Cache em memória de tokens por Client ID enquanto o isolate estiver ativo
 const tokenCache = new Map<string, { accessToken: string; expiresAt: number }>();
 
+// Cache em memória do token de busca do HowLongToBeat (válido por ~20 min)
+let hltbTokenCache: { token: string; hpKey: string; hpVal: string; expiresAt: number } | null = null;
+
+const HLTB_HEADERS: Record<string, string> = {
+  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
+  "Referer": "https://howlongtobeat.com/",
+  "Origin": "https://howlongtobeat.com",
+  "Accept": "application/json",
+};
+
+async function fetchHltbInitToken(forceRefresh = false): Promise<{ token: string; hpKey: string; hpVal: string }> {
+  const now = Date.now();
+  if (!forceRefresh && hltbTokenCache && now < hltbTokenCache.expiresAt) {
+    return hltbTokenCache;
+  }
+
+  const initResp = await fetch(`https://howlongtobeat.com/api/search/site/init?t=${now}`, {
+    method: "GET",
+    headers: HLTB_HEADERS,
+  });
+
+  if (!initResp.ok) {
+    throw new Error(`HLTB init retornou HTTP ${initResp.status}`);
+  }
+
+  const data = await initResp.json() as Record<string, unknown>;
+  const token = typeof data.token === "string" ? data.token : "";
+  const hpKey = typeof data.hpKey === "string" ? data.hpKey : "";
+  const hpVal = typeof data.hpVal === "string" ? data.hpVal : "";
+
+  if (!token) {
+    throw new Error("HLTB init não retornou token válido.");
+  }
+
+  hltbTokenCache = {
+    token,
+    hpKey,
+    hpVal,
+    expiresAt: now + 20 * 60 * 1000,
+  };
+  return hltbTokenCache;
+}
+
+async function queryHltbSearch(
+  terms: string[],
+  tokenData: { token: string; hpKey: string; hpVal: string },
+): Promise<unknown> {
+  const bodyObj: Record<string, unknown> = {
+    searchType: "games",
+    searchTerms: terms,
+    searchPage: 1,
+    size: 10,
+    searchOptions: {
+      games: {
+        userId: 0,
+        platform: "",
+        sortCategory: "popular",
+        rangeCategory: "main",
+        rangeTime: { min: null, max: null },
+        gameplay: { perspective: "", flow: "", genre: "", difficulty: "" },
+        rangeYear: { min: "", max: "" },
+        modifier: "",
+      },
+      users: { sortCategory: "postcount" },
+      lists: { sortCategory: "follows" },
+      filter: "",
+      sort: 0,
+      randomizer: 0,
+    },
+    useCache: true,
+  };
+
+  if (tokenData.hpKey && tokenData.hpVal) {
+    bodyObj[tokenData.hpKey] = tokenData.hpVal;
+  }
+
+  const reqHeaders: Record<string, string> = {
+    ...HLTB_HEADERS,
+    "Content-Type": "application/json",
+    "x-auth-token": tokenData.token,
+  };
+  if (tokenData.hpKey) reqHeaders["x-hp-key"] = tokenData.hpKey;
+  if (tokenData.hpVal) reqHeaders["x-hp-val"] = tokenData.hpVal;
+
+  const resp = await fetch("https://howlongtobeat.com/api/search/site", {
+    method: "POST",
+    headers: reqHeaders,
+    body: JSON.stringify(bodyObj),
+  });
+
+  if (!resp.ok) {
+    throw new Error(`HLTB search retornou HTTP ${resp.status}`);
+  }
+
+  return await resp.json();
+}
+
 function jsonResponse(payload: unknown, status = 200): Response {
   return new Response(JSON.stringify(payload), {
     status,
@@ -173,7 +270,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       (Deno.env.get("IGDB_CLIENT_ID") ?? "").trim() &&
       (Deno.env.get("IGDB_CLIENT_SECRET") ?? "").trim(),
     );
-    return jsonResponse({ ok: true, service: "nota11-igdb-proxy", hasServerSecrets });
+    return jsonResponse({ ok: true, service: "nota11-igdb-proxy", hasServerSecrets, supportsHltb: true });
   }
 
   // 2. Obter/renovar token Twitch OAuth
@@ -274,6 +371,39 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return jsonResponse(data, 200);
     } catch {
       return jsonResponse({ items: [] }, 200);
+    }
+  }
+
+  // 5. Proxy server-side para HowLongToBeat (HLTB) sem bloqueio de CORS
+  if (action === "hltb") {
+    const rawTitle = typeof body.title === "string"
+      ? body.title
+      : (typeof body.q === "string" ? body.q : "");
+    const clean = rawTitle
+      .replace(/[+:\-_/\\&'"!~#@$%^*=|]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    if (!clean) {
+      return jsonResponse({ data: [] }, 200);
+    }
+
+    const terms = clean.split(" ").filter(Boolean);
+
+    try {
+      const tokenData = await fetchHltbInitToken(false);
+      try {
+        const result = await queryHltbSearch(terms, tokenData);
+        return jsonResponse(result, 200);
+      } catch {
+        // Retry com token recém-gerado caso o anterior tenha expirado
+        const freshToken = await fetchHltbInitToken(true);
+        const retryResult = await queryHltbSearch(terms, freshToken);
+        return jsonResponse(retryResult, 200);
+      }
+    } catch (err) {
+      const e = err as Error;
+      return jsonResponse({ error: e.message || "Falha ao consultar HLTB.", data: [] }, 502);
     }
   }
 
