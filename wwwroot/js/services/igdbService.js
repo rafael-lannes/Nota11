@@ -2,7 +2,8 @@
  * Game Tracker "Nota 11" - IGDB.com (Twitch) API Integration Service
  * Permite buscar capas oficiais em alta definição (t_cover_big, t_720p, t_1080p),
  * gêneros e metadados direto da base oficial do IGDB (Internet Game Database).
- * Suporte para execução via servidor local (C# EmbeddedServer), localhost ou direto no navegador via proxies CORS.
+ * Suporte para execução via servidor local (C# EmbeddedServer / Node),
+ * Supabase Edge Function (`igdb-proxy`) na Web/GitHub Pages ou proxy CORS customizado.
  */
 
 (function (window) {
@@ -11,88 +12,316 @@
   const IGDB_CONFIG = {
     TWITCH_TOKEN_URL: 'https://id.twitch.tv/oauth2/token',
     IGDB_BASE_URL: 'https://api.igdb.com/v4',
-    DEFAULT_PROXIES: [
-      'https://corsproxy.io/?url=',
-      'https://api.allorigins.win/raw?url='
-    ]
+    EDGE_FUNCTION_NAME: 'igdb-proxy',
+    DEFAULT_PROXIES: []
   };
 
   let _isLocalProxyChecked = false;
   let _workingLocalProxyBase = null;
-  let _searchWebAbortController = null;
+  let _activeSearchAbortController = null;
   const _searchCache = new Map();
+  const _tokenByClientId = new Map();
 
   /**
-   * Helper para chamar endpoints locais no backend C# EmbeddedServer
-   * Executado apenas em ambiente desktop local / WebView2, evitando timeouts na web.
+   * Detecta se estamos rodando em ambiente desktop local (localhost, 127.0.0.1 ou WebView2)
    */
-  async function callLocalProxy(endpoint, postData) {
-    if (typeof window !== 'undefined' && window.location) {
-      const isLocalHost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-      const isWebView2 = Boolean(window.chrome && window.chrome.webview);
-      // Se estiver rodando na web HTTPS (GitHub Pages), não existe servidor local
-      if (!isLocalHost && !isWebView2 && window.location.protocol === 'https:') {
-        return null;
+  function isLocalRuntime() {
+    if (typeof window === 'undefined' || !window.location) return false;
+    const isLocalHost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    const isWebView2 = Boolean(window.chrome && window.chrome.webview);
+    return isLocalHost || isWebView2;
+  }
+
+  /**
+   * Obtém a URL e chave pública do Supabase para invocar a Edge Function `igdb-proxy`
+   */
+  function getSupabaseEdgeConfig() {
+    let url = '';
+    let anonKey = '';
+
+    try {
+      if (typeof window !== 'undefined' && window.SupabaseService && typeof window.SupabaseService.getConfig === 'function') {
+        const cfg = window.SupabaseService.getConfig();
+        if (cfg && cfg.url) {
+          url = String(cfg.url).trim();
+          anonKey = String(cfg.anonKey || '').trim();
+        }
+      }
+    } catch (e) {}
+
+    if (!url && typeof localStorage !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('nota11_supabase_config');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && parsed.url) {
+            url = String(parsed.url).trim();
+            anonKey = String(parsed.anonKey || '').trim();
+          }
+        }
+      } catch (e) {}
+    }
+
+    if (!url || !url.startsWith('http')) return null;
+
+    return {
+      functionUrl: `${url.replace(/\/+$/, '')}/functions/v1/${IGDB_CONFIG.EDGE_FUNCTION_NAME}`,
+      anonKey
+    };
+  }
+
+  /**
+   * Cria um AbortSignal com timeout combinado a um sinal externo opcional
+   */
+  function createTimedSignal(timeoutMs, externalSignal = null) {
+    const controller = new AbortController();
+    let timedOut = false;
+
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      try { controller.abort(); } catch (e) {}
+    }, timeoutMs);
+
+    const onExternalAbort = () => {
+      try { controller.abort(); } catch (e) {}
+    };
+
+    if (externalSignal) {
+      if (externalSignal.aborted) {
+        onExternalAbort();
+      } else {
+        externalSignal.addEventListener('abort', onExternalAbort, { once: true });
       }
     }
 
-    if (_isLocalProxyChecked && !_workingLocalProxyBase) {
+    const cleanup = () => {
+      clearTimeout(timeoutId);
+      if (externalSignal) {
+        try { externalSignal.removeEventListener('abort', onExternalAbort); } catch (e) {}
+      }
+    };
+
+    return {
+      signal: controller.signal,
+      cleanup,
+      wasTimedOut: () => timedOut,
+      wasExternallyAborted: () => Boolean(externalSignal && externalSignal.aborted)
+    };
+  }
+
+  /**
+   * Chama a Supabase Edge Function `igdb-proxy` (sem bloqueio de CORS no navegador/GitHub Pages)
+   */
+  async function callSupabaseEdgeProxy(payload, externalSignal = null, timeoutMs = 15000) {
+    const cfg = getSupabaseEdgeConfig();
+    if (!cfg) return null;
+
+    const timer = createTimedSignal(timeoutMs, externalSignal);
+    try {
+      const headers = {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      };
+
+      if (cfg.anonKey) {
+        headers['apikey'] = cfg.anonKey;
+        // Só envia Authorization Bearer se for um JWT clássico (3 segmentos separados por ponto).
+        // Chaves novas `sb_publishable_...` usam apenas o header `apikey`.
+        if (cfg.anonKey.split('.').length === 3) {
+          headers['Authorization'] = `Bearer ${cfg.anonKey}`;
+        }
+      }
+
+      const resp = await fetch(cfg.functionUrl, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload),
+        signal: timer.signal
+      });
+      timer.cleanup();
+
+      const rawText = await resp.text();
+      let data = null;
+      if (rawText && rawText.trim() !== '') {
+        try {
+          data = JSON.parse(rawText);
+        } catch (e) {
+          data = { error: rawText.slice(0, 200) };
+        }
+      }
+
+      if (resp.status === 404) {
+        const err = new Error('A Edge Function "igdb-proxy" ainda não foi publicada no Supabase.');
+        err.isNotDeployed = true;
+        throw err;
+      }
+
+      if (resp.status === 401 || resp.status === 403) {
+        const msgStr = String((data && (data.message || data.error)) || '');
+        if (msgStr.toLowerCase().includes('invalid jwt') || msgStr.toLowerCase().includes('missing authorization')) {
+          const err = new Error('A Edge Function "igdb-proxy" está exigindo JWT no Supabase. Desative "Verify JWT" nas configurações da função.');
+          err.isJwtError = true;
+          throw err;
+        }
+        const err = new Error(msgStr || 'IGDB: Client ID, Client Secret ou Access Token inválido/expirado.');
+        err.isAuthError = true;
+        throw err;
+      }
+
+      if (resp.status === 400 && data && data.code === 'MISSING_CREDENTIALS') {
+        const err = new Error(data.error || 'Credenciais do IGDB não configuradas.');
+        err.isMissingCredentials = true;
+        throw err;
+      }
+
+      if (!resp.ok) {
+        throw new Error((data && (data.error || data.message)) || `Edge Proxy HTTP ${resp.status}`);
+      }
+
+      return data;
+    } catch (err) {
+      timer.cleanup();
+      if (timer.wasExternallyAborted()) {
+        const abortErr = new Error('Busca cancelada');
+        abortErr.name = 'AbortError';
+        throw abortErr;
+      }
+      throw err;
+    }
+  }
+
+  /**
+   * Detecta via /api/status se há um servidor local (C# EmbeddedServer ou server.js) rodando
+   */
+  async function detectLocalProxyBase() {
+    if (!isLocalRuntime()) {
       return null;
     }
-
-    const candidateBases = [];
-    if (_workingLocalProxyBase) {
-      candidateBases.push(_workingLocalProxyBase);
-    } else {
-      candidateBases.push('');
-      if (typeof window !== 'undefined' && window.location) {
-        if (window.location.origin && window.location.origin !== 'null') {
-          candidateBases.push(window.location.origin);
-        }
-      }
-      candidateBases.push('http://127.0.0.1:3000', 'http://localhost:3000');
+    if (_isLocalProxyChecked) {
+      return _workingLocalProxyBase;
     }
 
-    for (const base of candidateBases) {
+    const candidateBases = [''];
+    if (typeof window !== 'undefined' && window.location && window.location.origin && window.location.origin !== 'null') {
+      candidateBases.push(window.location.origin);
+    }
+    candidateBases.push('http://127.0.0.1:3000', 'http://localhost:3000');
+
+    const uniqueBases = [...new Set(candidateBases)];
+
+    for (const base of uniqueBases) {
+      const cleanBase = base ? base.replace(/\/+$/, '') : '';
+      const timer = createTimedSignal(1500);
       try {
-        const cleanBase = base ? base.replace(/\/+$/, '') : '';
-        const url = `${cleanBase}${endpoint}`;
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 1200);
-
-        const resp = await fetch(url, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json'
-          },
-          body: JSON.stringify(postData),
-          signal: controller.signal
+        const resp = await fetch(`${cleanBase}/api/status`, {
+          method: 'GET',
+          headers: { 'Accept': 'application/json' },
+          signal: timer.signal
         });
-        clearTimeout(timeoutId);
-
+        timer.cleanup();
         if (resp.ok) {
-          const rawText = await resp.text();
-          if (!rawText || rawText.trim() === '') continue;
-          try {
-            const parsed = JSON.parse(rawText);
-            if (parsed && !parsed.error) {
-              _workingLocalProxyBase = base;
-              _isLocalProxyChecked = true;
-              return parsed;
-            }
-          } catch (e) {}
+          const data = await resp.json().catch(() => null);
+          if (data && data.status === 'ok') {
+            _workingLocalProxyBase = cleanBase;
+            _isLocalProxyChecked = true;
+            return _workingLocalProxyBase;
+          }
         }
-      } catch (err) {
-        // Tenta próxima base local
+      } catch (e) {
+        timer.cleanup();
       }
     }
 
     _isLocalProxyChecked = true;
+    _workingLocalProxyBase = null;
     return null;
   }
 
+  /**
+   * Helper para chamar endpoints locais no backend C# EmbeddedServer ou server.js
+   * Executado apenas em ambiente desktop local / WebView2, evitando timeouts na web.
+   */
+  async function callLocalProxy(endpoint, postData, externalSignal = null) {
+    if (!isLocalRuntime()) {
+      return null;
+    }
+
+    const base = await detectLocalProxyBase();
+    if (base === null) {
+      return null;
+    }
+
+    const url = `${base}${endpoint}`;
+    const timer = createTimedSignal(12000, externalSignal);
+    try {
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify(postData),
+        signal: timer.signal
+      });
+      timer.cleanup();
+
+      const rawText = await resp.text();
+      if (!rawText || rawText.trim() === '') return null;
+
+      let parsed = null;
+      try {
+        parsed = JSON.parse(rawText);
+      } catch (e) {
+        return null;
+      }
+
+      if (resp.status === 401 || resp.status === 403) {
+        const err = new Error((parsed && (parsed.error || parsed.message)) || 'IGDB: Token ou Client ID inválido/expirado.');
+        err.isAuthError = true;
+        throw err;
+      }
+
+      if (resp.ok && parsed) {
+        return parsed;
+      }
+      return null;
+    } catch (err) {
+      timer.cleanup();
+      if (err && (err.isAuthError || err.name === 'AbortError')) throw err;
+      if (timer.wasExternallyAborted()) {
+        const abortErr = new Error('Busca cancelada');
+        abortErr.name = 'AbortError';
+        throw abortErr;
+      }
+      return null;
+    }
+  }
+
   class IgdbService {
+    /**
+     * Limpa cache de buscas e tokens em memória (ex: quando o usuário atualiza a API Key)
+     */
+    static clearCache() {
+      _searchCache.clear();
+      _tokenByClientId.clear();
+    }
+
+    /**
+     * Verifica se a Edge Function `igdb-proxy` está acessível no Supabase
+     * @returns {Promise<{ ok: boolean, hasServerSecrets?: boolean, error?: string }>}
+     */
+    static async checkEdgeProxyHealth() {
+      try {
+        const data = await callSupabaseEdgeProxy({ action: 'ping' }, null, 6000);
+        if (data && data.ok) {
+          return { ok: true, hasServerSecrets: Boolean(data.hasServerSecrets) };
+        }
+        return { ok: false, error: 'Edge Function não respondeu corretamente.' };
+      } catch (err) {
+        return { ok: false, error: err.message || 'Falha ao conectar na Edge Function.' };
+      }
+    }
+
     /**
      * Verifica se uma URL de capa é um SVG gerado/placeholder ou vazia
      * @param {string} url
@@ -237,84 +466,120 @@
      * @param {string} clientSecret
      * @param {string} [storedToken]
      * @param {number} [storedExpiry]
+     * @param {boolean} [forceRefresh]
      * @returns {Promise<{ accessToken: string, expiresIn: number }>}
      */
-    static async getAccessToken(clientId, clientSecret, storedToken = '', storedExpiry = 0) {
+    static async getAccessToken(clientId, clientSecret, storedToken = '', storedExpiry = 0, forceRefresh = false) {
       const cleanClientId = (clientId || '').trim();
       const cleanClientSecret = (clientSecret || '').trim();
+      const cleanStoredToken = (storedToken || '').trim();
 
       if (!cleanClientId) {
         throw new Error('IGDB: Informe o Client ID do Twitch/IGDB.');
       }
 
-      // Se já temos um token válido e não expirado (com margem de segurança de 5 minutos)
       const now = Date.now();
-      if (storedToken && storedExpiry && now < (storedExpiry - 300000)) {
-        return { accessToken: storedToken, expiresIn: Math.round((storedExpiry - now) / 1000) };
+
+      if (!forceRefresh) {
+        // Verifica cache em memória vinculado especificamente a este Client ID
+        const memCached = _tokenByClientId.get(cleanClientId);
+        if (memCached && now < (memCached.expiresAt - 300000)) {
+          return {
+            accessToken: memCached.accessToken,
+            expiresIn: Math.max(60, Math.round((memCached.expiresAt - now) / 1000))
+          };
+        }
+
+        // Verifica token persistido se ainda válido (com margem de 5 minutos)
+        if (cleanStoredToken && storedExpiry && now < (storedExpiry - 300000)) {
+          return { accessToken: cleanStoredToken, expiresIn: Math.round((storedExpiry - now) / 1000) };
+        }
+      } else {
+        _tokenByClientId.delete(cleanClientId);
       }
 
       if (!cleanClientSecret) {
-        if (storedToken) {
-          return { accessToken: storedToken, expiresIn: 3600 };
+        if (cleanStoredToken && !forceRefresh) {
+          return { accessToken: cleanStoredToken, expiresIn: 3600 };
         }
         throw new Error('IGDB: Informe o Client Secret do Twitch para gerar o token de acesso.');
       }
 
-      // 1. Tenta obter o token via endpoint local no backend C# EmbeddedServer
-      const localResult = await callLocalProxy('/api/twitch/token', {
-        clientId: cleanClientId,
-        clientSecret: cleanClientSecret
-      });
+      const saveMemoryToken = (token, expiresIn) => {
+        const ttl = Number(expiresIn) || 3600;
+        _tokenByClientId.set(cleanClientId, {
+          accessToken: token,
+          expiresAt: Date.now() + ttl * 1000
+        });
+        return { accessToken: token, expiresIn: ttl };
+      };
 
-      if (localResult && localResult.access_token) {
-        return {
-          accessToken: localResult.access_token,
-          expiresIn: localResult.expires_in || 3600
-        };
-      }
+      // 1. Tenta obter o token via servidor local (C# EmbeddedServer / Node) se estiver em desktop
+      try {
+        const localResult = await callLocalProxy('/api/twitch/token', {
+          clientId: cleanClientId,
+          clientSecret: cleanClientSecret
+        });
+        if (localResult && localResult.access_token) {
+          return saveMemoryToken(localResult.access_token, localResult.expires_in);
+        }
+      } catch (e) {}
 
-      // 2. Requisição direta ou com proxies CORS ao endpoint da Twitch
-      const targetUrl = `${IGDB_CONFIG.TWITCH_TOKEN_URL}?client_id=${encodeURIComponent(cleanClientId)}&client_secret=${encodeURIComponent(cleanClientSecret)}&grant_type=client_credentials`;
-      const proxies = ['', ...IGDB_CONFIG.DEFAULT_PROXIES];
+      // 2. Requisição direta à Twitch OAuth (possui Access-Control-Allow-Origin: *)
       let lastError = null;
+      try {
+        const timer = createTimedSignal(6000);
+        const formBody = new URLSearchParams({
+          client_id: cleanClientId,
+          client_secret: cleanClientSecret,
+          grant_type: 'client_credentials'
+        });
+        const resp = await fetch(IGDB_CONFIG.TWITCH_TOKEN_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'Accept': 'application/json'
+          },
+          body: formBody.toString(),
+          signal: timer.signal
+        });
+        timer.cleanup();
 
-      for (const proxy of proxies) {
-        try {
-          const finalUrl = proxy ? `${proxy}${encodeURIComponent(targetUrl)}` : targetUrl;
-          const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 2500);
+        const rawText = await resp.text();
+        let data = null;
+        try { data = JSON.parse(rawText); } catch (e) {}
 
-          const resp = await fetch(finalUrl, {
-            method: 'POST',
-            headers: { 'Accept': 'application/json' },
-            signal: controller.signal
-          });
-          clearTimeout(timeoutId);
-
-          if (!resp.ok) {
-            if (resp.status === 400 || resp.status === 401 || resp.status === 403) {
-              throw new Error('IGDB/Twitch: Client ID ou Client Secret incorretos. Verifique suas credenciais no Twitch Developer Console.');
-            }
-            throw new Error(`HTTP ${resp.status}: ${resp.statusText}`);
-          }
-
-          const rawText = await resp.text();
-          const data = JSON.parse(rawText);
-
-          if (data && data.access_token) {
-            return {
-              accessToken: data.access_token,
-              expiresIn: data.expires_in || 3600
-            };
-          } else if (data && data.message) {
-            throw new Error(`Twitch OAuth: ${data.message}`);
-          }
-        } catch (err) {
-          lastError = err;
-          if (err.message && err.message.includes('Client ID ou Client Secret incorretos')) {
+        if (!resp.ok) {
+          if (resp.status === 400 || resp.status === 401 || resp.status === 403) {
+            const err = new Error('IGDB/Twitch: Client ID ou Client Secret incorretos. Verifique suas credenciais no Twitch Developer Console.');
+            err.isAuthError = true;
             throw err;
           }
+          throw new Error(`Twitch OAuth HTTP ${resp.status}: ${(data && data.message) || resp.statusText}`);
         }
+
+        if (data && data.access_token) {
+          return saveMemoryToken(data.access_token, data.expires_in);
+        }
+      } catch (err) {
+        lastError = err;
+        if (err && err.isAuthError) throw err;
+      }
+
+      // 3. Fallback via Supabase Edge Function `igdb-proxy`
+      try {
+        const edgeData = await callSupabaseEdgeProxy({
+          action: 'token',
+          clientId: cleanClientId,
+          clientSecret: cleanClientSecret,
+          forceRefresh
+        });
+        if (edgeData && edgeData.access_token) {
+          return saveMemoryToken(edgeData.access_token, edgeData.expires_in);
+        }
+      } catch (edgeErr) {
+        lastError = edgeErr;
+        if (edgeErr && (edgeErr.isAuthError || edgeErr.isJwtError)) throw edgeErr;
       }
 
       throw lastError || new Error('Não foi possível conectar ao serviço de autenticação do Twitch/IGDB.');
@@ -326,107 +591,151 @@
      * @param {string} clientId
      * @param {string} accessToken
      * @param {string} [customProxy]
+     * @param {Object} [options] - { clientSecret, signal }
      * @returns {Promise<any[]>}
      */
-    static async fetchIgdbGames(query, clientId, accessToken, customProxy = '') {
+    static async fetchIgdbGames(query, clientId, accessToken, customProxy = '', options = {}) {
       const cleanClientId = (clientId || '').trim();
+      const cleanSecret = (options.clientSecret || '').trim();
       const cleanToken = (accessToken || '').trim();
+      const signal = options.signal || null;
 
-      if (!cleanClientId || !cleanToken) {
-        throw new Error('IGDB: Client ID e Access Token são obrigatórios.');
-      }
+      // 1. Tenta endpoint local no backend C# EmbeddedServer / server.js (Desktop)
+      if (isLocalRuntime()) {
+        const localResult = await callLocalProxy('/api/igdb/games', {
+          clientId: cleanClientId,
+          clientSecret: cleanSecret,
+          accessToken: cleanToken,
+          query: query
+        }, signal);
 
-      // 1. Tenta endpoint local no backend C# EmbeddedServer
-      const localResult = await callLocalProxy('/api/igdb/games', {
-        clientId: cleanClientId,
-        accessToken: cleanToken,
-        query: query
-      });
-
-      if (localResult) {
-        if (Array.isArray(localResult)) {
-          // Verifica se o array não contém mensagem de erro de autenticação do IGDB
-          if (localResult.length > 0 && localResult[0] && localResult[0].status && localResult[0].status >= 400) {
-            const err = new Error(localResult[0].title || 'IGDB: Erro na consulta');
-            if (localResult[0].status === 401 || localResult[0].status === 403) err.isAuthError = true;
-            throw err;
-          }
-          return localResult;
-        } else if (localResult.message || localResult.error) {
-          if (String(localResult.message || localResult.error).includes('401') || String(localResult.message || localResult.error).includes('403')) {
-            const err = new Error('IGDB: Token de acesso ou Client ID expirado/inválido.');
-            err.isAuthError = true;
-            throw err;
-          }
-        }
-      }
-
-      // 2. Requisição direta e via proxies CORS
-      const targetUrl = `${IGDB_CONFIG.IGDB_BASE_URL}/games`;
-      const proxies = [];
-      if (customProxy && customProxy.trim()) {
-        proxies.push(customProxy.trim());
-      }
-      proxies.push(''); // Tentativa direta
-      proxies.push(...IGDB_CONFIG.DEFAULT_PROXIES);
-
-      let lastError = null;
-
-      for (const proxy of proxies) {
-        try {
-          const finalUrl = proxy ? `${proxy}${encodeURIComponent(targetUrl)}` : targetUrl;
-          const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 2500);
-
-          const headers = {
-            'Client-ID': cleanClientId,
-            'Authorization': `Bearer ${cleanToken}`,
-            'Accept': 'application/json'
-          };
-
-          const fetchOptions = {
-            method: 'POST',
-            headers: headers,
-            body: query,
-            signal: controller.signal
-          };
-
-          const resp = await fetch(finalUrl, fetchOptions);
-          clearTimeout(timeoutId);
-
-          if (!resp.ok) {
-            if (resp.status === 401 || resp.status === 403) {
+        if (localResult) {
+          if (Array.isArray(localResult)) {
+            if (localResult.length > 0 && localResult[0] && localResult[0].status && localResult[0].status >= 400) {
+              const err = new Error(localResult[0].title || 'IGDB: Erro na consulta');
+              if (localResult[0].status === 401 || localResult[0].status === 403) err.isAuthError = true;
+              throw err;
+            }
+            return localResult;
+          } else if (localResult.message || localResult.error) {
+            if (String(localResult.message || localResult.error).includes('401') || String(localResult.message || localResult.error).includes('403')) {
               const err = new Error('IGDB: Token de acesso ou Client ID expirado/inválido.');
               err.isAuthError = true;
               throw err;
             }
-            if (resp.status === 404) return [];
-            throw new Error(`HTTP ${resp.status}: ${resp.statusText}`);
           }
-
-          const rawText = await resp.text();
-          if (!rawText || rawText.trim() === '') return [];
-
-          const data = JSON.parse(rawText);
-          if (Array.isArray(data)) {
-            if (data.length > 0 && data[0] && data[0].status && data[0].status >= 400) {
-              const err = new Error(data[0].title || 'IGDB: Erro na consulta');
-              if (data[0].status === 401 || data[0].status === 403) err.isAuthError = true;
-              throw err;
-            }
-            return data;
-          } else if (data && data.message) {
-            throw new Error(`IGDB: ${data.message}`);
-          }
-          return [];
-        } catch (err) {
-          lastError = err;
-          if (err.isAuthError) throw err;
-          console.warn(`[IGDB] Tentativa com "${proxy || 'Direto'}" falhou:`, err.message);
         }
       }
 
-      throw lastError || new Error('Não foi possível conectar à API do IGDB.');
+      // 2. Proxy oficial via Supabase Edge Function `igdb-proxy` (Web / GitHub Pages / Mobile)
+      let edgeError = null;
+      if (getSupabaseEdgeConfig()) {
+        try {
+          const edgeResult = await callSupabaseEdgeProxy({
+            action: 'games',
+            query: query,
+            clientId: cleanClientId,
+            clientSecret: cleanSecret,
+            accessToken: cleanToken
+          }, signal, 15000);
+
+          if (Array.isArray(edgeResult)) {
+            if (edgeResult.length > 0 && edgeResult[0] && edgeResult[0].status && edgeResult[0].status >= 400) {
+              const err = new Error(edgeResult[0].title || 'IGDB: Erro na consulta');
+              if (edgeResult[0].status === 401 || edgeResult[0].status === 403) err.isAuthError = true;
+              throw err;
+            }
+            return edgeResult;
+          }
+        } catch (err) {
+          if (err && (err.name === 'AbortError' || err.isAuthError || err.isJwtError || err.isMissingCredentials)) {
+            throw err;
+          }
+          edgeError = err;
+          console.warn('[IGDB] Edge Function indisponível:', err.message);
+        }
+      }
+
+      // 3. Proxy CORS personalizado (se o usuário configurou um nas opções avançadas)
+      const targetUrl = `${IGDB_CONFIG.IGDB_BASE_URL}/games`;
+      const customProxies = [];
+      if (customProxy && customProxy.trim()) {
+        customProxies.push(customProxy.trim());
+      }
+      if (isLocalRuntime()) {
+        customProxies.push(''); // Tentativa direta apenas em ambiente local/WebView2
+      }
+
+      let lastError = edgeError;
+
+      let effectiveToken = cleanToken;
+      if (cleanClientId && !effectiveToken && cleanSecret && customProxies.length > 0) {
+        try {
+          const auth = await this.getAccessToken(cleanClientId, cleanSecret, '', 0, false);
+          effectiveToken = auth.accessToken;
+        } catch (tokenErr) {
+          lastError = tokenErr;
+        }
+      }
+
+      if (cleanClientId && effectiveToken && customProxies.length > 0) {
+        for (const proxy of customProxies) {
+          const timer = createTimedSignal(8000, signal);
+          try {
+            const finalUrl = proxy ? `${proxy}${encodeURIComponent(targetUrl)}` : targetUrl;
+            const resp = await fetch(finalUrl, {
+              method: 'POST',
+              headers: {
+                'Client-ID': cleanClientId,
+                'Authorization': `Bearer ${effectiveToken}`,
+                'Accept': 'application/json',
+                'Content-Type': 'text/plain'
+              },
+              body: query,
+              signal: timer.signal
+            });
+            timer.cleanup();
+
+            if (!resp.ok) {
+              if (resp.status === 401 || resp.status === 403) {
+                const err = new Error('IGDB: Token de acesso ou Client ID expirado/inválido.');
+                err.isAuthError = true;
+                throw err;
+              }
+              if (resp.status === 404) return [];
+              throw new Error(`HTTP ${resp.status}: ${resp.statusText}`);
+            }
+
+            const rawText = await resp.text();
+            if (!rawText || rawText.trim() === '') return [];
+
+            const data = JSON.parse(rawText);
+            if (Array.isArray(data)) {
+              if (data.length > 0 && data[0] && data[0].status && data[0].status >= 400) {
+                const err = new Error(data[0].title || 'IGDB: Erro na consulta');
+                if (data[0].status === 401 || data[0].status === 403) err.isAuthError = true;
+                throw err;
+              }
+              return data;
+            } else if (data && data.message) {
+              throw new Error(`IGDB: ${data.message}`);
+            }
+            return [];
+          } catch (err) {
+            timer.cleanup();
+            if (timer.wasExternallyAborted()) {
+              const abortErr = new Error('Busca cancelada');
+              abortErr.name = 'AbortError';
+              throw abortErr;
+            }
+            lastError = err;
+            if (err && err.isAuthError) throw err;
+            console.warn(`[IGDB] Tentativa com "${proxy || 'Direto'}" falhou:`, err.message);
+          }
+        }
+      }
+
+      throw lastError || new Error('Não foi possível conectar à API do IGDB. Publique a Edge Function "igdb-proxy" no Supabase ou configure um Proxy CORS.');
     }
 
     /**
@@ -463,8 +772,10 @@
       }
 
       let gamePlatform = platformName;
-      if (game.platforms && Array.isArray(game.platforms) && game.platforms.length > 0) {
-        const platNames = game.platforms.map(p => p.name);
+      const platNames = game.platforms && Array.isArray(game.platforms)
+        ? game.platforms.map(p => p.name).filter(Boolean)
+        : [];
+      if (platNames.length > 0) {
         if (!gamePlatform || gamePlatform === 'Outra Plataforma') {
           gamePlatform = platNames[0] || 'Console / PC';
         }
@@ -533,8 +844,10 @@
 
       return {
         id: String(game.id || ''),
+        slug: game.slug ? String(game.slug) : '',
         title: gameTitle,
         platform: gamePlatform,
+        platforms: platNames,
         genre: gameGenre,
         genres: gameGenreList,
         releaseYear,
@@ -563,7 +876,7 @@
         const p1 = (gamePlat || '').toLowerCase();
         const p2 = targetPlat.toLowerCase();
         if (p1.includes(p2)) return true;
-        if ((p2.includes('pc') || p2.includes('computador') || p2.includes('windows')) && 
+        if ((p2.includes('pc') || p2.includes('computador') || p2.includes('windows')) &&
             (p1.includes('pc') || p1.includes('windows') || p1.includes('computador') || p1.includes('microsoft windows'))) return true;
         if (p2.includes('ps5') || p2.includes('playstation 5')) return p1.includes('ps5') || p1.includes('playstation 5');
         if (p2.includes('ps4') || p2.includes('playstation 4')) return p1.includes('ps4') || p1.includes('playstation 4');
@@ -627,191 +940,98 @@
     }
 
     /**
-     * Pesquisa jogos diretamente na base web do IGDB via Web Reader (r.jina.ai)
-     * Não requer credenciais nem OAuth da Twitch e funciona 100% no navegador (GitHub Pages).
-     * @param {string} title
+     * Transforma itens brutos da Steam Store API no formato padronizado do Nota 11
+     * @param {Object} sData
      * @param {string} [platformName]
-     * @returns {Promise<Array>}
+     * @returns {Array}
      */
-    static async searchIgdbWeb(title, platformName = '') {
-      if (!title || !String(title).trim()) return [];
+    static parseSteamItems(sData, platformName = '') {
+      if (!sData || !Array.isArray(sData.items) || sData.items.length === 0) return [];
+      const steamResults = [];
 
-      const cleanTitle = String(title)
-        .replace(/\s*\([^)]*\)/g, '')
-        .replace(/\s*\[[^\]]*\]/g, '')
-        .replace(/[^\p{L}\p{N}\s\-:]/gu, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
+      for (const item of sData.items.slice(0, 12)) {
+        const appId = item.id;
+        const itemTitle = item.name;
+        if (!appId || !itemTitle) continue;
 
-      if (!cleanTitle) return [];
+        const headerImg = `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/header.jpg`;
+        const capsuleImg = `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/capsule_616x353.jpg`;
+        const libraryHero = `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/library_600x900_2x.jpg`;
+        const libraryCover = `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/library_600x900.jpg`;
 
-      const queryParam = encodeURIComponent(cleanTitle).replace(/%20/g, '+');
-      const targetUrl = `https://www.igdb.com/search?type=1&q=${queryParam}`;
-      const jinaUrl = `https://r.jina.ai/${targetUrl}`;
-
-      try {
-        if (_searchWebAbortController) {
-          try { _searchWebAbortController.abort(); } catch (e) {}
-        }
-        _searchWebAbortController = new AbortController();
-        const controller = _searchWebAbortController;
-        const timeoutId = setTimeout(() => {
-          try { controller.abort(); } catch (e) {}
-        }, 15000);
-
-        const resp = await fetch(jinaUrl, {
-          method: 'GET',
-          headers: {
-            'Accept': 'text/plain, text/markdown, */*'
-          },
-          signal: controller.signal
+        steamResults.push({
+          id: `steam_${appId}`,
+          title: itemTitle,
+          platform: platformName || 'PC',
+          platforms: ['PC'],
+          genre: '',
+          genres: [],
+          releaseYear: null,
+          coverUrl: libraryCover,
+          fallbackCoverUrl: headerImg,
+          source: 'Steam',
+          candidateCovers: [
+            { type: 'cover-vertical-hd', url: libraryHero, label: 'Capa Vertical HD (Steam)', priority: 1, fallbackUrl: headerImg },
+            { type: 'cover-vertical', url: libraryCover, label: 'Capa Vertical (Steam)', priority: 2, fallbackUrl: headerImg },
+            { type: 'cover-header', url: headerImg, label: 'Banner Horizontal (Steam)', priority: 3 },
+            { type: 'cover-capsule', url: capsuleImg, label: 'Cápsula Store (Steam)', priority: 4 }
+          ]
         });
-        clearTimeout(timeoutId);
-
-        if (!resp.ok) return [];
-
-        const body = await resp.text();
-        if (!body || body.trim() === '' || body.includes('404 Not Found') || body.includes('Page Not Found')) {
-          return [];
-        }
-
-        const blocks = body.split(/(?=\[!\[Image \d+: Cover of )/);
-        const results = [];
-        const seenSlugs = new Set();
-
-        for (const block of blocks) {
-          const imgMatch = block.match(/https:\/\/images\.igdb\.com\/igdb\/image\/upload\/t_cover_([a-z0-9_]+)\/([a-z0-9_]+)\.(jpg|png|webp)/i);
-          const gameLinkMatch = block.match(/\[([^\]]+)\]\(https:\/\/www\.igdb\.com\/games\/([a-z0-9_\-]+)\)/);
-          if (!imgMatch || !gameLinkMatch) continue;
-
-          const imgId = imgMatch[2];
-          const slug = gameLinkMatch[2];
-          if (seenSlugs.has(slug)) continue;
-          seenSlugs.add(slug);
-
-          const titleFull = gameLinkMatch[1].trim();
-          const yearMatch = titleFull.match(/\((\d{4})\)$/);
-          const gameTitle = yearMatch ? titleFull.replace(/\s*\(\d{4}\)$/, '').trim() : titleFull;
-          const releaseYear = yearMatch ? parseInt(yearMatch[1], 10) : null;
-
-          const platforms = [...block.matchAll(/\[([^\]]+)\]\(https:\/\/www\.igdb\.com\/top-100\/games\/platform\/[^)]+\)/g)].map(m => m[1]);
-          const platformDisplay = platforms.length > 0 ? platforms.slice(0, 3).join(' • ') : 'Multiplataforma';
-
-          const hasCover = imgId && imgId !== 'nocover';
-          const coverUrl = hasCover ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${imgId}.jpg` : '';
-
-          const candidateCovers = [];
-          if (hasCover) {
-            candidateCovers.push({
-              type: 'cover-big',
-              url: `https://images.igdb.com/igdb/image/upload/t_cover_big/${imgId}.jpg`,
-              label: 'Capa Oficial',
-              priority: 1
-            });
-            candidateCovers.push({
-              type: 'cover-1080p',
-              url: `https://images.igdb.com/igdb/image/upload/t_1080p/${imgId}.jpg`,
-              label: 'HD 1080p',
-              priority: 2
-            });
-            candidateCovers.push({
-              type: 'cover-720p',
-              url: `https://images.igdb.com/igdb/image/upload/t_720p/${imgId}.jpg`,
-              label: '720p',
-              priority: 3
-            });
-          }
-
-          results.push({
-            id: slug,
-            slug: slug,
-            title: gameTitle,
-            releaseYear: releaseYear,
-            platform: platformDisplay,
-            platforms: platforms,
-            genre: '',
-            genres: [],
-            coverUrl: coverUrl,
-            candidateCovers: candidateCovers,
-            source: 'IGDB'
-          });
-        }
-
-        return results;
-      } catch (err) {
-        if (err.name === 'AbortError') return [];
-        console.warn('[searchIgdbWeb] Falhou:', err);
-        return [];
       }
+
+      return steamResults;
     }
 
     /**
-     * Fallback via Steam Store Search com URLs seguras e resiliência de capas
+     * Fallback via Steam Store Search (via Supabase Edge Function na web ou direto no desktop)
      * @param {string} title
      * @param {string} [platformName]
+     * @param {AbortSignal|null} [signal]
+     * @param {string} [customProxy]
      * @returns {Promise<Array>}
      */
-    static async searchSteam(title, platformName = '') {
+    static async searchSteam(title, platformName = '', signal = null, customProxy = '') {
       try {
         const steamTitle = this.cleanSearchTitle(title);
         if (!steamTitle) return [];
 
-        const steamUrl = `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(steamTitle)}&l=portuguese&cc=BR`;
-        const proxies = [
-          'https://corsproxy.io/?url=',
-          'https://api.allorigins.win/raw?url='
-        ];
-
-        if (typeof window !== 'undefined' && (window.chrome?.webview || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
-          proxies.unshift('');
+        // 1. Via Supabase Edge Function (server-side, sem CORS)
+        if (getSupabaseEdgeConfig()) {
+          try {
+            const sData = await callSupabaseEdgeProxy({
+              action: 'steam',
+              title: steamTitle
+            }, signal, 10000);
+            const parsed = this.parseSteamItems(sData, platformName);
+            if (parsed.length > 0) return parsed;
+          } catch (e) {
+            if (e && e.name === 'AbortError') return [];
+          }
         }
 
+        // 2. Direto (em ambiente desktop/WebView2) ou via proxy customizado do usuário
+        const steamUrl = `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(steamTitle)}&l=portuguese&cc=BR`;
+        const proxies = [];
+        if (isLocalRuntime()) proxies.push('');
+        if (customProxy && customProxy.trim()) proxies.push(customProxy.trim());
+
         for (const proxy of proxies) {
-          if (_searchWebAbortController && _searchWebAbortController.signal.aborted) return [];
+          if (signal && signal.aborted) return [];
+          const timer = createTimedSignal(5000, signal);
           try {
             const finalUrl = proxy ? `${proxy}${encodeURIComponent(steamUrl)}` : steamUrl;
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 4000);
-            const resp = await fetch(finalUrl, { headers: { 'Accept': 'application/json' }, signal: controller.signal });
-            clearTimeout(timeoutId);
+            const resp = await fetch(finalUrl, { headers: { 'Accept': 'application/json' }, signal: timer.signal });
+            timer.cleanup();
 
             if (resp.ok) {
               const sData = await resp.json();
-              if (sData && sData.items && sData.items.length > 0) {
-                const steamResults = [];
-                for (const item of sData.items.slice(0, 10)) {
-                  const appId = item.id;
-                  const itemTitle = item.name;
-                  if (!appId) continue;
-
-                  // header.jpg e capsule_616x353.jpg são garantidos para qualquer app da Steam Store
-                  const headerImg = `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/header.jpg`;
-                  const capsuleImg = `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/capsule_616x353.jpg`;
-                  const libraryHero = `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/library_600x900_2x.jpg`;
-                  const libraryCover = `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/library_600x900.jpg`;
-
-                  steamResults.push({
-                    id: `steam_${appId}`,
-                    title: itemTitle,
-                    platform: platformName || 'PC',
-                    genre: '',
-                    genres: [],
-                    releaseYear: null,
-                    coverUrl: libraryCover,
-                    fallbackCoverUrl: headerImg,
-                    source: 'Steam',
-                    candidateCovers: [
-                      { type: 'cover-vertical-hd', url: libraryHero, label: 'Capa Vertical HD (Steam)', priority: 1, fallbackUrl: headerImg },
-                      { type: 'cover-vertical', url: libraryCover, label: 'Capa Vertical (Steam)', priority: 2, fallbackUrl: headerImg },
-                      { type: 'cover-header', url: headerImg, label: 'Banner Horizontal (Steam)', priority: 3 },
-                      { type: 'cover-capsule', url: capsuleImg, label: 'Cápsula Store (Steam)', priority: 4 }
-                    ]
-                  });
-                }
-                if (steamResults.length > 0) return steamResults;
-              }
+              const parsed = this.parseSteamItems(sData, platformName);
+              if (parsed.length > 0) return parsed;
             }
-          } catch (e) {}
+          } catch (e) {
+            timer.cleanup();
+            if (timer.wasExternallyAborted()) return [];
+          }
         }
       } catch (steamErr) {
         console.warn('[Steam Search] Falhou:', steamErr);
@@ -835,6 +1055,14 @@
         return _searchCache.get(cacheKey);
       }
 
+      // Cancela busca anterior em voo quando o usuário digita/dispara uma nova pesquisa
+      if (_activeSearchAbortController) {
+        try { _activeSearchAbortController.abort(); } catch (e) {}
+      }
+      const searchController = new AbortController();
+      _activeSearchAbortController = searchController;
+      const signal = searchController.signal;
+
       const saveCacheAndReturn = (results) => {
         if (results && results.length > 0) {
           if (_searchCache.size >= 60) {
@@ -851,25 +1079,70 @@
       const clientId = (credentials.clientId || '').trim();
       const clientSecret = (credentials.clientSecret || '').trim();
       let accessToken = (credentials.accessToken || '').trim();
-      let tokenExpiry = credentials.tokenExpiry || 0;
+      const tokenExpiry = Number(credentials.tokenExpiry || 0);
+      const customProxy = (credentials.proxyUrl || '').trim();
 
+      const hasLocalCreds = Boolean(clientId && (clientSecret || accessToken));
+      const hasEdgeProxy = Boolean(getSupabaseEdgeConfig());
       const resultsMap = new Map();
+      let igdbFatalError = null;
 
-      // 1. Tenta API Oficial do IGDB se credenciais foram fornecidas
-      if (clientId && (clientSecret || accessToken)) {
+      // 1. API Oficial do IGDB (via Servidor Local Desktop, Supabase Edge Function ou Proxy Customizado)
+      if (hasLocalCreds || hasEdgeProxy) {
         try {
-          const auth = await this.getAccessToken(clientId, clientSecret, accessToken, tokenExpiry);
-          accessToken = auth.accessToken;
-          tokenExpiry = Date.now() + (auth.expiresIn * 1000);
+          // Garante um token válido quando rodando localmente (C#/Node) ou sem Edge Function
+          if (hasLocalCreds && (isLocalRuntime() || !hasEdgeProxy)) {
+            const auth = await this.getAccessToken(clientId, clientSecret, accessToken, tokenExpiry, false);
+            accessToken = auth.accessToken;
+          }
 
-          const fields = 'fields id, name, summary, cover.url, cover.image_id, genres.name, platforms.name, first_release_date, artworks.url, artworks.image_id, screenshots.url, screenshots.image_id;';
+          const fields = 'fields id, name, slug, summary, cover.url, cover.image_id, genres.name, platforms.name, first_release_date, artworks.url, artworks.image_id, screenshots.url, screenshots.image_id;';
+
+          const runQueryWithAuthRetry = async (apicalypseQuery) => {
+            try {
+              return await this.fetchIgdbGames(apicalypseQuery, clientId, accessToken, customProxy, {
+                clientSecret,
+                signal
+              });
+            } catch (qErr) {
+              // Se deu 401/403 e temos clientSecret, renova o token forçadamente e tenta mais 1 vez
+              if (qErr && qErr.isAuthError && clientId && clientSecret) {
+                const fresh = await this.getAccessToken(clientId, clientSecret, '', 0, true);
+                accessToken = fresh.accessToken;
+                return await this.fetchIgdbGames(apicalypseQuery, clientId, accessToken, customProxy, {
+                  clientSecret,
+                  signal
+                });
+              }
+              throw qErr;
+            }
+          };
 
           for (let i = 0; i < candidates.length; i++) {
+            if (signal.aborted) return [];
             const cand = candidates[i];
             const escaped = cand.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-            const querySearch = `${fields} search "${escaped}"; limit 15;`;
-            try {
-              const rawGames = await this.fetchIgdbGames(querySearch, clientId, accessToken, credentials.proxyUrl);
+            const querySearch = `${fields} search "${escaped}"; limit 20;`;
+
+            const rawGames = await runQueryWithAuthRetry(querySearch);
+            if (rawGames && Array.isArray(rawGames) && rawGames.length > 0) {
+              for (const g of rawGames) {
+                const parsed = this.parseIgdbGameItem(g, platformName);
+                if (parsed && !resultsMap.has(parsed.id)) {
+                  resultsMap.set(parsed.id, parsed);
+                }
+              }
+            }
+
+            if (resultsMap.size >= 5) break;
+          }
+
+          // Estratégia complementar por substring (where name ~ *"..."*) caso search retorne 0
+          if (resultsMap.size === 0 && !signal.aborted && candidates.length > 0) {
+            const cleanCand = this.cleanSearchTitle(candidates[0]).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+            if (cleanCand.length >= 3) {
+              const queryWhere = `${fields} where name ~ *"${cleanCand}"*; limit 20;`;
+              const rawGames = await runQueryWithAuthRetry(queryWhere);
               if (rawGames && Array.isArray(rawGames) && rawGames.length > 0) {
                 for (const g of rawGames) {
                   const parsed = this.parseIgdbGameItem(g, platformName);
@@ -878,47 +1151,41 @@
                   }
                 }
               }
-            } catch (qErr) {
-              if (qErr.isAuthError) throw qErr;
             }
-
-            if (resultsMap.size >= 5) break;
           }
         } catch (igdbErr) {
-          console.warn('[IGDB] API oficial falhou ou sem resposta, acionando busca web IGDB:', igdbErr);
-          if (igdbErr.isAuthError) {
-            // Continua para o leitor web do IGDB para garantir busca com sucesso!
-          }
+          if (igdbErr && igdbErr.name === 'AbortError') return [];
+          console.warn('[IGDB] Busca na API oficial falhou:', igdbErr.message || igdbErr);
+          igdbFatalError = igdbErr;
         }
       }
 
-      // Se encontrou via API oficial, retorna ordenado
+      if (signal.aborted) return [];
+
+      // Se encontrou via API oficial do IGDB, retorna ordenado
       if (resultsMap.size > 0) {
         return saveCacheAndReturn(this.sortResults(Array.from(resultsMap.values()), rawTitle, platformName));
       }
 
-      // 2. Busca direta no IGDB via Web Reader (alta velocidade, sem OAuth, capas oficiais IGDB)
-      try {
-        const webResults = await this.searchIgdbWeb(rawTitle, platformName);
-        if (webResults && webResults.length > 0) {
-          return saveCacheAndReturn(this.sortResults(webResults, rawTitle, platformName));
-        }
-      } catch (webErr) {
-        console.warn('[IGDB Web Search] Falhou:', webErr);
+      // Se o erro foi claramente credencial inválida do usuário, não esconde com resultados aleatórios
+      if (igdbFatalError && (igdbFatalError.isAuthError || igdbFatalError.isJwtError)) {
+        throw igdbFatalError;
       }
 
-      // 3. Fallback final: Steam Store Search API (apenas se a busca não foi abortada por uma nova pesquisa)
-      if (_searchWebAbortController && _searchWebAbortController.signal.aborted) {
-        return [];
-      }
-
+      // 2. Fallback confiável: Steam Store Search via Edge Function / Desktop
       try {
-        const steamResults = await this.searchSteam(rawTitle, platformName);
+        const steamResults = await this.searchSteam(rawTitle, platformName, signal, customProxy);
+        if (signal.aborted) return [];
         if (steamResults && steamResults.length > 0) {
           return saveCacheAndReturn(steamResults);
         }
       } catch (steamErr) {
         console.warn('[Steam Fallback] Falhou:', steamErr);
+      }
+
+      // Se nada retornou e houve um erro explícito de infra/deploy da Edge Function, informa o usuário claramente
+      if (igdbFatalError && igdbFatalError.isNotDeployed) {
+        throw igdbFatalError;
       }
 
       return [];
@@ -962,13 +1229,12 @@
     }
 
     /**
-     * Busca dados oficiais diretamente da página web do IGDB via leitor proxy CORS (r.jina.ai).
-     * Não requer credenciais do Twitch nem sofre com bloqueios de CORS em navegadores.
-     * @param {string} slugOrUrl - Slug ou URL completa do jogo no IGDB
-     * @param {string} [platformName] - Nome da plataforma
-     * @returns {Promise<{ id: string, title: string, platform: string, genre: string, genres: string[], coverUrl: string, candidateCovers: Array, source: string }|null>}
+     * Mantido por compatibilidade: tenta obter detalhes de um slug via API oficial IGDB (Edge Function / local)
+     * @param {string} slugOrUrl
+     * @param {string} [platformName]
+     * @param {Object} [credentials]
      */
-    static async fetchGameViaWebReader(slugOrUrl, platformName = '') {
+    static async fetchGameViaWebReader(slugOrUrl, platformName = '', credentials = {}) {
       if (!slugOrUrl) return null;
       let cleanSlug = String(slugOrUrl).trim();
       if (!cleanSlug) return null;
@@ -980,111 +1246,27 @@
       cleanSlug = cleanSlug.replace(/^(id\s*[:=]?\s*|#)/i, '').trim();
       if (!cleanSlug) return null;
 
-      const targetUrl = `https://www.igdb.com/games/${encodeURIComponent(cleanSlug)}`;
-      const jinaUrl = `https://r.jina.ai/${targetUrl}`;
-
       try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 15000);
-
-        const response = await fetch(jinaUrl, {
-          method: 'GET',
-          headers: {
-            'Accept': 'text/plain, text/markdown, */*'
-          },
-          signal: controller.signal
+        const clientId = (credentials.clientId || '').trim();
+        const clientSecret = (credentials.clientSecret || '').trim();
+        const accessToken = (credentials.accessToken || '').trim();
+        const escapedSlug = cleanSlug.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+        const fields = 'fields id, name, slug, summary, cover.url, cover.image_id, genres.name, platforms.name, first_release_date, artworks.url, artworks.image_id, screenshots.url, screenshots.image_id;';
+        const rawGames = await this.fetchIgdbGames(`${fields} where slug = "${escapedSlug}"; limit 1;`, clientId, accessToken, credentials.proxyUrl || '', {
+          clientSecret
         });
-        clearTimeout(timeoutId);
-
-        if (!response.ok) return null;
-
-        const body = await response.text();
-        if (!body || body.trim() === '' || body.includes('404 Not Found') || body.includes('Page Not Found')) {
-          return null;
+        if (rawGames && Array.isArray(rawGames) && rawGames.length > 0) {
+          return this.parseIgdbGameItem(rawGames[0], platformName);
         }
-
-        // 1. Extrai Título Oficial
-        let title = '';
-        const titleMatch = body.match(/Title:\s*(.+)/i);
-        if (titleMatch) {
-          title = titleMatch[1]
-            .replace(/\s*\|\s*IGDB\.com/i, '')
-            .replace(/\s*\(\d{4}\)\s*$/, '')
-            .trim();
-        }
-
-        // 2. Extrai Capa e Imagens (todas as capas e artes do IGDB presentes no texto)
-        const candidateCovers = [];
-        let bestCoverUrl = '';
-
-        const imageMatches = [...body.matchAll(/https:\/\/images\.igdb\.com\/igdb\/image\/upload\/(t_[a-z0-9_]+|[^/]+)\/([a-z0-9_]+)\.(jpg|jpeg|png|webp)/gi)];
-        const seenImageIds = new Set();
-
-        for (const match of imageMatches) {
-          const imgId = match[2];
-          if (!seenImageIds.has(imgId)) {
-            seenImageIds.add(imgId);
-            const coverBig = `https://images.igdb.com/igdb/image/upload/t_cover_big/${imgId}.jpg`;
-            if (!bestCoverUrl) {
-              bestCoverUrl = coverBig;
-            }
-            candidateCovers.push({
-              type: candidateCovers.length === 0 ? 'cover-main' : 'artwork',
-              url: coverBig,
-              label: candidateCovers.length === 0 ? 'Capa Oficial (IGDB)' : `Arte IGDB #${candidateCovers.length}`,
-              priority: candidateCovers.length + 1
-            });
-          }
-        }
-
-        // 3. Extrai Gêneros
-        let genreList = [];
-        const genreSectionMatch = body.match(/\*\*Genre(?:s)?:\*\*\s*([^\n\r]+)/i);
-        if (genreSectionMatch) {
-          const genreText = genreSectionMatch[1];
-          const genres = [...genreText.matchAll(/\[([^\]]+)\]\(https:\/\/www\.igdb\.com\/genres\/[^)]+\)/g)].map(m => m[1].trim());
-          if (genres.length > 0) {
-            genreList = genres;
-          }
-        }
-
-        if (genreList.length === 0) {
-          const fallbackGenres = [...body.matchAll(/https:\/\/www\.igdb\.com\/genres\/([a-z0-9\-]+)/gi)].map(m => {
-            return m[1].replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
-          });
-          genreList = [...new Set(fallbackGenres)];
-        }
-
-        let formattedGenre = '';
-        if (typeof window !== 'undefined' && window.StorageService && typeof window.StorageService.formatGenres === 'function') {
-          formattedGenre = window.StorageService.formatGenres(genreList);
-        } else {
-          formattedGenre = genreList.join(' • ');
-        }
-
-        if (!bestCoverUrl && !title) return null;
-
-        return {
-          id: cleanSlug,
-          title: title || cleanSlug.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
-          platform: platformName,
-          coverUrl: bestCoverUrl,
-          genre: formattedGenre,
-          genres: genreList,
-          candidateCovers: candidateCovers,
-          source: 'IGDB'
-        };
       } catch (err) {
-        console.warn('[IGDB Web Reader] Falhou:', err);
-        return null;
+        console.warn('[IGDB Slug Lookup] Falhou:', err.message || err);
       }
+      return null;
     }
 
     /**
      * Busca um jogo específico no IGDB pelo seu ID numérico oficial, slug ou URL completa
      * (Ex: 1942, 'the-witcher-3-wild-hunt' ou 'https://www.igdb.com/games/the-witcher-3-wild-hunt')
-     * Puxa automaticamente a capa oficial em alta definição, gêneros, título e metadados.
-     * Suporta tanto chamadas da API oficial quanto leitura web sem CORS no GitHub Pages.
      * @param {string|number} idOrUrl - ID numérico, slug ou URL da página do jogo no IGDB
      * @param {string} [platformName] - Nome da plataforma
      * @param {Object} [credentials] - Credenciais do Twitch/IGDB
@@ -1105,27 +1287,22 @@
       const isNumeric = /^\d+$/.test(raw);
       const cleanId = raw;
 
-      // 2. Se for link ou slug (não numérico), tenta primeiro o Web Reader direto
-      // Isso garante funcionamento 100% imediato em qualquer navegador no GitHub Pages sem erros de CORS!
-      if (!isNumeric) {
-        const webResult = await this.fetchGameViaWebReader(cleanId, platformName);
-        if (webResult && (webResult.coverUrl || webResult.genre)) {
-          return webResult;
-        }
-      }
-
-      // 3. Se for numérico ou o Web Reader falhar, tenta a API oficial do IGDB se houver credenciais
       const clientId = (credentials.clientId || '').trim();
       const clientSecret = (credentials.clientSecret || '').trim();
       let accessToken = (credentials.accessToken || '').trim();
-      let tokenExpiry = credentials.tokenExpiry || 0;
+      const tokenExpiry = Number(credentials.tokenExpiry || 0);
+      const hasLocalCreds = Boolean(clientId && (clientSecret || accessToken));
+      const hasEdgeProxy = Boolean(getSupabaseEdgeConfig());
 
-      if (clientId && (clientSecret || accessToken)) {
+      // 2. Consulta direta na API oficial do IGDB (via Servidor Local ou Supabase Edge Function)
+      if (hasLocalCreds || hasEdgeProxy) {
         try {
-          const auth = await this.getAccessToken(clientId, clientSecret, accessToken, tokenExpiry);
-          accessToken = auth.accessToken;
+          if (hasLocalCreds && !hasEdgeProxy) {
+            const auth = await this.getAccessToken(clientId, clientSecret, accessToken, tokenExpiry, false);
+            accessToken = auth.accessToken;
+          }
 
-          const fields = 'fields id, name, summary, cover.url, cover.image_id, genres.name, platforms.name, first_release_date, artworks.url, artworks.image_id, screenshots.url, screenshots.image_id;';
+          const fields = 'fields id, name, slug, summary, cover.url, cover.image_id, genres.name, platforms.name, first_release_date, artworks.url, artworks.image_id, screenshots.url, screenshots.image_id;';
           let query = '';
           if (isNumeric) {
             query = `${fields} where id = ${cleanId}; limit 1;`;
@@ -1134,26 +1311,36 @@
             query = `${fields} where slug = "${escapedSlug}"; limit 1;`;
           }
 
-          const rawGames = await this.fetchIgdbGames(query, clientId, accessToken, credentials.proxyUrl);
+          let rawGames;
+          try {
+            rawGames = await this.fetchIgdbGames(query, clientId, accessToken, credentials.proxyUrl || '', { clientSecret });
+          } catch (qErr) {
+            if (qErr && qErr.isAuthError && clientId && clientSecret) {
+              const fresh = await this.getAccessToken(clientId, clientSecret, '', 0, true);
+              accessToken = fresh.accessToken;
+              rawGames = await this.fetchIgdbGames(query, clientId, accessToken, credentials.proxyUrl || '', { clientSecret });
+            } else {
+              throw qErr;
+            }
+          }
+
           if (rawGames && Array.isArray(rawGames) && rawGames.length > 0) {
             return this.parseIgdbGameItem(rawGames[0], platformName);
           }
         } catch (apiErr) {
           console.warn('[IGDB API by ID] Falhou na API oficial:', apiErr.message);
-          if (!isNumeric) {
-            const fallbackWeb = await this.fetchGameViaWebReader(cleanId, platformName);
-            if (fallbackWeb) return fallbackWeb;
+          if (apiErr && (apiErr.isAuthError || apiErr.isJwtError || apiErr.isNotDeployed)) {
+            throw apiErr;
           }
         }
       }
 
-      // 4. Se for numérico mas não temos credenciais ou a API falhou:
       if (isNumeric) {
-        throw new Error('IGDB: Para buscar por ID numérico puro, configure suas credenciais do IGDB/Twitch, ou cole o link do jogo (ex: https://www.igdb.com/games/...).');
+        throw new Error('IGDB: Para buscar por ID numérico, configure suas credenciais do IGDB/Twitch e publique a Edge Function "igdb-proxy" no Supabase.');
       }
 
-      // 5. Se não encontrou por slug e não é numérico, tenta uma busca geral pelo nome
-      const fallbackResults = await this.searchGames(cleanId, platformName, credentials);
+      // 3. Fallback: busca geral pelo texto do slug
+      const fallbackResults = await this.searchGames(cleanId.replace(/-/g, ' '), platformName, credentials);
       if (fallbackResults && fallbackResults.length > 0) {
         return fallbackResults[0];
       }
@@ -1166,4 +1353,3 @@
   window.IGDBService = IgdbService; // Alias
 
 })(typeof window !== 'undefined' ? window : this);
-

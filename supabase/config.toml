@@ -1,0 +1,6 @@
+# Configuração das Supabase Edge Functions do Nota 11
+# verify_jwt = false permite chamadas com a chave pública (sb_publishable_...)
+# e buscas de jogos mesmo para usuários que ainda não fizeram login na nuvem.
+
+[functions.igdb-proxy]
+verify_jwt = false

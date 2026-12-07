@@ -3002,9 +3002,25 @@ function initApp() {
       };
 
       const saveScraperCredentials = () => {
+        const nextClientId = (igdbForm.value.clientId || '').trim();
+        const nextClientSecret = (igdbForm.value.clientSecret || '').trim();
+        const prevClientId = (settings.value.igdb_client_id || '').trim();
+        const prevClientSecret = (settings.value.igdb_client_secret || '').trim();
+
+        // Se o usuário alterou Client ID ou Client Secret, invalida o token antigo em cache imediatamente
+        const credsChanged = nextClientId !== prevClientId || nextClientSecret !== prevClientSecret;
+        if (credsChanged) {
+          igdbForm.value.accessToken = '';
+          settings.value.igdb_access_token = '';
+          settings.value.igdb_token_expiry = 0;
+          if (IgdbService && typeof IgdbService.clearCache === 'function') {
+            IgdbService.clearCache();
+          }
+        }
+
         if (igdbForm.value.rememberCredentials && StorageService) {
-          settings.value.igdb_client_id = (igdbForm.value.clientId || '').trim();
-          settings.value.igdb_client_secret = (igdbForm.value.clientSecret || '').trim();
+          settings.value.igdb_client_id = nextClientId;
+          settings.value.igdb_client_secret = nextClientSecret;
           settings.value.igdb_access_token = (igdbForm.value.accessToken || '').trim();
           settings.value.igdb_proxy = (igdbForm.value.proxy || '').trim();
           StorageService.saveSettings(settings.value);
@@ -3045,9 +3061,19 @@ function initApp() {
 
       const startBatchScrape = async () => {
         const creds = getScraperCredentials();
+        let useServerEdgeSecrets = false;
+
         if (!creds.clientId || (!creds.clientSecret && !creds.accessToken)) {
-          showToast('Por favor, informe seu Client ID e Client Secret do IGDB/Twitch.', 'error');
-          return;
+          if (IgdbService && typeof IgdbService.checkEdgeProxyHealth === 'function') {
+            const health = await IgdbService.checkEdgeProxyHealth();
+            if (health && health.ok && health.hasServerSecrets) {
+              useServerEdgeSecrets = true;
+            }
+          }
+          if (!useServerEdgeSecrets) {
+            showToast('Por favor, informe seu Client ID e Client Secret do IGDB/Twitch.', 'error');
+            return;
+          }
         }
 
         saveScraperCredentials();
@@ -3071,18 +3097,20 @@ function initApp() {
         const mode = igdbForm.value.scanMode || 'missing_only';
         const target = igdbForm.value.targetMode || 'covers_and_genres'; // 'covers_and_genres' | 'genres_only' | 'covers_only'
 
-        // Pré-autenticação para validar/obter token
-        try {
-          const auth = await IgdbService.getAccessToken(creds.clientId, creds.clientSecret, creds.accessToken, creds.tokenExpiry);
-          creds.accessToken = auth.accessToken;
-          creds.tokenExpiry = Date.now() + (auth.expiresIn * 1000);
-          settings.value.igdb_access_token = auth.accessToken;
-          settings.value.igdb_token_expiry = creds.tokenExpiry;
-          if (StorageService) StorageService.saveSettings(settings.value);
-        } catch (authErr) {
-          scraperState.value.isRunning = false;
-          showToast(authErr.message, 'error');
-          return;
+        // Pré-autenticação para validar/obter token (quando usando credenciais informadas localmente)
+        if (!useServerEdgeSecrets) {
+          try {
+            const auth = await IgdbService.getAccessToken(creds.clientId, creds.clientSecret, creds.accessToken, creds.tokenExpiry);
+            creds.accessToken = auth.accessToken;
+            creds.tokenExpiry = Date.now() + (auth.expiresIn * 1000);
+            settings.value.igdb_access_token = auth.accessToken;
+            settings.value.igdb_token_expiry = creds.tokenExpiry;
+            if (StorageService) StorageService.saveSettings(settings.value);
+          } catch (authErr) {
+            scraperState.value.isRunning = false;
+            showToast(authErr.message, 'error');
+            return;
+          }
         }
 
         for (let i = 0; i < allGames.length; i++) {
@@ -3367,7 +3395,8 @@ function initApp() {
         } catch (err) {
           if (seq !== scraperSearchSequence) return;
           console.error('Erro na pesquisa de capa:', err);
-          if (!isBackgroundLiveSearch) {
+          const isActionableError = Boolean(err && (err.isAuthError || err.isJwtError || err.isNotDeployed));
+          if (!isBackgroundLiveSearch || isActionableError) {
             showToast(err.message || 'Erro ao buscar dados do jogo', 'error');
           }
         } finally {
@@ -3492,7 +3521,7 @@ function initApp() {
           }
           // Se não há gênero preenchido mas temos o slug do IGDB, consulta gênero oficial em segundo plano
           if (!gameForm.value.genre && candidate.slug && window.IgdbService && typeof window.IgdbService.fetchGameViaWebReader === 'function') {
-            window.IgdbService.fetchGameViaWebReader(candidate.slug, gameForm.value.platform).then(details => {
+            window.IgdbService.fetchGameViaWebReader(candidate.slug, gameForm.value.platform, getScraperCredentials()).then(details => {
               if (details && details.genre && !gameForm.value.genre) {
                 gameForm.value.genre = details.genre;
                 showToast(`Gêneros atualizados: ${details.genre}`, 'info');
@@ -5764,11 +5793,12 @@ Headset / Áudio: `;
               if (!targetYear && window.IgdbService) {
                 try {
                   let igdbResult = null;
+                  const batchCreds = getScraperCredentials();
                   if (game.igdbId) {
-                    igdbResult = await window.IgdbService.getGameById(game.igdbId, game.platform);
+                    igdbResult = await window.IgdbService.getGameById(game.igdbId, game.platform, batchCreds);
                   }
                   if (!igdbResult || !igdbResult.releaseYear) {
-                    const searchResults = await window.IgdbService.searchGames(game.title, game.platform);
+                    const searchResults = await window.IgdbService.searchGames(game.title, game.platform, batchCreds);
                     if (searchResults && searchResults.length > 0) {
                       igdbResult = searchResults[0];
                     }
