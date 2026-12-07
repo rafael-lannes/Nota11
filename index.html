@@ -41,7 +41,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='25' fill='%2312141c'/><rect x='3' y='3' width='94' height='94' rx='22' fill='none' stroke='%23f59e0b' stroke-width='6'/><text x='50%' y='69%' font-family='system-ui, -apple-system, sans-serif' font-weight='900' font-size='56' fill='%23f59e0b' text-anchor='middle'>11</text></svg>">
 
   <!-- Estilos Customizados & Modo Mobile Adaptativo -->
-  <link rel="stylesheet" href="css/styles.css?v=1.3.5">
+  <link rel="stylesheet" href="css/styles.css?v=1.3.6">
   <link rel="stylesheet" href="css/mobile.css?v=1.0.1">
 </head>
 <body class="bg-[#090a0f] text-slate-200 min-h-screen antialiased selection:bg-purple-600 selection:text-white">
@@ -11252,9 +11252,9 @@
                   <input type="checkbox" v-model="shareShowProfile" class="w-4 h-4 rounded bg-slate-900 border-slate-700 text-purple-600 focus:ring-0 cursor-pointer">
                   <span>Exibir Perfil</span>
                 </label>
-                <label v-if="shareSnapshotType === 'year' || shareSnapshotType === 'game'" class="min-h-[38px] flex items-center gap-2 cursor-pointer text-slate-200 select-none">
+                <label v-if="shareSnapshotType === 'year'" class="min-h-[38px] flex items-center gap-2 cursor-pointer text-slate-200 select-none">
                   <input type="checkbox" v-model="shareShowStats" class="w-4 h-4 rounded bg-slate-900 border-slate-700 text-purple-600 focus:ring-0 cursor-pointer">
-                  <span>{{ shareSnapshotType === 'game' ? 'Resumo' : 'Estatísticas' }}</span>
+                  <span>Estatísticas</span>
                 </label>
                 <label v-if="shareSnapshotType === 'year'" class="min-h-[38px] flex items-center gap-2 cursor-pointer text-slate-200 select-none">
                   <input type="checkbox" v-model="shareShowDates" class="w-4 h-4 rounded bg-slate-900 border-slate-700 text-purple-600 focus:ring-0 cursor-pointer">
@@ -11344,12 +11344,12 @@
               </div>
 
               <!-- ==========================================================
-                   MODO 0: JOGO FINALIZADO (CARD DE CONQUISTA INDIVIDUAL)
+                   MODO 0: JOGO FINALIZADO (CARD LIMPO & LEGÍVEL PARA MOBILE)
                    ========================================================== -->
               <div v-if="shareSnapshotType === 'game' && shareSelectedGame && shareGameStats" class="snapshot-game-layout">
-                <!-- Bloco Principal: Capa em Destaque + Informações & Estatísticas -->
+                <!-- Bloco Principal: Capa Grande 3:4 + Título Completo, Plataforma/Tags, Nota Centralizada, Tempo e Data -->
                 <div class="snapshot-game-hero">
-                  <!-- Coluna Esquerda: Capa 3:4 em Alta Definição -->
+                  <!-- Capa do Jogo em Alta Definição mantendo proporção 3:4 -->
                   <div
                     class="snapshot-game-cover-wrap"
                     :class="{
@@ -11364,32 +11364,17 @@
                       class="snapshot-cover-img"
                     />
                     <div class="snapshot-game-cover-vignette"></div>
-
-                    <!-- Badge Platina na Capa -->
-                    <div v-if="shareSelectedGame.isPlatinum || shareSelectedGame.completionCondition === 'Platinado/Perfeitos'" class="snapshot-game-cover-badge-left">
-                      <span class="text-[10px] font-black px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 uppercase tracking-wider flex items-center gap-1 shadow-lg">
-                        <i data-lucide="award" class="w-3.5 h-3.5 text-slate-950"></i>
-                        <span>PLATINA</span>
-                      </span>
-                    </div>
-
-                    <!-- Badge Nota 11 na Capa -->
-                    <div v-if="shareSelectedGame.rating === 11" class="snapshot-game-cover-badge-right">
-                      <span class="snapshot-badge-nota-11 px-2.5 py-1 rounded-lg flex items-center gap-1 text-sm font-black shadow-lg">
-                        <span>★</span>
-                        <span>11</span>
-                      </span>
-                    </div>
                   </div>
 
-                  <!-- Coluna Direita: Badges, Título, Avaliação e Métricas -->
+                  <!-- Detalhes Focados & Legíveis -->
                   <div class="snapshot-game-details">
-                    <!-- Selos de Status & Plataforma -->
-                    <div class="flex items-center gap-2 flex-wrap">
-                      <span class="snapshot-game-pill snapshot-game-pill-finished">
-                        <i data-lucide="trophy" class="w-3.5 h-3.5"></i>
-                        <span>ZERADO</span>
-                      </span>
+                    <!-- Título Completo (sem cortes) -->
+                    <div class="snapshot-game-title-block">
+                      <h3 class="snapshot-game-title">{{ shareSelectedGame.title }}</h3>
+                    </div>
+
+                    <!-- Plataforma & Tags -->
+                    <div class="snapshot-game-tags-wrap">
                       <span class="snapshot-game-pill snapshot-game-pill-platform">
                         <img
                           v-if="getPlatformCustomIcon(shareSelectedGame.platform)"
@@ -11399,6 +11384,10 @@
                         />
                         <i v-else :data-lucide="getPlatformIcon(shareSelectedGame.platform)" class="w-3.5 h-3.5"></i>
                         <span>{{ shareSelectedGame.platform }}</span>
+                      </span>
+                      <span v-if="shareSelectedGame.isPlatinum || shareSelectedGame.completionCondition === 'Platinado/Perfeitos'" class="snapshot-game-pill snapshot-game-pill-amber">
+                        <i data-lucide="award" class="w-3.5 h-3.5"></i>
+                        <span>Platina</span>
                       </span>
                       <span v-if="isGameHandheld(shareSelectedGame)" class="snapshot-game-pill snapshot-game-pill-cyan">
                         <i data-lucide="gamepad-2" class="w-3.5 h-3.5"></i>
@@ -11416,152 +11405,67 @@
                         <i data-lucide="cpu" class="w-3.5 h-3.5"></i>
                         <span>Recomp / Decomp</span>
                       </span>
+                      <span
+                        v-for="gName in shareGameStats.genres.slice(0, 4)"
+                        :key="gName"
+                        class="snapshot-game-genre-chip"
+                      >
+                        {{ gName }}
+                      </span>
                     </div>
 
-                    <!-- Título & Gêneros -->
-                    <div>
-                      <h3 class="snapshot-game-title">{{ shareSelectedGame.title }}</h3>
-                      <div v-if="shareGameStats.genres.length > 0" class="flex items-center gap-1.5 flex-wrap mt-2">
-                        <span
-                          v-for="gName in shareGameStats.genres.slice(0, 5)"
-                          :key="gName"
-                          class="snapshot-game-genre-chip"
-                        >
-                          {{ gName }}
-                        </span>
-                      </div>
-                    </div>
-
-                    <!-- Bloco de Avaliação em Destaque -->
+                    <!-- Bloco Único Centralizado: Nota + Avaliação -->
                     <div
                       class="snapshot-game-rating-box"
                       :class="{ 'is-nota-11': shareSelectedGame.rating === 11 }"
                     >
-                      <div class="snapshot-game-rating-row">
-                        <div class="flex items-center gap-3.5 min-w-0">
-                          <div
-                            class="snapshot-game-score-badge"
-                            :class="shareSelectedGame.rating === 11 ? 'snapshot-badge-nota-11' : getRatingBadgeClass(shareSelectedGame.rating)"
-                          >
-                            <template v-if="shareSelectedGame.rating === 11">
-                              <span class="snapshot-score-star">★</span>
-                              <span class="snapshot-score-num">11</span>
-                            </template>
-                            <template v-else-if="shareSelectedGame.rating !== null && shareSelectedGame.rating !== undefined">
-                              <span class="snapshot-score-num">{{ shareSelectedGame.rating }}</span>
-                              <span class="snapshot-score-denom">/10</span>
-                            </template>
-                            <template v-else>
-                              <span class="snapshot-score-num">-</span>
-                            </template>
-                          </div>
-                          <div class="min-w-0">
-                            <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400 block">Avaliação Final</span>
-                            <strong
-                              class="text-lg font-extrabold block leading-tight mt-0.5 truncate"
-                              :class="shareSelectedGame.rating === 11 ? 'text-amber-300' : 'text-white'"
-                            >
-                              {{ shareGameStats.ratingLabel }}
-                            </strong>
-                            <span class="text-[11px] text-slate-400 block mt-0.5 truncate">{{ shareGameStats.ratingComparisonLabel }}</span>
-                          </div>
+                      <div class="snapshot-game-rating-centered">
+                        <div
+                          class="snapshot-game-score-badge"
+                          :class="shareSelectedGame.rating === 11 ? 'snapshot-badge-nota-11' : getRatingBadgeClass(shareSelectedGame.rating)"
+                        >
+                          <template v-if="shareSelectedGame.rating === 11">
+                            <span class="snapshot-score-star">★</span>
+                            <span class="snapshot-score-num">11</span>
+                          </template>
+                          <template v-else-if="shareSelectedGame.rating !== null && shareSelectedGame.rating !== undefined">
+                            <span class="snapshot-score-num">{{ shareSelectedGame.rating }}</span>
+                            <span class="snapshot-score-denom">/10</span>
+                          </template>
+                          <template v-else>
+                            <span class="snapshot-score-num">-</span>
+                          </template>
                         </div>
-
-                        <div v-if="shareSelectedGame.rating !== null && shareSelectedGame.rating !== undefined" class="snapshot-game-rating-meter-wrap">
-                          <div class="snapshot-game-rating-meter-track">
-                            <div
-                              class="snapshot-game-rating-meter-fill"
-                              :class="'chart-rating-bar-' + Math.round(Number(shareSelectedGame.rating))"
-                              :style="{ width: shareGameStats.ratingBarPercent + '%' }"
-                            ></div>
-                          </div>
-                          <span class="text-[10px] font-mono text-slate-400 block text-right mt-1">
-                            {{ shareSelectedGame.rating === 11 ? 'ESCALA MÁXIMA ★11' : (shareSelectedGame.rating + ' de 10 pontos') }}
-                          </span>
+                        <div class="snapshot-game-rating-text">
+                          <span class="snapshot-game-rating-eyebrow">Avaliação</span>
+                          <strong
+                            class="snapshot-game-rating-label"
+                            :class="shareSelectedGame.rating === 11 ? 'text-amber-300' : 'text-white'"
+                          >
+                            {{ shareGameStats.ratingLabel }}
+                          </strong>
                         </div>
                       </div>
                     </div>
 
-                    <!-- Grade 3 Colunas: Tempo, Data e Condição -->
+                    <!-- Em baixo: Tempo de Jogo e Data de Conclusão -->
                     <div class="snapshot-game-metrics-grid">
                       <div class="snapshot-game-metric-card border-cyan-500/30">
-                        <div class="flex items-center justify-between text-slate-400">
-                          <span class="text-[10px] font-bold uppercase tracking-wider truncate">Tempo Jogado</span>
+                        <div class="snapshot-game-metric-head">
                           <i data-lucide="clock" class="w-4 h-4 text-cyan-400 flex-shrink-0"></i>
+                          <span>Tempo de Jogo</span>
                         </div>
-                        <strong class="text-xl font-black font-mono text-cyan-300 block mt-1.5 truncate">{{ shareGameStats.playtimeDisplay }}</strong>
-                        <span class="text-[10px] text-slate-400 block mt-0.5 truncate">{{ shareGameStats.playtimeComparisonLabel }}</span>
+                        <strong class="text-cyan-300">{{ shareGameStats.playtimeDisplay }}</strong>
                       </div>
 
                       <div class="snapshot-game-metric-card border-indigo-500/30">
-                        <div class="flex items-center justify-between text-slate-400">
-                          <span class="text-[10px] font-bold uppercase tracking-wider truncate">{{ shareGameStats.completionDateSub }}</span>
+                        <div class="snapshot-game-metric-head">
                           <i data-lucide="calendar" class="w-4 h-4 text-indigo-400 flex-shrink-0"></i>
+                          <span>{{ shareGameStats.completionDateSub }}</span>
                         </div>
-                        <strong class="text-xl font-black font-mono text-white block mt-1.5 truncate">{{ shareGameStats.completionDateDisplay }}</strong>
-                        <span class="text-[10px] text-indigo-300 block mt-0.5 truncate">
-                          {{ shareGameStats.yearRank && shareGameStats.year ? (shareGameStats.yearRank + 'º jogo zerado em ' + shareGameStats.year) : 'Registrado na biblioteca' }}
-                        </span>
-                      </div>
-
-                      <div class="snapshot-game-metric-card border-emerald-500/30">
-                        <div class="flex items-center justify-between text-slate-400">
-                          <span class="text-[10px] font-bold uppercase tracking-wider truncate">Condição</span>
-                          <i :data-lucide="getConditionIcon(shareSelectedGame.completionCondition || 'Condição Padrão')" class="w-4 h-4 text-emerald-400 flex-shrink-0"></i>
-                        </div>
-                        <strong class="text-sm font-extrabold text-emerald-300 block mt-1.5 leading-snug line-clamp-1">
-                          {{ shareSelectedGame.completionCondition || 'Condição Padrão' }}
-                        </strong>
-                        <span class="text-[10px] text-slate-400 block mt-0.5 truncate">
-                          {{ shareSelectedGame.isNowPlaying ? 'Ativo no Jogando Agora' : 'Concluído no Nota 11' }}
-                        </span>
+                        <strong class="text-white">{{ shareGameStats.completionDateDisplay }}</strong>
                       </div>
                     </div>
-                  </div>
-                </div>
-
-                <!-- Faixa de Estatísticas da Coleção (Contextualização) -->
-                <div v-if="shareShowStats" class="snapshot-game-context-strip">
-                  <div class="snapshot-game-context-item">
-                    <span class="text-[10px] uppercase tracking-wider text-slate-400 flex items-center justify-center gap-1">
-                      <i data-lucide="trophy" class="w-3.5 h-3.5 text-emerald-400"></i>
-                      <span>Total de Zerados</span>
-                    </span>
-                    <strong class="text-xl font-black text-white font-mono block mt-0.5">{{ shareGameStats.totalFinished }}</strong>
-                    <span class="text-[10px] text-slate-400 block">na biblioteca</span>
-                  </div>
-
-                  <div class="snapshot-game-context-item">
-                    <span class="text-[10px] uppercase tracking-wider text-slate-400 flex items-center justify-center gap-1">
-                      <i data-lucide="calendar-days" class="w-3.5 h-3.5 text-indigo-400"></i>
-                      <span>No Ano {{ shareGameStats.year || '' }}</span>
-                    </span>
-                    <strong class="text-xl font-black text-indigo-300 font-mono block mt-0.5">
-                      {{ shareGameStats.yearTotal > 0 ? shareGameStats.yearTotal : shareGameStats.totalFinished }}
-                    </strong>
-                    <span class="text-[10px] text-slate-400 block">
-                      {{ shareGameStats.yearTotal === 1 ? 'jogo finalizado' : 'jogos finalizados' }}
-                    </span>
-                  </div>
-
-                  <div class="snapshot-game-context-item">
-                    <span class="text-[10px] uppercase tracking-wider text-slate-400 flex items-center justify-center gap-1">
-                      <i data-lucide="layers" class="w-3.5 h-3.5 text-cyan-400"></i>
-                      <span>Nesta Plataforma</span>
-                    </span>
-                    <strong class="text-xl font-black text-cyan-300 font-mono block mt-0.5">{{ shareGameStats.platformCount }}</strong>
-                    <span class="text-[10px] text-slate-400 block truncate snapshot-context-platform-sub">{{ shareSelectedGame.platform }}</span>
-                  </div>
-
-                  <div class="snapshot-game-context-item">
-                    <span class="text-[10px] uppercase tracking-wider text-slate-400 flex items-center justify-center gap-1">
-                      <i data-lucide="star" class="w-3.5 h-3.5 text-amber-400"></i>
-                      <span>Média da Coleção</span>
-                    </span>
-                    <strong class="text-xl font-black text-amber-300 font-mono block mt-0.5">
-                      {{ shareGameStats.avgLibraryRating }}<span class="text-xs text-slate-500 font-normal">/11</span>
-                    </strong>
-                    <span class="text-[10px] text-amber-400 block">{{ stats.masterpiecesCount }} ★11 Masterpieces</span>
                   </div>
                 </div>
               </div>

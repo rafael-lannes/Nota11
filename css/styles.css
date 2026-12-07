@@ -1086,20 +1086,20 @@ tr.game-row, .game-table-row {
 
 .snapshot-game-hero {
   display: flex;
-  align-items: stretch;
-  gap: 1.75rem;
+  align-items: center;
+  gap: 2rem;
 }
 
 .snapshot-game-cover-wrap {
-  width: 268px;
-  min-width: 268px;
+  width: 310px;
+  min-width: 310px;
   aspect-ratio: 3 / 4;
-  border-radius: 1.25rem;
+  border-radius: 1.35rem;
   position: relative;
   overflow: hidden;
   background-color: #121522;
-  border: 2px solid rgba(148, 163, 184, 0.25);
-  box-shadow: 0 20px 45px -10px rgba(0, 0, 0, 0.75);
+  border: 2px solid rgba(148, 163, 184, 0.28);
+  box-shadow: 0 22px 50px -10px rgba(0, 0, 0, 0.8);
   flex-shrink: 0;
 }
 
@@ -1139,8 +1139,19 @@ tr.game-row, .game-table-row {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 1rem;
+  justify-content: center;
+  gap: 1.15rem;
+}
+
+.snapshot-game-title-block {
+  width: 100%;
+}
+
+.snapshot-game-tags-wrap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 .snapshot-game-pill {
@@ -1194,48 +1205,71 @@ tr.game-row, .game-table-row {
 
 .snapshot-game-title {
   font-family: 'Outfit', 'Inter', system-ui, sans-serif;
-  font-size: 2.15rem;
+  font-size: 2.35rem;
   font-weight: 900;
-  line-height: 1.12;
+  line-height: 1.1;
   color: #ffffff;
   letter-spacing: -0.02em;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  overflow-wrap: break-word;
 }
 
 .snapshot-game-genre-chip {
   display: inline-flex;
   align-items: center;
-  padding: 0.2rem 0.6rem;
-  border-radius: 0.5rem;
-  font-size: 0.7rem;
-  font-weight: 600;
-  background: rgba(99, 102, 241, 0.14);
-  border: 1px solid rgba(129, 140, 248, 0.32);
+  padding: 0.3rem 0.7rem;
+  border-radius: 0.6rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: rgba(99, 102, 241, 0.16);
+  border: 1px solid rgba(129, 140, 248, 0.36);
   color: #c7d2fe;
 }
 
 .snapshot-game-rating-box {
   background: rgba(18, 21, 32, 0.88);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 1.15rem;
-  padding: 1rem 1.25rem;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  border-radius: 1.25rem;
+  padding: 1.15rem 1.5rem;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
 }
 
 .snapshot-game-rating-box.is-nota-11 {
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.16) 0%, rgba(18, 21, 32, 0.92) 65%);
-  border-color: rgba(245, 158, 11, 0.55);
-  box-shadow: 0 0 24px rgba(245, 158, 11, 0.16);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.18) 0%, rgba(18, 21, 32, 0.94) 70%);
+  border-color: rgba(245, 158, 11, 0.6);
+  box-shadow: 0 0 28px rgba(245, 158, 11, 0.18);
 }
 
-.snapshot-game-rating-row {
+.snapshot-game-rating-centered {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 1.25rem;
+  text-align: left;
+}
+
+.snapshot-game-rating-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+}
+
+.snapshot-game-rating-eyebrow {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: #94a3b8;
+  line-height: 1;
+}
+
+.snapshot-game-rating-label {
+  font-family: 'Outfit', 'Inter', system-ui, sans-serif;
+  font-size: 1.65rem;
+  font-weight: 900;
+  line-height: 1.12;
+  margin-top: 0.25rem;
 }
 
 .snapshot-game-score-badge {
@@ -1292,17 +1326,43 @@ tr.game-row, .game-table-row {
 
 .snapshot-game-metrics-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.85rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.95rem;
 }
 
 .snapshot-game-metric-card {
-  background: rgba(18, 21, 32, 0.88);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 1.05rem;
-  padding: 0.9rem 1rem;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  background: rgba(18, 21, 32, 0.9);
+  border: 1.5px solid rgba(255, 255, 255, 0.1);
+  border-radius: 1.15rem;
+  padding: 1rem 1.15rem;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.38);
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.snapshot-game-metric-head {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  color: #94a3b8;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.snapshot-game-metric-card strong {
+  display: block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 1.55rem;
+  font-weight: 900;
+  line-height: 1.15;
+  margin-top: 0.45rem;
 }
 
 .snapshot-game-context-strip {
@@ -1863,11 +1923,11 @@ tr.game-row, .game-table-row {
   color: #cbd5e1 !important;
 }
 
-/* --- STORY MODO 0: JOGO FINALIZADO INDIVIDUAL (CAPA GIGANTE 600px + INFO BOLD) --- */
+/* --- STORY MODO 0: JOGO FINALIZADO INDIVIDUAL (CAPA 3:4 GIGANTE + INFO LIMPA & LEGÍVEL) --- */
 .snapshot-format-story .snapshot-game-layout {
   flex: 1;
   margin: 0;
-  justify-content: space-between;
+  justify-content: center;
   gap: 1.25rem;
 }
 
@@ -1876,184 +1936,126 @@ tr.game-row, .game-table-row {
   flex-direction: column;
   align-items: center;
   justify-content: space-evenly;
-  gap: 1.35rem;
+  gap: 1.5rem;
 }
 
 .snapshot-format-story .snapshot-game-cover-wrap {
-  width: 560px;
-  min-width: 560px;
-  aspect-ratio: 4 / 5;
-  border-radius: 2rem;
+  width: 650px;
+  min-width: 650px;
+  aspect-ratio: 3 / 4;
+  border-radius: 2.15rem;
   border-width: 4px;
-  box-shadow: 0 32px 72px rgba(0, 0, 0, 0.88);
-}
-
-.snapshot-format-story .snapshot-game-cover-badge-left,
-.snapshot-format-story .snapshot-game-cover-badge-right {
-  top: 1.25rem;
-}
-
-.snapshot-format-story .snapshot-game-cover-badge-left {
-  left: 1.25rem;
-}
-
-.snapshot-format-story .snapshot-game-cover-badge-right {
-  right: 1.25rem;
-}
-
-.snapshot-format-story .snapshot-game-cover-badge-left > span {
-  font-size: 1.3rem !important;
-  padding: 0.6rem 1.25rem !important;
-  border-radius: 1rem !important;
-}
-
-.snapshot-format-story .snapshot-game-cover-badge-left svg {
-  width: 1.45rem !important;
-  height: 1.45rem !important;
-}
-
-.snapshot-format-story .snapshot-game-cover-badge-right > span {
-  font-size: 2.3rem !important;
-  padding: 0.6rem 1.35rem !important;
-  border-radius: 1.15rem !important;
+  box-shadow: 0 36px 80px rgba(0, 0, 0, 0.9);
 }
 
 .snapshot-format-story .snapshot-game-details {
   width: 100%;
-  gap: 1.15rem;
+  align-items: center;
+  gap: 1.25rem;
 }
 
-.snapshot-format-story .snapshot-game-details > div:first-child {
+.snapshot-format-story .snapshot-game-title-block {
+  width: 100%;
+  padding: 0 0.5rem;
+}
+
+.snapshot-format-story .snapshot-game-title {
+  font-size: 3.35rem;
+  line-height: 1.08;
+  text-align: center;
+  text-shadow: 0 6px 24px rgba(0, 0, 0, 0.65);
+}
+
+.snapshot-format-story .snapshot-game-tags-wrap {
+  width: 100%;
   justify-content: center;
-  gap: 0.7rem !important;
+  gap: 0.65rem;
 }
 
 .snapshot-format-story .snapshot-game-pill {
-  font-size: 1.15rem;
-  padding: 0.5rem 1.1rem;
-  border-radius: 0.85rem;
+  font-size: 1.22rem;
+  padding: 0.52rem 1.15rem;
+  border-radius: 0.9rem;
 }
 
 .snapshot-format-story .snapshot-game-pill svg,
 .snapshot-format-story .snapshot-game-pill img {
-  width: 1.35rem !important;
-  height: 1.35rem !important;
-}
-
-.snapshot-format-story .snapshot-game-title {
-  font-size: 4rem;
-  line-height: 1.04;
-  text-align: center;
-  -webkit-line-clamp: 2;
-}
-
-.snapshot-format-story .snapshot-game-details > div:nth-child(2) > div {
-  justify-content: center;
-  gap: 0.55rem !important;
-  margin-top: 0.65rem !important;
+  width: 1.4rem !important;
+  height: 1.4rem !important;
 }
 
 .snapshot-format-story .snapshot-game-genre-chip {
-  font-size: 1.05rem;
-  padding: 0.4rem 0.95rem;
-  border-radius: 0.75rem;
+  font-size: 1.18rem;
+  padding: 0.48rem 1.05rem;
+  border-radius: 0.85rem;
 }
 
 .snapshot-format-story .snapshot-game-rating-box {
-  padding: 1.35rem 1.75rem;
-  border-radius: 1.65rem;
+  width: 100%;
+  padding: 1.4rem 2rem;
+  border-radius: 1.75rem;
   border-width: 2px;
 }
 
+.snapshot-format-story .snapshot-game-rating-centered {
+  gap: 1.85rem;
+}
+
 .snapshot-format-story .snapshot-game-score-badge {
-  min-width: 132px;
-  height: 96px;
-  border-radius: 1.3rem;
+  min-width: 152px;
+  height: 108px;
+  padding: 0 1.35rem;
+  border-radius: 1.4rem;
 }
 
 .snapshot-format-story .snapshot-score-star {
-  font-size: 2.1rem;
+  font-size: 2.35rem;
 }
 
 .snapshot-format-story .snapshot-score-num {
-  font-size: 3.45rem;
+  font-size: 3.9rem;
 }
 
 .snapshot-format-story .snapshot-score-denom {
-  font-size: 1.4rem;
+  font-size: 1.55rem;
+  margin-bottom: 0.9rem;
 }
 
-.snapshot-format-story .snapshot-game-rating-box span.text-\[10px\] {
-  font-size: 1.05rem !important;
+.snapshot-format-story .snapshot-game-rating-eyebrow {
+  font-size: 1.15rem;
+  letter-spacing: 0.16em;
 }
 
-.snapshot-format-story .snapshot-game-rating-box strong.text-lg {
-  font-size: 2rem !important;
-}
-
-.snapshot-format-story .snapshot-game-rating-box span.text-\[11px\] {
-  font-size: 1.1rem !important;
-  color: #cbd5e1 !important;
-}
-
-.snapshot-format-story .snapshot-game-rating-meter-wrap {
-  width: 245px !important;
-}
-
-.snapshot-format-story .snapshot-game-rating-meter-track {
-  height: 16px !important;
+.snapshot-format-story .snapshot-game-rating-label {
+  font-size: 2.75rem;
+  margin-top: 0.3rem;
 }
 
 .snapshot-format-story .snapshot-game-metrics-grid {
-  gap: 1rem;
+  width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.15rem;
 }
 
 .snapshot-format-story .snapshot-game-metric-card {
-  padding: 1.25rem 1.35rem;
-  border-radius: 1.35rem;
+  padding: 1.35rem 1.5rem;
+  border-radius: 1.5rem;
+  border-width: 2px;
 }
 
-.snapshot-format-story .snapshot-game-metric-card span {
-  font-size: 1.05rem !important;
+.snapshot-format-story .snapshot-game-metric-head {
+  font-size: 1.15rem;
+  gap: 0.6rem;
 }
 
-.snapshot-format-story .snapshot-game-metric-card svg {
-  width: 1.55rem !important;
-  height: 1.55rem !important;
+.snapshot-format-story .snapshot-game-metric-head svg {
+  width: 1.6rem !important;
+  height: 1.6rem !important;
 }
 
 .snapshot-format-story .snapshot-game-metric-card strong {
-  font-size: 2.2rem !important;
-  margin-top: 0.45rem !important;
-}
-
-.snapshot-format-story .snapshot-game-metric-card strong.text-sm {
-  font-size: 1.45rem !important;
-  line-height: 1.2 !important;
-  white-space: normal !important;
-  overflow: visible !important;
-  display: block !important;
-  -webkit-line-clamp: unset !important;
-}
-
-.snapshot-format-story .snapshot-game-context-strip {
-  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-  gap: 0.9rem;
-  padding: 1.25rem 1.35rem;
-  border-radius: 1.5rem;
-}
-
-.snapshot-format-story .snapshot-game-context-item span {
-  font-size: 0.98rem !important;
-}
-
-.snapshot-format-story .snapshot-game-context-item svg {
-  width: 1.25rem !important;
-  height: 1.25rem !important;
-}
-
-.snapshot-format-story .snapshot-game-context-item strong {
-  font-size: 2.15rem !important;
+  font-size: 2.65rem;
+  margin-top: 0.6rem;
 }
 
 /* --- STORY MODO 1: ESTATÍSTICAS DA COLEÇÃO (WRAPPED VERTICAL GIGANTE, ZERO VAZIO) --- */
