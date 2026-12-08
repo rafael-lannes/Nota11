@@ -3818,6 +3818,7 @@ function initApp() {
       };
 
       const openDetail = (game) => {
+        if (Date.now() - lastDragEndAt < 160) return;
         detailGame.value = game;
         isDetailOpen.value = true;
         refreshLucideIcons();
@@ -5892,9 +5893,19 @@ Headset / Áudio: `;
       // PERSISTÊNCIA DEBOUNCED & DRAG & DROP ULTRA-FLUIDO (JOGANDO AGORA & BIBLIOTECA)
       // =======================================================================
       const draggedGameId = ref(null);
+      const draggingVisualId = ref(null);
+      const dragSourceContext = ref('any');
+      const dragSourceShelfId = ref(null);
       const dragOverGameId = ref(null);
+      const dragOverPosition = ref(null); // 'before' | 'after' | null
       const dragOverShelfId = ref(null);
       const dragOverHeroTab = ref(null);
+      const justDroppedGameId = ref(null);
+      const dragLiveAnnouncement = ref('');
+
+      let lastDragEndAt = 0;
+      let justDroppedTimer = null;
+      let dragVisualRaf = null;
 
       // Aliases para compatibilidade total com templates existentes
       const draggedNowPlayingGameId = draggedGameId;
@@ -6110,36 +6121,224 @@ Headset / Áudio: `;
         }
       };
 
+      // Auxiliar: Retorna a lista visível atual para o contexto do arraste
+      const getVisibleListForDrag = (context, shelfId = null) => {
+        if (context === 'nowPlaying') {
+          if (shelfId !== null) {
+            const shelf = playingShelves.value.find(s => s.id === shelfId);
+            return shelf ? shelf.games : [];
+          }
+          return nowPlayingGames.value;
+        }
+        if (context === 'backlog') {
+          return backlogGames.value;
+        }
+        if (context === 'year' || context === 'year-table') {
+          return selectedYearGames.value;
+        }
+        if (context === 'library' || context === 'table' || context === 'yearGroup') {
+          return filteredFinishedGames.value;
+        }
+        return games.value;
+      };
+
+      // Auxiliar: Calcula se o drop será 'before', 'after' ou null (no-op / mesma posição)
+      const resolveDropPosition = (event, targetGame, shelfId = null, isRow = false) => {
+        const sourceId = draggedGameId.value;
+        if (!sourceId || !targetGame || !targetGame.id || targetGame.id === sourceId) {
+          return null;
+        }
+
+        let ratio = 0.5;
+        const el = event && event.currentTarget && typeof event.currentTarget.getBoundingClientRect === 'function'
+          ? event.currentTarget
+          : null;
+
+        if (el) {
+          const rect = el.getBoundingClientRect();
+          if (isRow && rect.height > 0) {
+            ratio = (event.clientY - rect.top) / rect.height;
+          } else if (!isRow && rect.width > 0) {
+            ratio = (event.clientX - rect.left) / rect.width;
+          }
+          ratio = Math.max(0, Math.min(1, ratio));
+        }
+
+        const visList = getVisibleListForDrag(dragSourceContext.value, shelfId);
+        const sourceVisIdx = visList.findIndex(g => g.id === sourceId);
+        const targetVisIdx = visList.findIndex(g => g.id === targetGame.id);
+
+        // Mesmo container/lista visível: evita zonas no-op entre o card arrastado e seus vizinhos imediatos
+        if (sourceVisIdx !== -1 && targetVisIdx !== -1) {
+          if (targetVisIdx === sourceVisIdx + 1) {
+            // Card imediatamente seguinte: borda esquerda imediata é a própria posição atual (no-op)
+            return ratio < 0.22 ? null : 'after';
+          }
+          if (targetVisIdx === sourceVisIdx - 1) {
+            // Card imediatamente anterior: borda direita imediata é a própria posição atual (no-op)
+            return ratio > 0.78 ? null : 'before';
+          }
+        }
+
+        return ratio < 0.5 ? 'before' : 'after';
+      };
+
+      // Auxiliar: Captura posições (FLIP) dos cards/linhas visíveis na viewport antes da reordenação
+      const captureCardRects = () => {
+        const rects = new Map();
+        if (typeof document === 'undefined' || typeof window === 'undefined') return rects;
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          return rects;
+        }
+        const vh = window.innerHeight || 900;
+        const nodes = document.querySelectorAll('[data-game-id]');
+        nodes.forEach((node) => {
+          const id = node.getAttribute('data-game-id');
+          if (!id) return;
+          const r = node.getBoundingClientRect();
+          if (r.width === 0 || r.height === 0) return;
+          if (r.bottom < -300 || r.top > vh + 300) return;
+          rects.set(id, { left: r.left, top: r.top });
+        });
+        return rects;
+      };
+
+      // Auxiliar: Anima suavemente (FLIP) os cards/linhas que mudaram de posição
+      const animateCardFlip = (prevRects) => {
+        if (!prevRects || prevRects.size === 0 || typeof document === 'undefined') return;
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          return;
+        }
+        const nodes = document.querySelectorAll('[data-game-id]');
+        nodes.forEach((node) => {
+          const id = node.getAttribute('data-game-id');
+          if (!id || !prevRects.has(id)) return;
+          const oldRect = prevRects.get(id);
+          const newRect = node.getBoundingClientRect();
+          const dx = oldRect.left - newRect.left;
+          const dy = oldRect.top - newRect.top;
+          if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+          if (typeof node.animate === 'function') {
+            node.getAnimations().forEach((anim) => {
+              if (anim.id === 'nota11-flip') anim.cancel();
+            });
+            const anim = node.animate(
+              [
+                { transform: `translate3d(${dx}px, ${dy}px, 0)` },
+                { transform: 'translate3d(0, 0, 0)' }
+              ],
+              {
+                duration: 260,
+                easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+              }
+            );
+            anim.id = 'nota11-flip';
+          }
+        });
+      };
+
+      // Auxiliar: Materializa a ordenação visual atual em games.value antes de alternar para sortBy='custom'
+      const syncVisibleFinishedOrder = (list) => {
+        const visibleOrdered = filteredFinishedGames.value;
+        if (!visibleOrdered || visibleOrdered.length === 0) return list;
+        const visibleIds = new Set(visibleOrdered.map(g => g.id));
+        const orderedQueue = [...visibleOrdered];
+        return list.map(g => (visibleIds.has(g.id) ? orderedQueue.shift() : g));
+      };
+
       // 1. Início do Arraste de Jogo
-      const onGameDragStart = (event, game, context = 'any') => {
-        if (!game || !game.id) return;
+      const onGameDragStart = (event, game, context = 'any', shelfId = null) => {
+        if (isPublicViewMode.value || !game || !game.id) {
+          if (event && event.preventDefault) event.preventDefault();
+          return;
+        }
         draggedGameId.value = game.id;
+        dragSourceContext.value = context || 'any';
+        dragSourceShelfId.value = shelfId;
         dragOverGameId.value = null;
+        dragOverPosition.value = null;
+
         if (event && event.dataTransfer) {
           event.dataTransfer.effectAllowed = 'move';
           event.dataTransfer.setData('text/plain', String(game.id));
         }
+
+        // Aplica classe visual no próximo frame para que o navegador capture o ghost do card nítido
+        if (dragVisualRaf && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(dragVisualRaf);
+        }
+        const startedId = game.id;
+        if (typeof requestAnimationFrame === 'function') {
+          dragVisualRaf = requestAnimationFrame(() => {
+            dragVisualRaf = null;
+            if (draggedGameId.value === startedId) {
+              draggingVisualId.value = startedId;
+              if (typeof document !== 'undefined') {
+                document.documentElement.classList.add('is-dragging-card');
+              }
+            }
+          });
+        } else {
+          draggingVisualId.value = startedId;
+        }
       };
 
-      // 2. DragOver sobre Card Alvo
-      const onGameDragOver = (event, targetGame, shelfId = null) => {
-        if (event) {
+      // 2. DragOver sobre Card / Linha Alvo
+      const onGameDragOver = (event, targetGame, shelfId = null, isRow = false) => {
+        if (!draggedGameId.value) return;
+        if (event && event.preventDefault) {
           event.preventDefault();
-          if (event.dataTransfer) {
-            event.dataTransfer.dropEffect = 'move';
-          }
         }
-        if (!targetGame || targetGame.id === draggedGameId.value) return;
+
+        if (!targetGame || targetGame.id === draggedGameId.value) {
+          dragOverGameId.value = null;
+          dragOverPosition.value = null;
+          if (event && event.dataTransfer) {
+            event.dataTransfer.dropEffect = 'none';
+          }
+          return;
+        }
+
+        const pos = resolveDropPosition(event, targetGame, shelfId, isRow);
+        if (!pos) {
+          if (dragOverGameId.value === targetGame.id) {
+            dragOverGameId.value = null;
+            dragOverPosition.value = null;
+          }
+          if (event && event.dataTransfer) {
+            event.dataTransfer.dropEffect = 'none';
+          }
+          return;
+        }
+
+        if (event && event.dataTransfer) {
+          event.dataTransfer.dropEffect = 'move';
+        }
         if (dragOverGameId.value !== targetGame.id) {
           dragOverGameId.value = targetGame.id;
         }
-        if (shelfId && dragOverShelfId.value !== shelfId) {
+        if (dragOverPosition.value !== pos) {
+          dragOverPosition.value = pos;
+        }
+        if (shelfId !== null && dragOverShelfId.value !== shelfId) {
           dragOverShelfId.value = shelfId;
+        }
+      };
+
+      // 2b. DragLeave ao sair de um Card / Linha
+      const onGameDragLeave = (event, targetGame) => {
+        if (event && event.currentTarget && event.relatedTarget && event.currentTarget.contains(event.relatedTarget)) {
+          return;
+        }
+        if (targetGame && dragOverGameId.value === targetGame.id) {
+          dragOverGameId.value = null;
+          dragOverPosition.value = null;
         }
       };
 
       // 3. DragOver / DragLeave sobre Prateleira (Dropzone)
       const onShelfDragOver = (event, shelfId) => {
+        if (!draggedGameId.value) return;
         if (event) {
           event.preventDefault();
           if (event.dataTransfer) {
@@ -6151,63 +6350,133 @@ Headset / Áudio: `;
         }
       };
 
-      const onShelfDragLeave = (shelfId) => {
-        if (dragOverShelfId.value === shelfId) {
+      const onShelfDragLeave = (event, shelfId) => {
+        // Suporte a assinatura legada onShelfDragLeave(shelfId) e nova onShelfDragLeave($event, shelfId)
+        let resolvedShelfId = shelfId;
+        if (typeof event === 'string') {
+          resolvedShelfId = event;
+        } else if (event && event.currentTarget && event.relatedTarget && event.currentTarget.contains(event.relatedTarget)) {
+          return;
+        }
+        if (dragOverShelfId.value === resolvedShelfId) {
           dragOverShelfId.value = null;
         }
       };
 
-      // 4. Drop sobre Card Alvo (Reordenação Instantânea por ID)
-      const onGameDrop = (event, targetGame, targetShelfId = null) => {
-        if (event && event.preventDefault) event.preventDefault();
+      // 4. Drop sobre Card / Linha Alvo (Reordenação Precisa + FLIP, sem jogar para #1 ao soltar no mesmo lugar)
+      const onGameDrop = (event, targetGame, targetShelfId = null, isRow = false) => {
+        if (event) {
+          if (event.preventDefault) event.preventDefault();
+          if (event.stopPropagation) event.stopPropagation();
+        }
         if (isPublicViewMode.value) {
           onGameDragEnd();
           return;
         }
+
         const sourceId = draggedGameId.value;
         const targetId = targetGame ? targetGame.id : null;
 
-        if (!sourceId) {
+        // Se soltou sobre si mesmo ou sem alvo válido, cancela sem alterar nenhuma posição!
+        if (!sourceId || !targetId || sourceId === targetId) {
           onGameDragEnd();
           return;
         }
 
-        const sourceIdx = games.value.findIndex(g => g.id === sourceId);
+        const pos = (dragOverGameId.value === targetId && dragOverPosition.value)
+          ? dragOverPosition.value
+          : resolveDropPosition(event, targetGame, targetShelfId, isRow);
+
+        const sourceGameRef = games.value.find(g => g.id === sourceId);
+        if (!sourceGameRef) {
+          onGameDragEnd();
+          return;
+        }
+
+        const normalizedTargetShelf = targetShelfId !== null
+          ? (targetShelfId === 'uncategorized' ? null : targetShelfId)
+          : undefined;
+        const shelfChanged = normalizedTargetShelf !== undefined && (sourceGameRef.playingCategory || null) !== normalizedTargetShelf;
+
+        // Zona no-op na mesma prateleira: mantém exatamente na posição original
+        if (!pos && !shelfChanged) {
+          onGameDragEnd();
+          return;
+        }
+
+        const isFinishedContext = ['library', 'year', 'yearGroup', 'table', 'year-table'].includes(dragSourceContext.value);
+        const prevRects = captureCardRects();
+
+        let list = [...games.value];
+        if (isFinishedContext && sortBy.value !== 'custom') {
+          list = syncVisibleFinishedOrder(list);
+        }
+
+        const sourceIdx = list.findIndex(g => g.id === sourceId);
         if (sourceIdx === -1) {
           onGameDragEnd();
           return;
         }
 
-        const list = [...games.value];
         const [movedGame] = list.splice(sourceIdx, 1);
 
-        // Se uma prateleira de destino foi informada
-        if (targetShelfId !== null) {
-          movedGame.playingCategory = targetShelfId === 'uncategorized' ? null : targetShelfId;
+        if (normalizedTargetShelf !== undefined) {
+          movedGame.playingCategory = normalizedTargetShelf;
         }
 
-        if (targetId && sourceId !== targetId) {
-          const targetIdx = list.findIndex(g => g.id === targetId);
-          if (targetIdx !== -1) {
-            list.splice(targetIdx, 0, movedGame);
-          } else {
-            list.unshift(movedGame);
-          }
-        } else {
-          list.unshift(movedGame);
+        const targetIdx = list.findIndex(g => g.id === targetId);
+        if (targetIdx === -1) {
+          // Fallback seguro: devolve para a posição original (nunca unshift!)
+          list.splice(sourceIdx, 0, movedGame);
+          onGameDragEnd();
+          return;
         }
 
-        if (movedGame.status === 'Zerado') {
+        const insertIdx = pos === 'after' ? targetIdx + 1 : targetIdx;
+
+        // Se o índice final é idêntico ao original e não houve troca de prateleira, nada mudou
+        if (insertIdx === sourceIdx && !shelfChanged && !(isFinishedContext && sortBy.value !== 'custom')) {
+          onGameDragEnd();
+          return;
+        }
+
+        list.splice(insertIdx, 0, movedGame);
+
+        if (isFinishedContext || (movedGame.status === 'Zerado' && dragSourceContext.value !== 'nowPlaying')) {
           sortBy.value = 'custom';
         }
 
         games.value = list;
+
+        // Realce sutil de assentamento no card movido
+        if (justDroppedTimer) clearTimeout(justDroppedTimer);
+        justDroppedGameId.value = sourceId;
+        justDroppedTimer = setTimeout(() => {
+          justDroppedGameId.value = null;
+        }, 480);
+
+        // Anúncio acessível (screen readers) da nova posição
+        dragLiveAnnouncement.value = '';
+        setTimeout(() => {
+          dragLiveAnnouncement.value = `"${movedGame.title}" reposicionado na lista.`;
+        }, 30);
+
         debouncedSaveGames();
         onGameDragEnd();
+
+        nextTick(() => {
+          animateCardFlip(prevRects);
+        });
       };
 
-      // 5. Drop Direto na Prateleira
-      const onShelfDrop = (shelfId) => {
+      // 5. Drop Direto na Prateleira (espaço vazio da prateleira)
+      const onShelfDrop = (event, shelfId) => {
+        let resolvedShelfId = shelfId;
+        if (typeof event === 'string') {
+          resolvedShelfId = event;
+        } else if (event && event.preventDefault) {
+          event.preventDefault();
+        }
         if (isPublicViewMode.value) {
           onGameDragEnd();
           return;
@@ -6220,24 +6489,40 @@ Headset / Áudio: `;
 
         const game = games.value.find(g => g.id === sourceId);
         if (game) {
-          const newCat = shelfId === 'uncategorized' ? null : shelfId;
-          if (game.playingCategory !== newCat) {
+          const newCat = resolvedShelfId === 'uncategorized' ? null : resolvedShelfId;
+          if ((game.playingCategory || null) !== newCat) {
+            const prevRects = captureCardRects();
             game.playingCategory = newCat;
-            const catName = getPlayingCategoryName(shelfId) || 'Sem Categoria';
+            const catName = getPlayingCategoryName(resolvedShelfId) || 'Sem Categoria';
             debouncedSaveGames(`Jogo movido para "${catName}"!`);
+            nextTick(() => animateCardFlip(prevRects));
           }
         }
         onGameDragEnd();
       };
 
-      // 6. Fim do Arraste
+      // 6. Fim do Arraste (drop, cancelamento ou Escape)
       const onGameDragEnd = () => {
+        if (dragVisualRaf && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(dragVisualRaf);
+          dragVisualRaf = null;
+        }
+        if (draggedGameId.value) {
+          lastDragEndAt = Date.now();
+        }
         draggedGameId.value = null;
+        draggingVisualId.value = null;
+        dragSourceContext.value = 'any';
+        dragSourceShelfId.value = null;
         dragOverGameId.value = null;
+        dragOverPosition.value = null;
         dragOverShelfId.value = null;
         dragOverHeroTab.value = null;
         draggedNowPlayingIndex.value = null;
         dragOverNowPlayingIndex.value = null;
+        if (typeof document !== 'undefined') {
+          document.documentElement.classList.remove('is-dragging-card');
+        }
       };
 
       // 7. Soltar sobre Abas Principais (Jogando Agora / Backlog)
@@ -7423,11 +7708,16 @@ Headset / Áudio: `;
 
         // Drag & Drop Universal, Prioridade e Prateleiras
         draggedGameId,
+        draggingVisualId,
         dragOverGameId,
+        dragOverPosition,
+        justDroppedGameId,
+        dragLiveAnnouncement,
         dragOverHeroTab,
         onDropOnHeroTab,
         onGameDragStart,
         onGameDragOver,
+        onGameDragLeave,
         onGameDrop,
         onGameDragEnd,
         playingCategories,

@@ -514,6 +514,7 @@ tr.game-row, .game-table-row {
 
 .game-card[draggable="true"] {
   cursor: grab;
+  -webkit-user-select: none;
   user-select: none;
   -webkit-user-drag: element;
 }
@@ -522,22 +523,83 @@ tr.game-row, .game-table-row {
   cursor: grabbing;
 }
 
+html.is-dragging-card,
+html.is-dragging-card * {
+  cursor: grabbing !important;
+}
+
 .drag-card-source {
-  opacity: 0.3 !important;
-  transform: scale(0.95) !important;
+  opacity: 0.28 !important;
   border-style: dashed !important;
-  border-color: #818cf8 !important;
-  filter: grayscale(0.6);
+  border-color: rgba(129, 140, 248, 0.85) !important;
+  box-shadow: inset 0 0 0 1px rgba(129, 140, 248, 0.35) !important;
+  filter: grayscale(0.45);
 }
 
 .drag-card-source * {
   pointer-events: none !important;
 }
 
-.drag-card-target {
-  border-color: #818cf8 !important;
-  box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.8), 0 12px 28px -6px rgba(0, 0, 0, 0.6) !important;
-  transform: translateY(-4px) scale(1.02) !important;
+.drag-card-target,
+.drag-card-target-before,
+.drag-card-target-after {
+  border-color: rgba(129, 140, 248, 0.9) !important;
+  z-index: 15;
+}
+
+.drag-card-target-before {
+  box-shadow:
+    inset 4px 0 0 0 #818cf8,
+    inset 18px 0 22px -12px rgba(129, 140, 248, 0.65),
+    0 0 0 1px rgba(129, 140, 248, 0.65) !important;
+}
+
+.drag-card-target-after {
+  box-shadow:
+    inset -4px 0 0 0 #818cf8,
+    inset -18px 0 22px -12px rgba(129, 140, 248, 0.65),
+    0 0 0 1px rgba(129, 140, 248, 0.65) !important;
+}
+
+.drag-card-target-before::after,
+.drag-card-target-after::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: linear-gradient(180deg, #6366f1 0%, #a855f7 50%, #38bdf8 100%);
+  box-shadow: 0 0 14px rgba(129, 140, 248, 0.95);
+  z-index: 40;
+  pointer-events: none;
+}
+
+.drag-card-target-before::after {
+  left: 0;
+}
+
+.drag-card-target-after::after {
+  right: 0;
+}
+
+@keyframes cardDropSettle {
+  0% {
+    box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.95), 0 10px 24px -6px rgba(99, 102, 241, 0.45);
+    border-color: rgba(129, 140, 248, 0.95);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(129, 140, 248, 0), 0 0 0 0 rgba(99, 102, 241, 0);
+  }
+}
+
+.drag-card-just-dropped {
+  animation: cardDropSettle 460ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drag-card-just-dropped {
+    animation: none;
+  }
 }
 
 .drag-row-source {
@@ -549,9 +611,15 @@ tr.game-row, .game-table-row {
   pointer-events: none !important;
 }
 
-.drag-row-target {
-  border-top: 2px solid #818cf8 !important;
-  background: rgba(99, 102, 241, 0.2) !important;
+.drag-row-target,
+.drag-row-target-before {
+  box-shadow: inset 0 3px 0 0 #818cf8 !important;
+  background: rgba(99, 102, 241, 0.16) !important;
+}
+
+.drag-row-target-after {
+  box-shadow: inset 0 -3px 0 0 #818cf8 !important;
+  background: rgba(99, 102, 241, 0.16) !important;
 }
 
 /* ==========================================================================
@@ -912,10 +980,15 @@ tr.game-row, .game-table-row {
   border-left: 3px solid #6366f1 !important;
 }
 
-.drag-row-target {
-  background-color: rgba(99, 102, 241, 0.18) !important;
-  border-top: 2px solid #818cf8 !important;
-  box-shadow: 0 -4px 12px rgba(99, 102, 241, 0.25);
+.drag-row-target,
+.drag-row-target-before {
+  background-color: rgba(99, 102, 241, 0.16) !important;
+  box-shadow: inset 0 3px 0 0 #818cf8 !important;
+}
+
+.drag-row-target-after {
+  background-color: rgba(99, 102, 241, 0.16) !important;
+  box-shadow: inset 0 -3px 0 0 #818cf8 !important;
 }
 
 /* ==========================================================================
