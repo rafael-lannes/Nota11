@@ -4,8 +4,8 @@
  * - Network-First com fallback offline para HTML, CSS e JS da aplicação
  * - Requisições externas (Supabase, IGDB, HLTB, capas remotas) passam direto pela rede
  */
-const CACHE_STATIC = 'nota11-static-v1.5.15';
-const CACHE_SHELL = 'nota11-shell-v1.5.15';
+const CACHE_STATIC = 'nota11-static-v1.5.16';
+const CACHE_SHELL = 'nota11-shell-v1.5.16';
 
 const PRECACHE_URLS = [
   './',
