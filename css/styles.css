@@ -502,9 +502,12 @@ textarea:focus-visible {
    ========================================================================== */
 .game-card {
   content-visibility: auto;
-  contain-intrinsic-size: 300px;
-  will-change: transform;
+  contain-intrinsic-size: auto 280px;
   transition: transform 0.15s cubic-bezier(0.2, 0, 0, 1), border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.game-card.drag-card-source {
+  will-change: transform;
 }
 
 tr.game-row, .game-table-row {
@@ -994,11 +997,6 @@ html.is-dragging-card * {
 /* ==========================================================================
    OTIMIZAÇÕES DE PERFORMANCE PARA GRANDES BIBLIOTECAS (500+ JOGOS)
    ========================================================================== */
-.game-card {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 280px;
-}
-
 .table-row-item {
   content-visibility: auto;
   contain-intrinsic-size: auto 54px;
@@ -2459,6 +2457,24 @@ html.is-dragging-card * {
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
   margin-top: auto;
 }
+
+/* ==========================================================================
+   UTILITÁRIOS COMPLEMENTARES DE CONTRASTE AA & GRADE 6 COLUNAS
+   ========================================================================== */
+.bg-purple-700 { background-color: #7e22ce; }
+.bg-cyan-700 { background-color: #0e7490; }
+.bg-rose-700 { background-color: #be123c; }
+.hover\:bg-emerald-600:hover { background-color: #059669; }
+.hover\:bg-indigo-700:hover { background-color: #4338ca; }
+.hover\:bg-red-700:hover { background-color: #b91c1c; }
+.min-h-\[60px\] { min-height: 60px; }
+
+@media (min-width: 1024px) {
+  .lg\:grid-cols-6 {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
 
 
 

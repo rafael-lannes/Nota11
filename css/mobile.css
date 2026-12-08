@@ -361,12 +361,27 @@ html.is-mobile-mode .mobile-toolbar-btn {
   font-size: 12.5px !important;
 }
 
-/* Botão ⋮ de ações nos cards e linhas mobile (substitui hover-only) */
+/* Alvos de toque confortáveis nos botões de ação dos cards mobile */
+html.is-mobile-mode .game-card .finish-btn,
+html.is-mobile-mode .game-card button[aria-label="Mover para o Backlog"] {
+  min-height: 44px !important;
+  min-width: 44px !important;
+}
+
+/* Toasts acima da barra inferior mobile (60px + safe-area) */
+html.is-mobile-mode .toast-container {
+  bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
+  left: 16px !important;
+  right: 16px !important;
+  align-items: stretch;
+}
+
+/* Botão ⋮ de ações nos cards e linhas mobile (>= 44x44px) */
 .mobile-card-more-btn {
-  width: 40px;
-  height: 40px;
-  min-width: 40px;
-  min-height: 40px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   border-radius: 0.75rem;
   background: rgba(9, 10, 15, 0.84);
   backdrop-filter: blur(8px);

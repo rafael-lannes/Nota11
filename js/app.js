@@ -110,10 +110,41 @@ function initApp() {
       const onlyRecompFilter = ref(false);
       const onlyDuplicatesFilter = ref(false);
       const isMobileFilterOpen = ref(false);
-      const isZeradosControlsOpen = ref(false);
+      const isZeradosControlsOpen = ref(true);
       const toggleZeradosControls = () => {
         isZeradosControlsOpen.value = !isZeradosControlsOpen.value;
         nextTick(() => refreshLucideIcons());
+      };
+      const isZeradosStatsOpen = ref(false);
+      const toggleZeradosStats = () => {
+        isZeradosStatsOpen.value = !isZeradosStatsOpen.value;
+        nextTick(() => refreshLucideIcons());
+      };
+      const isEnrichCatalogModalOpen = ref(false);
+      const openEnrichCatalogModal = () => {
+        isEnrichCatalogModalOpen.value = true;
+        nextTick(() => refreshLucideIcons());
+      };
+      const closeEnrichCatalogModal = () => {
+        isEnrichCatalogModalOpen.value = false;
+      };
+      const openContextAddGame = () => {
+        if (activePage.value === 'library' && heroTab.value === 'nowPlaying') {
+          openAddGame('Jogando');
+        } else if (activePage.value === 'library' && heroTab.value === 'backlog') {
+          openAddGame('Backlog');
+        } else {
+          openAddGame('Zerado');
+        }
+      };
+      const openContextShareModal = () => {
+        if (activePage.value === 'stats') {
+          openShareModal('stats');
+        } else if (activePage.value === 'library' && heroTab.value === 'finished') {
+          openShareModal('year', selectedYearTab.value === 'ALL' ? null : selectedYearTab.value);
+        } else {
+          openShareModal('nowPlaying');
+        }
       };
       const isNarrowScreen = ref(typeof window !== 'undefined' ? window.innerWidth < 768 : false);
       const savedMobilePref = (typeof localStorage !== 'undefined' && localStorage.getItem('nota11_mobile_mode_pref')) || 'auto';
@@ -950,6 +981,7 @@ function initApp() {
         isShareModalOpen.value = false;
         isFinishSharePromptOpen.value = false;
         isPickFinishedGameOpen.value = false;
+        isEnrichCatalogModalOpen.value = false;
         isZeradosFilterSheetOpen.value = false;
         mobileActionGame.value = null;
         gameToFinish.value = null;
@@ -1126,7 +1158,7 @@ function initApp() {
 
           if (e.key.toLowerCase() === 'n' && !isInput && !isAddEditOpen.value && !isQuickFinishOpen.value && !isDetailOpen.value && !isProfileOpen.value && !isPublicViewMode.value) {
             e.preventDefault();
-            openAddGame('Zerado');
+            openContextAddGame();
           }
         });
 
@@ -1950,6 +1982,18 @@ function initApp() {
           return Number(y) === Number(selectedYearTab.value);
         });
       });
+
+      // Fallback automático: se o ano selecionado não possui jogos zerados mas existem jogos em outros anos, mostra 'Todos os Anos'
+      watch(yearlyStatsList, (list) => {
+        if (!list || list.length === 0) return;
+        if (selectedYearTab.value !== 'ALL') {
+          const hasSelectedYear = list.some(item => Number(item.year) === Number(selectedYearTab.value));
+          if (!hasSelectedYear) {
+            selectedYearTab.value = 'ALL';
+            try { localStorage.setItem('nota11_selected_year_tab', 'ALL'); } catch (e) {}
+          }
+        }
+      }, { immediate: true });
 
       // =======================================================================
       // COMPUTED PROPERTIES: SNAPSHOTS PARA COMPARTILHAMENTO EM IMAGEM (.PNG)
@@ -6860,13 +6904,9 @@ Headset / Áudio: `;
       const openCloudModal = (preferredTab = null) => {
         cloudErrorMessage.value = '';
         cloudSuccessMessage.value = '';
-        if (window.SupabaseService) {
-          const cfg = window.SupabaseService.getConfig();
-          cloudConfigForm.value.url = cfg.url;
-          cloudConfigForm.value.anonKey = cfg.anonKey;
-        }
-        if (preferredTab) {
-          cloudModalTab.value = preferredTab;
+        const safeTab = preferredTab && preferredTab !== 'config' ? preferredTab : null;
+        if (safeTab) {
+          cloudModalTab.value = safeTab;
         } else if (cloudUser.value) {
           cloudModalTab.value = 'account';
         } else {
@@ -6901,9 +6941,15 @@ Headset / Áudio: `;
           return { success: false, error: 'Lista vazia' };
         }
 
-        if (isManual && (!games.value || games.value.length === 0)) {
-          const confirmEmpty = confirm('Sua biblioteca local está vazia. Tem certeza que deseja enviar uma lista vazia para a nuvem? Isso apagará os jogos salvos no banco de dados.');
-          if (!confirmEmpty) return { success: false, error: 'Cancelado' };
+        if (isManual) {
+          const localCount = (games.value || []).length;
+          if (localCount === 0) {
+            const confirmEmpty = confirm('Sua biblioteca local está vazia (0 jogos). Tem certeza que deseja sobrescrever a nuvem com uma lista vazia?');
+            if (!confirmEmpty) return { success: false, error: 'Cancelado' };
+          } else {
+            const confirmPush = confirm(`Enviar sua biblioteca local (${localCount} ${localCount === 1 ? 'jogo' : 'jogos'}) para a nuvem? A versão anterior salva na nuvem será substituída.`);
+            if (!confirmPush) return { success: false, error: 'Cancelado' };
+          }
         }
 
         isCloudSyncing.value = true;
@@ -6945,16 +6991,22 @@ Headset / Áudio: `;
           return { success: false, error: 'Não autenticado' };
         }
 
-        if (isManual && games.value.length > 0 && !customCloudData) {
-          const confirmLoad = confirm('Deseja baixar os dados da nuvem e atualizar sua biblioteca local? As alterações locais serão substituídas pela versão salva na nuvem.');
-          if (!confirmLoad) return { success: false, error: 'Cancelado' };
-        }
-
         isCloudSyncing.value = true;
         isApplyingCloudSync = true;
         try {
           const cloudData = customCloudData || await window.SupabaseService.loadUserData(cloudUser.value.id);
           if (cloudData) {
+            if (isManual && games.value.length > 0 && !customCloudData) {
+              const localCount = games.value.length;
+              const cloudCount = Array.isArray(cloudData.games) ? cloudData.games.length : 0;
+              const cloudDate = cloudData.updatedAt ? new Date(cloudData.updatedAt).toLocaleString('pt-BR') : 'data desconhecida';
+              const confirmLoad = confirm(
+                `Substituir sua biblioteca local (${localCount} ${localCount === 1 ? 'jogo' : 'jogos'}) pela versão da nuvem (${cloudCount} ${cloudCount === 1 ? 'jogo' : 'jogos'}, salva em ${cloudDate})?`
+              );
+              if (!confirmLoad) {
+                return { success: false, error: 'Cancelado' };
+              }
+            }
             if (StorageService) {
               StorageService.applyCloudData(cloudData);
               loadActiveProfileData();
@@ -7431,6 +7483,13 @@ Headset / Áudio: `;
         isMobileFilterOpen,
         isZeradosControlsOpen,
         toggleZeradosControls,
+        isZeradosStatsOpen,
+        toggleZeradosStats,
+        isEnrichCatalogModalOpen,
+        openEnrichCatalogModal,
+        closeEnrichCatalogModal,
+        openContextAddGame,
+        openContextShareModal,
         isNarrowScreen,
         activeFiltersCount,
         resetAllFilters,
