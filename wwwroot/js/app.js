@@ -580,6 +580,22 @@ function initApp() {
         return typeof navigator !== 'undefined' && typeof navigator.share === 'function' && typeof File !== 'undefined';
       });
 
+      // Estado da Funcionalidade "Retrospectiva Anual" (Stories 1080x1920 Multi-Telas)
+      const isRetrospectivaOpen = ref(false);
+      const retroYear = ref(currentCalendarYear);
+      const retroSortMode = ref('chronological'); // 'chronological' | 'chronologicalDesc' | 'releaseYear' | 'rating'
+      const retroTheme = ref('wrapped'); // 'wrapped' | 'gold' | 'steam' | 'emerald' | 'purple'
+      const retroSlideIndex = ref(0);
+      const retroPreviewScale = ref(0.32);
+      const retroShowSafeGuides = ref(false);
+      const isRetroExportCapturing = ref(false);
+      const isRetroGenerating = ref(false);
+      const retroProgressText = ref('');
+      const retroCoverMap = ref({});
+      const isPreloadingRetroCovers = ref(false);
+      const retroTouchStartX = ref(0);
+      const isDecemberSeason = computed(() => currentCalendarMonth === 12);
+
       const MONTH_NAMES = [
         { value: 1, name: 'Janeiro', short: 'Jan' },
         { value: 2, name: 'Fevereiro', short: 'Fev' },
@@ -979,6 +995,7 @@ function initApp() {
         isBacklogLayoutMenuOpen.value = false;
         isManagePlayingCategoriesOpen.value = false;
         isShareModalOpen.value = false;
+        isRetrospectivaOpen.value = false;
         isFinishSharePromptOpen.value = false;
         isPickFinishedGameOpen.value = false;
         isEnrichCatalogModalOpen.value = false;
@@ -1051,6 +1068,21 @@ function initApp() {
               setActivePage('stats');
             }
 
+            const retroParam = urlParams.get('retro') || urlParams.get('retrospectiva');
+            if (retroParam) {
+              const parsedRetroYear = parseInt(retroParam, 10);
+              const parsedSlide = parseInt(urlParams.get('slide') || '0', 10);
+              const showGuides = urlParams.get('guides') === '1';
+              setActivePage('stats');
+              nextTick(() => {
+                openRetrospectivaModal(!isNaN(parsedRetroYear) ? parsedRetroYear : null);
+                if (!isNaN(parsedSlide) && parsedSlide > 0) {
+                  goToRetroSlide(parsedSlide);
+                }
+                if (showGuides) retroShowSafeGuides.value = true;
+              });
+            }
+
             // Conecta listener de alterações locais para auto-sync com Supabase
             StorageService.onDataChanged = () => {
               if (cloudUser.value && cloudAutoSyncEnabled.value && !isCloudSyncing.value && games.value && games.value.length > 0) {
@@ -1112,6 +1144,9 @@ function initApp() {
           if (isShareModalOpen.value) {
             nextTick(() => updateSnapshotPreviewScale());
           }
+          if (isRetrospectivaOpen.value) {
+            nextTick(() => updateRetroPreviewScale());
+          }
         };
         window.addEventListener('resize', syncViewportWidth);
         if (mqMobile && mqMobile.addEventListener) {
@@ -1128,6 +1163,19 @@ function initApp() {
           if (e.key === 'Escape') {
             closeAllModals();
             return;
+          }
+
+          if (isRetrospectivaOpen.value) {
+            if (e.key === 'ArrowRight') {
+              e.preventDefault();
+              nextRetroSlide();
+              return;
+            }
+            if (e.key === 'ArrowLeft') {
+              e.preventDefault();
+              prevRetroSlide();
+              return;
+            }
           }
 
           const tag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
@@ -5463,6 +5511,794 @@ Headset / Áudio: `;
       };
 
       // =======================================================================
+      // RETROSPECTIVA ANUAL - STORIES 9:16 REAL (1080×1920) & EXPORTAÇÃO ZIP
+      // =======================================================================
+      const retroAvailableYears = computed(() => {
+        const set = new Set(availableYears.value || []);
+        set.add(currentCalendarYear);
+        return Array.from(set).sort((a, b) => b - a);
+      });
+
+      const retroYearGamesRaw = computed(() => {
+        const targetYear = Number(retroYear.value);
+        const finished = finishedGames.value || [];
+        return finished.filter(g => Number(getGameCompletionDateInfo(g).year) === targetYear);
+      });
+
+      const getRetroGameHours = (game) => {
+        if (!game) return 0;
+        if (game.playtimeHours !== undefined && game.playtimeHours !== null && !isNaN(Number(game.playtimeHours))) {
+          return Math.max(0, Number(game.playtimeHours));
+        }
+        if (game.playtime) {
+          const parsed = parsePlaytimeInput(game.playtime);
+          return parsed ? Math.max(0, Number(parsed.hours) || 0) : 0;
+        }
+        return 0;
+      };
+
+      const getRetroCompletionTimestamp = (game) => {
+        if (!game) return 0;
+        if (!game.isReleaseDateOnly && game.completionDate && typeof game.completionDate === 'string') {
+          const s = game.completionDate.trim();
+          const mIso = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+          if (mIso) {
+            return new Date(Number(mIso[1]), Number(mIso[2]) - 1, Number(mIso[3])).getTime();
+          }
+          const mBr = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+          if (mBr) {
+            return new Date(Number(mBr[3]), Number(mBr[2]) - 1, Number(mBr[1])).getTime();
+          }
+          const parsed = Date.parse(s);
+          if (!isNaN(parsed)) return parsed;
+        }
+        if (game.createdAt) {
+          const ct = Date.parse(game.createdAt);
+          if (!isNaN(ct)) return ct;
+        }
+        return 0;
+      };
+
+      const getRetroReleaseYear = (game) => {
+        if (!game) return null;
+        if (game.releaseYear && !isNaN(Number(game.releaseYear))) {
+          return Number(game.releaseYear);
+        }
+        if (game.isReleaseDateOnly && game.completionYear && !isNaN(Number(game.completionYear))) {
+          return Number(game.completionYear);
+        }
+        return null;
+      };
+
+      const retroSortedGames = computed(() => {
+        const list = [...retroYearGamesRaw.value];
+        const mode = retroSortMode.value;
+
+        if (mode === 'chronologicalDesc') {
+          return list.sort((a, b) => {
+            const diff = getRetroCompletionTimestamp(b) - getRetroCompletionTimestamp(a);
+            if (diff !== 0) return diff;
+            return (a.title || '').localeCompare(b.title || '', 'pt-BR');
+          });
+        }
+
+        if (mode === 'releaseYear') {
+          return list.sort((a, b) => {
+            const ryA = getRetroReleaseYear(a);
+            const ryB = getRetroReleaseYear(b);
+            if (ryA !== null && ryB !== null && ryA !== ryB) return ryA - ryB;
+            if (ryA !== null && ryB === null) return -1;
+            if (ryA === null && ryB !== null) return 1;
+            const diff = getRetroCompletionTimestamp(a) - getRetroCompletionTimestamp(b);
+            if (diff !== 0) return diff;
+            return (a.title || '').localeCompare(b.title || '', 'pt-BR');
+          });
+        }
+
+        if (mode === 'rating') {
+          return list.sort((a, b) => {
+            const rA = (a.rating !== null && a.rating !== undefined && a.rating !== '') ? Number(a.rating) : -1;
+            const rB = (b.rating !== null && b.rating !== undefined && b.rating !== '') ? Number(b.rating) : -1;
+            if (rB !== rA) return rB - rA;
+            const hDiff = getRetroGameHours(b) - getRetroGameHours(a);
+            if (hDiff !== 0) return hDiff;
+            return (a.title || '').localeCompare(b.title || '', 'pt-BR');
+          });
+        }
+
+        // Padrão: 'chronological' (Ordem em que foi zerado/lançado na lista, Jan -> Dez)
+        return list.sort((a, b) => {
+          const diff = getRetroCompletionTimestamp(a) - getRetroCompletionTimestamp(b);
+          if (diff !== 0) return diff;
+          return (a.title || '').localeCompare(b.title || '', 'pt-BR');
+        });
+      });
+
+      const retroSortModeLabel = computed(() => {
+        switch (retroSortMode.value) {
+          case 'chronologicalDesc': return 'Mais recentes primeiro';
+          case 'releaseYear': return 'Por ano de lançamento';
+          case 'rating': return 'Por maior avaliação';
+          default: return 'Ordem cronológica no ano';
+        }
+      });
+
+      const retroStats = computed(() => {
+        const list = retroYearGamesRaw.value;
+        const totalGames = list.length;
+        let totalHours = 0;
+        let ratedSum = 0;
+        let ratedCount = 0;
+        let platinumCount = 0;
+        let masterpieceCount = 0;
+        const platformMap = {};
+
+        list.forEach(g => {
+          const hrs = getRetroGameHours(g);
+          totalHours += hrs;
+
+          const score = (g.rating !== null && g.rating !== undefined && g.rating !== '') ? Number(g.rating) : null;
+          if (score !== null && !isNaN(score) && score >= 1 && score <= 11) {
+            ratedSum += score;
+            ratedCount++;
+            if (score === 11) masterpieceCount++;
+          }
+
+          const cond = StorageService && StorageService.normalizeCompletionCondition
+            ? StorageService.normalizeCompletionCondition(g.completionCondition, Boolean(g.isPlatinum))
+            : (g.isPlatinum ? 'Platinado/Perfeitos' : (g.completionCondition || 'Condição Padrão'));
+          if (cond === 'Platinado/Perfeitos' || g.isPlatinum) {
+            platinumCount++;
+          }
+
+          const plat = (g.platform || 'PC - Computador').trim();
+          if (!platformMap[plat]) {
+            platformMap[plat] = { name: plat, count: 0, hours: 0 };
+          }
+          platformMap[plat].count++;
+          platformMap[plat].hours += hrs;
+        });
+
+        const sortedPlatforms = Object.values(platformMap).sort((a, b) => b.count - a.count || b.hours - a.hours);
+        const topPlatRaw = sortedPlatforms[0] || null;
+        const topPlatform = topPlatRaw ? {
+          name: topPlatRaw.name,
+          count: topPlatRaw.count,
+          hours: Math.round(topPlatRaw.hours),
+          percentage: totalGames > 0 ? Math.round((topPlatRaw.count / totalGames) * 100) : 0,
+          icon: getPlatformIcon(topPlatRaw.name),
+          customIcon: getPlatformCustomIcon(topPlatRaw.name)
+        } : {
+          name: 'Nenhuma',
+          count: 0,
+          hours: 0,
+          percentage: 0,
+          icon: 'gamepad-2',
+          customIcon: ''
+        };
+
+        // Top 3 maiores notas, com desempate por maior tempo de jogo
+        const top3Games = [...list].sort((a, b) => {
+          const rA = (a.rating !== null && a.rating !== undefined && a.rating !== '') ? Number(a.rating) : -1;
+          const rB = (b.rating !== null && b.rating !== undefined && b.rating !== '') ? Number(b.rating) : -1;
+          if (rB !== rA) return rB - rA;
+          const hDiff = getRetroGameHours(b) - getRetroGameHours(a);
+          if (hDiff !== 0) return hDiff;
+          return (a.title || '').localeCompare(b.title || '', 'pt-BR');
+        }).slice(0, 3);
+
+        const roundedHours = totalHours >= 10 ? Math.round(totalHours) : Number(totalHours.toFixed(1));
+
+        return {
+          totalGames,
+          totalHours: roundedHours,
+          totalHoursDisplay: `${roundedHours}h`,
+          totalDays: (totalHours / 24).toFixed(1),
+          avgHoursPerGame: totalGames > 0 ? (totalHours / totalGames).toFixed(1) : '0.0',
+          avgRating: ratedCount > 0 ? (ratedSum / ratedCount).toFixed(1) : '-',
+          ratedCount,
+          platinumCount,
+          masterpieceCount,
+          topPlatform,
+          top3Games
+        };
+      });
+
+      const retroSlides = computed(() => {
+        const list = retroSortedGames.value;
+        const total = list.length;
+        const slides = [
+          {
+            id: 'intro',
+            type: 'intro',
+            label: 'Apresentação',
+            filenameSuffix: 'capa'
+          },
+          {
+            id: 'stats',
+            type: 'stats',
+            label: 'Resumo & Top 3',
+            filenameSuffix: 'estatisticas'
+          }
+        ];
+
+        if (total > 0) {
+          const useDouble = total > 16;
+          const maxPerPage = useDouble ? 12 : 8;
+          const numPages = Math.max(1, Math.ceil(total / maxPerPage));
+          const baseSize = Math.floor(total / numPages);
+          const remainder = total % numPages;
+
+          let cursor = 0;
+          for (let p = 0; p < numPages; p++) {
+            const size = baseSize + (p < remainder ? 1 : 0);
+            const slice = list.slice(cursor, cursor + size);
+            slides.push({
+              id: `list-${p + 1}`,
+              type: 'list',
+              label: numPages > 1 ? `Lista ${p + 1}/${numPages}` : 'Lista de Jogos',
+              filenameSuffix: numPages > 1 ? `jogos_parte${p + 1}` : 'jogos',
+              layout: useDouble ? 'double' : 'single',
+              pageIndex: p + 1,
+              totalPages: numPages,
+              startNumber: cursor + 1,
+              items: slice
+            });
+            cursor += size;
+          }
+        }
+
+        return slides;
+      });
+
+      const currentRetroSlide = computed(() => {
+        const slides = retroSlides.value;
+        if (!slides || slides.length === 0) return null;
+        const safeIdx = Math.max(0, Math.min(retroSlideIndex.value, slides.length - 1));
+        return slides[safeIdx];
+      });
+
+      const retroUserDisplayName = computed(() => {
+        const p = userProfile.value || {};
+        return (p.name && p.name.trim() && p.name.trim().toLowerCase() !== 'jogador')
+          ? p.name.trim()
+          : ((p.nickname && p.nickname.trim()) || 'Gamer');
+      });
+
+      const retroIntroHeadlineParts = computed(() => {
+        const name = retroUserDisplayName.value;
+        const yearNum = Number(retroYear.value);
+        if (yearNum === currentCalendarYear) {
+          return {
+            prefix: 'Esse foi o ano de ',
+            name,
+            suffix: ' até hoje'
+          };
+        }
+        return {
+          prefix: 'Assim foi o ano de ',
+          name,
+          suffix: ` em ${yearNum}`
+        };
+      });
+
+      const retroAmbientCovers = computed(() => {
+        const src = retroYearGamesRaw.value.filter(g => g && g.coverUrl);
+        if (src.length === 0) return [];
+        const picked = [];
+        for (let i = 0; i < 12; i++) {
+          picked.push(src[i % src.length]);
+        }
+        return picked;
+      });
+
+      const retroFeaturedStripCovers = computed(() => {
+        const top = retroStats.value.top3Games || [];
+        const others = retroYearGamesRaw.value.filter(g => !top.some(t => t.id === g.id));
+        return [...top, ...others].slice(0, 5);
+      });
+
+      const getRetroCover = (game) => {
+        if (!game) return '';
+        const key = game.id || game.coverUrl || game.title;
+        if (retroCoverMap.value[key]) return retroCoverMap.value[key];
+        if (snapshotCoverMap.value[key]) return snapshotCoverMap.value[key];
+        if (game.coverUrl) return game.coverUrl;
+        return window.PlaceholderGenerator ? window.PlaceholderGenerator.generate(game.title || 'Jogo', game.platform || 'PC') : '';
+      };
+
+      const getRetroAvatar = () => {
+        if (retroCoverMap.value['__avatar__']) return retroCoverMap.value['__avatar__'];
+        if (snapshotCoverMap.value['__avatar__']) return snapshotCoverMap.value['__avatar__'];
+        return userProfile.value?.avatarUrl || '';
+      };
+
+      const getRetroRatingBadgeClass = (rating) => {
+        if (rating === null || rating === undefined || rating === '') return 'is-none';
+        const r = Number(rating);
+        if (r === 11) return 'is-11';
+        if (r >= 8) return 'is-high';
+        if (r >= 5) return 'is-mid';
+        return 'is-low';
+      };
+
+      const getRetroConditionBadge = (game) => {
+        const cond = StorageService && StorageService.normalizeCompletionCondition
+          ? StorageService.normalizeCompletionCondition(game?.completionCondition, Boolean(game?.isPlatinum))
+          : (game?.isPlatinum ? 'Platinado/Perfeitos' : (game?.completionCondition || 'Condição Padrão'));
+
+        if (cond === 'Platinado/Perfeitos') {
+          return { label: 'Platinado / Perfeitos', shortLabel: 'Platinado', cssClass: 'retro-cond-platinum' };
+        }
+        if (cond === 'Condição Reduzida') {
+          return { label: 'Condição Reduzida', shortLabel: 'Reduzida', cssClass: 'retro-cond-reduced' };
+        }
+        if (cond === 'Jogo sem fim') {
+          return { label: 'Jogo Sem Fim', shortLabel: 'Sem Fim', cssClass: 'retro-cond-endless' };
+        }
+        return { label: 'Condição Padrão', shortLabel: 'Padrão', cssClass: 'retro-cond-standard' };
+      };
+
+      const formatRetroGameHours = (game) => {
+        const hrs = getRetroGameHours(game);
+        if (hrs <= 0) return 'Tempo n/d';
+        return hrs >= 10 ? `${Math.round(hrs)}h` : `${Number(hrs.toFixed(1))}h`;
+      };
+
+      const preloadRetroImages = async () => {
+        if (!window.ImageService) return;
+        isPreloadingRetroCovers.value = true;
+        try {
+          const listToPreload = [...retroYearGamesRaw.value];
+          if (userProfile.value && userProfile.value.avatarUrl) {
+            listToPreload.push({
+              id: '__avatar__',
+              title: retroUserDisplayName.value,
+              platform: 'PC',
+              coverUrl: userProfile.value.avatarUrl
+            });
+          }
+
+          const map = await window.ImageService.preloadCovers(listToPreload, (done, total) => {
+            if (isRetroGenerating.value) {
+              retroProgressText.value = `Preparando capas (${done}/${total})...`;
+            }
+          });
+          retroCoverMap.value = {
+            ...retroCoverMap.value,
+            ...map
+          };
+        } catch (err) {
+          console.warn('Erro ao pré-carregar capas da Retrospectiva:', err);
+        } finally {
+          isPreloadingRetroCovers.value = false;
+        }
+      };
+
+      const updateRetroPreviewScale = () => {
+        if (!isRetrospectivaOpen.value || typeof document === 'undefined') return;
+        const stage = document.getElementById('retro-preview-stage');
+        if (!stage) return;
+        const availableWidth = Math.max(240, stage.clientWidth - (isMobileMode.value ? 8 : 96));
+        const maxHeight = typeof window !== 'undefined'
+          ? Math.max(380, window.innerHeight * (isMobileMode.value ? 0.56 : 0.62))
+          : 560;
+        const scaleW = availableWidth / 1080;
+        const scaleH = maxHeight / 1920;
+        const scale = Math.max(0.18, Math.min(0.46, scaleW, scaleH));
+        retroPreviewScale.value = Number(scale.toFixed(4));
+      };
+
+      const openRetrospectivaModal = (year = null) => {
+        closeAllModals();
+        if (year && !isNaN(Number(year))) {
+          retroYear.value = Number(year);
+        } else {
+          // Escolhe o ano atual se tiver jogos, senão o ano mais recente com jogos
+          const currentCount = getYearGameCount(currentCalendarYear);
+          if (currentCount > 0) {
+            retroYear.value = currentCalendarYear;
+          } else if (availableYears.value && availableYears.value.length > 0) {
+            retroYear.value = Number(availableYears.value[0]);
+          } else {
+            retroYear.value = currentCalendarYear;
+          }
+        }
+        retroSlideIndex.value = 0;
+        retroProgressText.value = '';
+        isRetrospectivaOpen.value = true;
+        nextTick(() => {
+          refreshLucideIcons();
+          updateRetroPreviewScale();
+          setTimeout(updateRetroPreviewScale, 120);
+          preloadRetroImages().then(() => nextTick(() => {
+            refreshLucideIcons();
+            updateRetroPreviewScale();
+          }));
+        });
+      };
+
+      const closeRetrospectivaModal = () => {
+        if (isRetroGenerating.value) return;
+        isRetrospectivaOpen.value = false;
+      };
+
+      const prevRetroSlide = () => {
+        if (retroSlideIndex.value > 0) {
+          retroSlideIndex.value--;
+        } else {
+          retroSlideIndex.value = Math.max(0, retroSlides.value.length - 1);
+        }
+        nextTick(() => refreshLucideIcons());
+      };
+
+      const nextRetroSlide = () => {
+        if (retroSlideIndex.value < retroSlides.value.length - 1) {
+          retroSlideIndex.value++;
+        } else {
+          retroSlideIndex.value = 0;
+        }
+        nextTick(() => refreshLucideIcons());
+      };
+
+      const goToRetroSlide = (idx) => {
+        if (idx >= 0 && idx < retroSlides.value.length) {
+          retroSlideIndex.value = idx;
+          nextTick(() => refreshLucideIcons());
+        }
+      };
+
+      const onRetroTouchStart = (e) => {
+        if (e && e.touches && e.touches.length > 0) {
+          retroTouchStartX.value = e.touches[0].clientX;
+        }
+      };
+
+      const onRetroTouchEnd = (e) => {
+        if (!e || !e.changedTouches || e.changedTouches.length === 0) return;
+        const deltaX = e.changedTouches[0].clientX - retroTouchStartX.value;
+        if (Math.abs(deltaX) > 45) {
+          if (deltaX < 0) nextRetroSlide();
+          else prevRetroSlide();
+        }
+      };
+
+      watch([retroYear, retroSortMode, retroTheme], () => {
+        if (retroSlideIndex.value >= retroSlides.value.length) {
+          retroSlideIndex.value = 0;
+        }
+        if (isRetrospectivaOpen.value) {
+          nextTick(() => {
+            refreshLucideIcons();
+            updateRetroPreviewScale();
+            preloadRetroImages().then(() => nextTick(() => refreshLucideIcons()));
+          });
+        }
+      });
+
+      // Gerador ZIP puro em JavaScript (PKZIP método STORE - sem dependência externa, ideal para PNGs já comprimidos)
+      const buildUncompressedZipBlob = (entries) => {
+        const crcTable = new Uint32Array(256);
+        for (let n = 0; n < 256; n++) {
+          let c = n;
+          for (let k = 0; k < 8; k++) {
+            c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+          }
+          crcTable[n] = c >>> 0;
+        }
+
+        const crc32 = (bytes) => {
+          let c = 0xFFFFFFFF;
+          for (let i = 0; i < bytes.length; i++) {
+            c = crcTable[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+          }
+          return (c ^ 0xFFFFFFFF) >>> 0;
+        };
+
+        const encoder = new TextEncoder();
+        const localParts = [];
+        const centralParts = [];
+        let offset = 0;
+
+        const now = new Date();
+        const dosTime = ((now.getHours() & 0x1F) << 11) | ((now.getMinutes() & 0x3F) << 5) | ((now.getSeconds() >> 1) & 0x1F);
+        const dosDate = (((Math.max(1980, now.getFullYear()) - 1980) & 0x7F) << 9) | (((now.getMonth() + 1) & 0x0F) << 5) | (now.getDate() & 0x1F);
+
+        for (const entry of entries) {
+          const nameBytes = encoder.encode(entry.name);
+          const dataBytes = entry.data;
+          const crc = crc32(dataBytes);
+          const size = dataBytes.length;
+
+          // Local File Header (30 bytes + name)
+          const lfh = new Uint8Array(30 + nameBytes.length);
+          const lfv = new DataView(lfh.buffer);
+          lfv.setUint32(0, 0x04034b50, true);
+          lfv.setUint16(4, 20, true); // version needed
+          lfv.setUint16(6, 0x0800, true); // UTF-8 flag
+          lfv.setUint16(8, 0, true); // compression method: STORE
+          lfv.setUint16(10, dosTime, true);
+          lfv.setUint16(12, dosDate, true);
+          lfv.setUint32(14, crc, true);
+          lfv.setUint32(18, size, true);
+          lfv.setUint32(22, size, true);
+          lfv.setUint16(26, nameBytes.length, true);
+          lfv.setUint16(28, 0, true);
+          lfh.set(nameBytes, 30);
+
+          localParts.push(lfh, dataBytes);
+
+          // Central Directory Header (46 bytes + name)
+          const cdh = new Uint8Array(46 + nameBytes.length);
+          const cdv = new DataView(cdh.buffer);
+          cdv.setUint32(0, 0x02014b50, true);
+          cdv.setUint16(4, 20, true); // version made by
+          cdv.setUint16(6, 20, true); // version needed
+          cdv.setUint16(8, 0x0800, true); // UTF-8 flag
+          cdv.setUint16(10, 0, true); // STORE
+          cdv.setUint16(12, dosTime, true);
+          cdv.setUint16(14, dosDate, true);
+          cdv.setUint32(16, crc, true);
+          cdv.setUint32(20, size, true);
+          cdv.setUint32(24, size, true);
+          cdv.setUint16(28, nameBytes.length, true);
+          cdv.setUint16(30, 0, true);
+          cdv.setUint16(32, 0, true);
+          cdv.setUint16(34, 0, true);
+          cdv.setUint16(36, 0, true);
+          cdv.setUint32(38, 0, true);
+          cdv.setUint32(42, offset, true);
+          cdh.set(nameBytes, 46);
+
+          centralParts.push(cdh);
+          offset += lfh.length + size;
+        }
+
+        const centralSize = centralParts.reduce((acc, part) => acc + part.length, 0);
+        const eocd = new Uint8Array(22);
+        const ev = new DataView(eocd.buffer);
+        ev.setUint32(0, 0x06054b50, true);
+        ev.setUint16(4, 0, true);
+        ev.setUint16(6, 0, true);
+        ev.setUint16(8, entries.length, true);
+        ev.setUint16(10, entries.length, true);
+        ev.setUint32(12, centralSize, true);
+        ev.setUint32(16, offset, true);
+        ev.setUint16(20, 0, true);
+
+        return new Blob([...localParts, ...centralParts, eocd], { type: 'application/zip' });
+      };
+
+      const renderCurrentRetroSlideBlob = async () => {
+        const node = document.getElementById('retro-story-canvas-card');
+        if (!node) throw new Error('Tela da retrospectiva não encontrada.');
+        if (!window.htmlToImage) throw new Error('Motor de imagem ainda não carregado.');
+
+        isRetroExportCapturing.value = true;
+        try {
+          await nextTick();
+          refreshLucideIcons();
+
+          const imgElements = Array.from(node.querySelectorAll('img'));
+          await Promise.all(imgElements.map(img => {
+            if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+            return new Promise(res => {
+              img.onload = res;
+              img.onerror = res;
+              setTimeout(res, 2500);
+            });
+          }));
+
+          await new Promise(r => setTimeout(r, 90));
+
+          const blob = await window.htmlToImage.toBlob(node, {
+            quality: 0.96,
+            pixelRatio: 1, // Exato 1080×1920 nativo do Instagram Stories (máxima nitidez sem recompressão excessiva)
+            width: 1080,
+            height: 1920,
+            cacheBust: false,
+            style: {
+              transform: 'none',
+              margin: '0'
+            }
+          });
+
+          if (!blob) throw new Error('Falha ao renderizar PNG da tela.');
+          return blob;
+        } finally {
+          isRetroExportCapturing.value = false;
+        }
+      };
+
+      const buildRetroSlideFilename = (slide, index) => {
+        const num = String(index + 1).padStart(2, '0');
+        const suffix = slide?.filenameSuffix || `tela${num}`;
+        return `${num}_nota11_retrospectiva_${retroYear.value}_${suffix}.png`;
+      };
+
+      const triggerGenericDownload = (blob, filename) => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.download = filename;
+        link.href = url;
+        link.rel = 'noopener';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => {
+          try { URL.revokeObjectURL(url); } catch (e) {}
+        }, 4000);
+      };
+
+      const downloadCurrentRetroSlide = async () => {
+        if (!window.htmlToImage) {
+          showToast('Aguarde o carregamento do motor de imagem...', 'warning');
+          return;
+        }
+        isRetroGenerating.value = true;
+        retroProgressText.value = 'Preparando capas e renderizando Story...';
+        try {
+          await preloadRetroImages();
+          const slide = currentRetroSlide.value;
+          const idx = retroSlideIndex.value;
+          const blob = await renderCurrentRetroSlideBlob();
+          const filename = buildRetroSlideFilename(slide, idx);
+          triggerGenericDownload(blob, filename);
+          showToast(`📸 Tela ${idx + 1}/${retroSlides.value.length} salva em PNG (1080×1920)!`, 'success');
+        } catch (err) {
+          console.error('Erro ao baixar tela da retrospectiva:', err);
+          showToast('Não foi possível gerar esta tela: ' + (err.message || err), 'error');
+        } finally {
+          isRetroGenerating.value = false;
+          retroProgressText.value = '';
+        }
+      };
+
+      const shareCurrentRetroSlide = async () => {
+        if (!window.htmlToImage) {
+          showToast('Aguarde o carregamento do motor de imagem...', 'warning');
+          return;
+        }
+        isRetroGenerating.value = true;
+        retroProgressText.value = 'Gerando Story para compartilhar...';
+        try {
+          await preloadRetroImages();
+          const slide = currentRetroSlide.value;
+          const idx = retroSlideIndex.value;
+          const blob = await renderCurrentRetroSlideBlob();
+          const filename = buildRetroSlideFilename(slide, idx);
+
+          if (typeof navigator !== 'undefined' && navigator.share && typeof File !== 'undefined') {
+            const file = new File([blob], filename, { type: 'image/png' });
+            if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+              try {
+                await navigator.share({
+                  files: [file],
+                  title: `Retrospectiva ${retroYear.value} - Nota 11`,
+                  text: `Minha Retrospectiva Gamer ${retroYear.value} no Nota 11!`
+                });
+                showToast('🚀 Story compartilhado!', 'success');
+                return;
+              } catch (shareErr) {
+                if (shareErr && shareErr.name === 'AbortError') return;
+              }
+            }
+          }
+
+          triggerGenericDownload(blob, filename);
+          showToast('📸 PNG salvo! Pronto para postar nos Stories.', 'success');
+        } catch (err) {
+          console.error('Erro ao compartilhar tela da retrospectiva:', err);
+          showToast('Não foi possível compartilhar esta tela.', 'error');
+        } finally {
+          isRetroGenerating.value = false;
+          retroProgressText.value = '';
+        }
+      };
+
+      const downloadAllRetroSlidesZip = async () => {
+        if (!window.htmlToImage) {
+          showToast('Aguarde o carregamento do motor de imagem...', 'warning');
+          return;
+        }
+        const total = retroSlides.value.length;
+        if (total === 0) return;
+
+        isRetroGenerating.value = true;
+        const originalIdx = retroSlideIndex.value;
+        try {
+          retroProgressText.value = 'Preparando todas as capas do ano...';
+          await preloadRetroImages();
+
+          const zipEntries = [];
+          for (let i = 0; i < total; i++) {
+            retroSlideIndex.value = i;
+            retroProgressText.value = `Renderizando tela ${i + 1} de ${total}...`;
+            await nextTick();
+            const blob = await renderCurrentRetroSlideBlob();
+            const arrayBuffer = await blob.arrayBuffer();
+            zipEntries.push({
+              name: buildRetroSlideFilename(retroSlides.value[i], i),
+              data: new Uint8Array(arrayBuffer)
+            });
+          }
+
+          retroProgressText.value = 'Empacotando arquivo .ZIP...';
+          const zipBlob = buildUncompressedZipBlob(zipEntries);
+          const zipFilename = `nota11_retrospectiva_${retroYear.value}_stories.zip`;
+          triggerGenericDownload(zipBlob, zipFilename);
+          showToast(`🎉 Todas as ${total} telas foram baixadas em ${zipFilename}!`, 'gold');
+        } catch (err) {
+          console.error('Erro ao gerar ZIP da retrospectiva:', err);
+          showToast('Erro ao gerar pacote de telas: ' + (err.message || err), 'error');
+        } finally {
+          retroSlideIndex.value = originalIdx;
+          isRetroGenerating.value = false;
+          retroProgressText.value = '';
+          nextTick(() => refreshLucideIcons());
+        }
+      };
+
+      const shareAllRetroSlidesNative = async () => {
+        if (!window.htmlToImage) {
+          showToast('Aguarde o carregamento do motor de imagem...', 'warning');
+          return;
+        }
+        const total = retroSlides.value.length;
+        if (total === 0) return;
+
+        isRetroGenerating.value = true;
+        const originalIdx = retroSlideIndex.value;
+        try {
+          retroProgressText.value = 'Preparando todas as capas do ano...';
+          await preloadRetroImages();
+
+          const files = [];
+          const zipEntries = [];
+          for (let i = 0; i < total; i++) {
+            retroSlideIndex.value = i;
+            retroProgressText.value = `Renderizando tela ${i + 1} de ${total}...`;
+            await nextTick();
+            const blob = await renderCurrentRetroSlideBlob();
+            const fname = buildRetroSlideFilename(retroSlides.value[i], i);
+            if (typeof File !== 'undefined') {
+              files.push(new File([blob], fname, { type: 'image/png' }));
+            }
+            const ab = await blob.arrayBuffer();
+            zipEntries.push({ name: fname, data: new Uint8Array(ab) });
+          }
+
+          if (files.length > 0 && typeof navigator !== 'undefined' && navigator.share && (!navigator.canShare || navigator.canShare({ files }))) {
+            try {
+              await navigator.share({
+                files,
+                title: `Retrospectiva ${retroYear.value} - Nota 11`,
+                text: `Minha Retrospectiva Gamer ${retroYear.value} (${total} telas) no Nota 11!`
+              });
+              showToast(`🚀 Todas as ${total} telas enviadas para compartilhamento!`, 'gold');
+              return;
+            } catch (shareErr) {
+              if (shareErr && shareErr.name === 'AbortError') return;
+            }
+          }
+
+          // Fallback garantido: baixa o ZIP com todas as telas
+          const zipBlob = buildUncompressedZipBlob(zipEntries);
+          const zipFilename = `nota11_retrospectiva_${retroYear.value}_stories.zip`;
+          triggerGenericDownload(zipBlob, zipFilename);
+          showToast(`📦 Pacote ZIP com as ${total} telas salvo no aparelho!`, 'success');
+        } catch (err) {
+          console.error('Erro ao compartilhar todas as telas:', err);
+          showToast('Não foi possível compartilhar todas juntas. Tente baixar o pacote ZIP.', 'warning');
+        } finally {
+          retroSlideIndex.value = originalIdx;
+          isRetroGenerating.value = false;
+          retroProgressText.value = '';
+          nextTick(() => refreshLucideIcons());
+        }
+      };
+
+      // =======================================================================
       // HOWLONGTOBEAT (HLTB) - ESTIMATIVAS DE TEMPO AUTOMÁTICAS
       // =======================================================================
       const openHltbModal = async () => {
@@ -7627,6 +8463,48 @@ Headset / Áudio: `;
         readySnapshotUrl,
         snapshotNeedsGestureTap,
         updateSnapshotPreviewScale,
+
+        // Retrospectiva Anual (Stories 1080×1920 Multi-Telas)
+        isRetrospectivaOpen,
+        retroYear,
+        retroSortMode,
+        retroTheme,
+        retroSlideIndex,
+        retroPreviewScale,
+        retroShowSafeGuides,
+        isRetroExportCapturing,
+        isRetroGenerating,
+        retroProgressText,
+        isPreloadingRetroCovers,
+        isDecemberSeason,
+        retroAvailableYears,
+        retroYearGamesRaw,
+        retroSortedGames,
+        retroSortModeLabel,
+        retroStats,
+        retroSlides,
+        currentRetroSlide,
+        retroUserDisplayName,
+        retroIntroHeadlineParts,
+        retroAmbientCovers,
+        retroFeaturedStripCovers,
+        getRetroCover,
+        getRetroAvatar,
+        getRetroRatingBadgeClass,
+        getRetroConditionBadge,
+        formatRetroGameHours,
+        openRetrospectivaModal,
+        closeRetrospectivaModal,
+        prevRetroSlide,
+        nextRetroSlide,
+        goToRetroSlide,
+        onRetroTouchStart,
+        onRetroTouchEnd,
+        updateRetroPreviewScale,
+        downloadCurrentRetroSlide,
+        shareCurrentRetroSlide,
+        downloadAllRetroSlidesZip,
+        shareAllRetroSlidesNative,
         handleCoverFileUpload,
         handleCoverPaste,
 

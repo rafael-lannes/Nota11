@@ -2475,6 +2475,1150 @@ html.is-dragging-card * {
   }
 }
 
+/* ==========================================================================
+   RETROSPECTIVA ANUAL - STORIES 9:16 REAL (1080x1920) COM MARGENS SEGURAS
+   ========================================================================== */
+.retro-modal-overlay {
+  z-index: 80 !important;
+}
+
+.retro-btn-primary {
+  background: linear-gradient(135deg, #f59e0b 0%, #db2777 52%, #7c3aed 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 10px 26px -6px rgba(219, 39, 119, 0.45);
+}
+
+.retro-btn-zip {
+  background: linear-gradient(135deg, #f59e0b 0%, #db2777 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 10px 26px -6px rgba(245, 158, 11, 0.35);
+}
+
+.retro-icon-gradient {
+  background: linear-gradient(135deg, #f59e0b 0%, #db2777 55%, #7c3aed 100%) !important;
+}
+
+.retro-badge-stories {
+  background: rgba(236, 72, 153, 0.2) !important;
+  border: 1px solid rgba(236, 72, 153, 0.45) !important;
+  color: #f9a8d4 !important;
+}
+
+.retro-theme-btn-neon {
+  background: linear-gradient(135deg, #db2777, #9333ea) !important;
+  color: #ffffff !important;
+}
+
+.retro-december-banner {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.16) 0%, rgba(219, 39, 119, 0.15) 50%, rgba(124, 58, 237, 0.2) 100%) !important;
+  border: 1px solid rgba(245, 158, 11, 0.45) !important;
+}
+
+.retro-preview-stage {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  user-select: none;
+  touch-action: pan-y;
+}
+
+.retro-scale-box {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  box-shadow: 0 28px 70px -15px rgba(0, 0, 0, 0.92), 0 0 0 1px rgba(255, 255, 255, 0.1);
+  background: #08090f;
+  flex-shrink: 0;
+}
+
+.retro-scale-inner {
+  width: 1080px;
+  height: 1920px;
+  transform-origin: top left;
+}
+
+/* Canvas real 1080x1920 para Instagram Stories */
+.retro-story-canvas {
+  width: 1080px;
+  height: 1920px;
+  min-width: 1080px;
+  min-height: 1920px;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  /* Margens seguras oficiais Instagram Stories: topo 168px (avatar/barras), rodapé 172px (responder/enviar), laterais 60px */
+  padding: 168px 60px 172px 60px;
+  box-sizing: border-box;
+  color: #f8fafc;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background-color: #090a12;
+}
+
+.retro-story-canvas > *:not(.retro-bg-layer) {
+  position: relative;
+  z-index: 2;
+}
+
+/* Temas da Retrospectiva */
+.retro-theme-wrapped {
+  background:
+    radial-gradient(ellipse 85% 45% at 15% 12%, rgba(236, 72, 153, 0.34) 0%, transparent 62%),
+    radial-gradient(ellipse 80% 45% at 88% 22%, rgba(245, 158, 11, 0.28) 0%, transparent 60%),
+    radial-gradient(ellipse 85% 50% at 50% 92%, rgba(99, 102, 241, 0.32) 0%, transparent 65%),
+    linear-gradient(165deg, #0b0718 0%, #140c29 46%, #0c0e1d 100%);
+  --retro-accent: #f59e0b;
+  --retro-accent-2: #ec4899;
+  --retro-accent-soft: rgba(245, 158, 11, 0.18);
+  --retro-border: rgba(245, 158, 11, 0.38);
+  --retro-card-bg: rgba(15, 16, 32, 0.78);
+}
+
+.retro-theme-gold {
+  background:
+    radial-gradient(ellipse 85% 45% at 20% 12%, rgba(245, 158, 11, 0.28) 0%, transparent 60%),
+    radial-gradient(ellipse 75% 45% at 85% 86%, rgba(234, 179, 8, 0.22) 0%, transparent 60%),
+    linear-gradient(165deg, #090a10 0%, #141219 50%, #191512 100%);
+  --retro-accent: #fbbf24;
+  --retro-accent-2: #f59e0b;
+  --retro-accent-soft: rgba(245, 158, 11, 0.16);
+  --retro-border: rgba(251, 191, 36, 0.4);
+  --retro-card-bg: rgba(17, 19, 28, 0.84);
+}
+
+.retro-theme-steam {
+  background:
+    radial-gradient(ellipse 85% 45% at 15% 15%, rgba(6, 182, 212, 0.28) 0%, transparent 60%),
+    radial-gradient(ellipse 80% 45% at 85% 85%, rgba(59, 130, 246, 0.26) 0%, transparent 62%),
+    linear-gradient(165deg, #070e18 0%, #0d1829 52%, #0a1424 100%);
+  --retro-accent: #22d3ee;
+  --retro-accent-2: #3b82f6;
+  --retro-accent-soft: rgba(34, 211, 238, 0.16);
+  --retro-border: rgba(34, 211, 238, 0.38);
+  --retro-card-bg: rgba(11, 20, 34, 0.84);
+}
+
+.retro-theme-emerald {
+  background:
+    radial-gradient(ellipse 85% 45% at 20% 15%, rgba(16, 185, 129, 0.28) 0%, transparent 60%),
+    radial-gradient(ellipse 80% 45% at 85% 85%, rgba(6, 182, 212, 0.22) 0%, transparent 62%),
+    linear-gradient(165deg, #06120e 0%, #0a1d17 50%, #091916 100%);
+  --retro-accent: #34d399;
+  --retro-accent-2: #10b981;
+  --retro-accent-soft: rgba(52, 211, 153, 0.16);
+  --retro-border: rgba(52, 211, 153, 0.38);
+  --retro-card-bg: rgba(10, 24, 20, 0.84);
+}
+
+.retro-theme-purple {
+  background:
+    radial-gradient(ellipse 85% 45% at 18% 14%, rgba(168, 85, 247, 0.3) 0%, transparent 60%),
+    radial-gradient(ellipse 80% 45% at 85% 86%, rgba(236, 72, 153, 0.22) 0%, transparent 62%),
+    linear-gradient(165deg, #0c0818 0%, #170f2e 50%, #120c24 100%);
+  --retro-accent: #c084fc;
+  --retro-accent-2: #ec4899;
+  --retro-accent-soft: rgba(192, 132, 252, 0.16);
+  --retro-border: rgba(192, 132, 252, 0.4);
+  --retro-card-bg: rgba(20, 14, 38, 0.82);
+}
+
+/* Camadas de fundo atmosférico full-bleed */
+.retro-bg-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.retro-bg-mosaic {
+  position: absolute;
+  inset: -40px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  opacity: 0.18;
+  filter: blur(10px) saturate(1.2);
+  transform: scale(1.06);
+}
+
+.retro-bg-mosaic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 16px;
+}
+
+.retro-bg-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(8, 9, 18, 0.82) 0%,
+    rgba(8, 9, 18, 0.56) 35%,
+    rgba(8, 9, 18, 0.72) 70%,
+    rgba(8, 9, 18, 0.92) 100%
+  );
+}
+
+.retro-bg-grid {
+  position: absolute;
+  inset: 0;
+  opacity: 0.08;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.35) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.35) 1px, transparent 1px);
+  background-size: 72px 72px;
+}
+
+/* Guia visual discreta de área segura (somente no preview, oculta no export PNG) */
+.retro-safe-guides {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+}
+.retro-safe-guide-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 168px;
+  border-bottom: 2px dashed rgba(255, 255, 255, 0.22);
+  background: rgba(0, 0, 0, 0.22);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 14px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.45);
+}
+.retro-safe-guide-bottom {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 172px;
+  border-top: 2px dashed rgba(255, 255, 255, 0.22);
+  background: rgba(0, 0, 0, 0.22);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 14px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+/* Área interna segura (960 x 1580) */
+.retro-safe-content {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+/* Marca / Cabeçalho compacto */
+.retro-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding-bottom: 24px;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.1);
+}
+
+.retro-brand-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 24px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 2px solid var(--retro-border);
+}
+
+.retro-brand-11 {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #f59e0b, #fbbf24);
+  color: #090a0f;
+  font-family: 'Outfit', system-ui, sans-serif;
+  font-weight: 900;
+  font-size: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.45);
+}
+
+.retro-brand-label {
+  font-family: 'Outfit', system-ui, sans-serif;
+  font-weight: 800;
+  font-size: 22px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #ffffff;
+}
+
+.retro-user-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  padding: 8px 22px 8px 10px;
+  max-width: 420px;
+}
+
+.retro-user-mini-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #1e293b;
+  border: 2px solid var(--retro-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 20px;
+  color: var(--retro-accent);
+  flex-shrink: 0;
+}
+
+.retro-user-mini-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.retro-user-mini-name {
+  font-size: 22px;
+  font-weight: 700;
+  color: #f1f5f9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Rodapé padronizado dentro da margem segura */
+.retro-footer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding-top: 22px;
+  border-top: 2px solid rgba(255, 255, 255, 0.1);
+}
+
+.retro-footer-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 21px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.retro-footer-tag {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--retro-accent);
+  background: var(--retro-accent-soft);
+  border: 1.5px solid var(--retro-border);
+  padding: 8px 18px;
+  border-radius: 999px;
+}
+
+/* ==========================================================================
+   SLIDE 1: APRESENTAÇÃO INICIAL (CAPA)
+   ========================================================================== */
+.retro-intro-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 36px;
+  padding: 20px 10px;
+}
+
+.retro-intro-avatar-ring {
+  width: 190px;
+  height: 190px;
+  border-radius: 44px;
+  padding: 8px;
+  background: linear-gradient(135deg, var(--retro-accent), var(--retro-accent-2));
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 48px var(--retro-accent-soft);
+}
+
+.retro-intro-avatar-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 36px;
+  overflow: hidden;
+  background: #0f172a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Outfit', system-ui, sans-serif;
+  font-size: 82px;
+  font-weight: 900;
+  color: var(--retro-accent);
+}
+
+.retro-intro-avatar-inner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.retro-intro-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 28px;
+  border-radius: 999px;
+  background: var(--retro-accent-soft);
+  border: 2px solid var(--retro-border);
+  font-family: 'Outfit', system-ui, sans-serif;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--retro-accent);
+}
+
+.retro-intro-year {
+  font-family: 'Outfit', system-ui, sans-serif;
+  font-size: 210px;
+  line-height: 0.92;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  color: #ffffff;
+  text-shadow: 0 18px 50px rgba(0, 0, 0, 0.75), 0 0 60px var(--retro-accent-soft);
+  margin: -10px 0;
+}
+
+.retro-intro-headline {
+  font-family: 'Outfit', system-ui, sans-serif;
+  font-size: 52px;
+  line-height: 1.18;
+  font-weight: 800;
+  color: #f8fafc;
+  max-width: 860px;
+}
+
+.retro-intro-headline-name {
+  color: var(--retro-accent);
+}
+
+.retro-intro-sub {
+  font-size: 28px;
+  line-height: 1.45;
+  color: #cbd5e1;
+  max-width: 780px;
+  font-weight: 500;
+}
+
+.retro-intro-covers-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin-top: 12px;
+  padding: 18px 24px;
+  border-radius: 28px;
+  background: rgba(15, 23, 42, 0.58);
+  border: 2px solid rgba(255, 255, 255, 0.12);
+}
+
+.retro-intro-strip-cover {
+  width: 132px;
+  height: 176px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.6);
+  background: #0f172a;
+}
+
+.retro-intro-strip-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ==========================================================================
+   SLIDE 2: ESTATÍSTICAS BÁSICAS & TOP 3 MAIORES NOTAS
+   ========================================================================== */
+.retro-section-title-block {
+  margin-top: 26px;
+  margin-bottom: 24px;
+}
+
+.retro-section-kicker {
+  font-family: 'Outfit', system-ui, sans-serif;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--retro-accent);
+  margin-bottom: 6px;
+}
+
+.retro-section-title {
+  font-family: 'Outfit', system-ui, sans-serif;
+  font-size: 54px;
+  line-height: 1.08;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.retro-stats-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+}
+
+.retro-kpi-card {
+  background: var(--retro-card-bg);
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  border-radius: 28px;
+  padding: 28px 30px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.4);
+}
+
+.retro-kpi-card.is-accent {
+  border-color: var(--retro-border);
+}
+
+.retro-kpi-label {
+  font-size: 22px;
+  font-weight: 700;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.retro-kpi-value {
+  font-family: 'Outfit', system-ui, sans-serif;
+  font-size: 76px;
+  line-height: 1;
+  font-weight: 900;
+  color: #ffffff;
+  letter-spacing: -0.03em;
+}
+
+.retro-kpi-sub {
+  font-size: 21px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.retro-platform-hero-card {
+  margin-top: 22px;
+  background: var(--retro-card-bg);
+  border: 2px solid var(--retro-border);
+  border-radius: 28px;
+  padding: 26px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.4);
+}
+
+.retro-platform-icon-box {
+  width: 82px;
+  height: 82px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 12px;
+}
+
+.retro-platform-icon-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.retro-platform-name {
+  font-family: 'Outfit', system-ui, sans-serif;
+  font-size: 40px;
+  line-height: 1.1;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.retro-top3-wrap {
+  margin-top: 28px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.retro-top3-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.retro-top3-title {
+  font-family: 'Outfit', system-ui, sans-serif;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--retro-accent);
+}
+
+.retro-top3-note {
+  font-size: 19px;
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.retro-top3-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1;
+  justify-content: center;
+}
+
+.retro-top3-item {
+  background: var(--retro-card-bg);
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  border-radius: 26px;
+  padding: 18px 24px;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.42);
+}
+
+.retro-top3-item.is-first {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.22) 0%, rgba(18, 20, 34, 0.92) 65%);
+  border: 2.5px solid rgba(251, 191, 36, 0.65);
+  box-shadow: 0 18px 40px rgba(245, 158, 11, 0.18);
+}
+
+.retro-top3-rank {
+  width: 68px;
+  height: 68px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Outfit', system-ui, sans-serif;
+  font-size: 32px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.retro-top3-rank.rank-1 {
+  background: linear-gradient(135deg, #f59e0b, #fde047);
+  color: #090a0f;
+}
+
+.retro-top3-rank.rank-2 {
+  background: linear-gradient(135deg, #94a3b8, #e2e8f0);
+  color: #0f172a;
+}
+
+.retro-top3-rank.rank-3 {
+  background: linear-gradient(135deg, #b45309, #f59e0b);
+  color: #ffffff;
+}
+
+.retro-top3-cover {
+  width: 102px;
+  height: 136px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  background: #0f172a;
+  flex-shrink: 0;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.5);
+}
+
+.retro-top3-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.retro-top3-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.retro-top3-game-title {
+  font-family: 'Outfit', system-ui, sans-serif;
+  font-size: 32px;
+  line-height: 1.15;
+  font-weight: 800;
+  color: #ffffff;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.retro-top3-meta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 21px;
+  color: #cbd5e1;
+  font-weight: 600;
+}
+
+/* Badge de nota para Retrospectiva */
+.retro-rating-badge {
+  min-width: 96px;
+  height: 78px;
+  border-radius: 20px;
+  padding: 0 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-family: 'Outfit', system-ui, sans-serif;
+  font-size: 34px;
+  font-weight: 900;
+  flex-shrink: 0;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+}
+
+.retro-rating-badge.is-11 {
+  background: linear-gradient(135deg, #d97706, #fbbf24);
+  color: #090a0f;
+  border-color: #fef08a;
+  box-shadow: 0 0 24px rgba(245, 158, 11, 0.45);
+}
+
+.retro-rating-badge.is-high {
+  background: rgba(16, 185, 129, 0.22);
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.55);
+}
+
+.retro-rating-badge.is-mid {
+  background: rgba(234, 179, 8, 0.2);
+  color: #fde047;
+  border-color: rgba(234, 179, 8, 0.5);
+}
+
+.retro-rating-badge.is-low {
+  background: rgba(244, 63, 94, 0.2);
+  color: #fda4af;
+  border-color: rgba(244, 63, 94, 0.5);
+}
+
+.retro-rating-badge.is-none {
+  background: rgba(100, 116, 139, 0.22);
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.35);
+  font-size: 24px;
+}
+
+/* ==========================================================================
+   SLIDES 3+: LISTA DE JOGOS ZERADOS NO ANO (1 COLUNA E 2 COLUNAS)
+   ========================================================================== */
+.retro-list-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 22px;
+  margin-bottom: 20px;
+}
+
+.retro-list-title {
+  font-family: 'Outfit', system-ui, sans-serif;
+  font-size: 46px;
+  line-height: 1.08;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.retro-list-subtitle {
+  font-size: 22px;
+  color: #cbd5e1;
+  font-weight: 600;
+  margin-top: 4px;
+}
+
+.retro-list-page-pill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--retro-accent);
+  background: var(--retro-accent-soft);
+  border: 2px solid var(--retro-border);
+  padding: 10px 22px;
+  border-radius: 18px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Modo 1 Coluna (até 16 jogos no ano, máx 8 por página) */
+.retro-games-list-single {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 14px;
+  min-height: 0;
+}
+
+.retro-game-row {
+  flex: 1;
+  max-height: 162px;
+  min-height: 124px;
+  background: var(--retro-card-bg);
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  border-radius: 22px;
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+}
+
+.retro-game-row.is-masterpiece {
+  border-color: rgba(251, 191, 36, 0.55);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.14) 0%, rgba(15, 17, 30, 0.88) 70%);
+}
+
+.retro-game-index {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 22px;
+  font-weight: 800;
+  color: #94a3b8;
+  width: 44px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.retro-game-row-cover {
+  width: 84px;
+  height: 112px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  background: #0f172a;
+  flex-shrink: 0;
+}
+
+.retro-game-row-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.retro-game-row-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.retro-game-row-title {
+  font-family: 'Outfit', system-ui, sans-serif;
+  font-size: 28px;
+  line-height: 1.15;
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.retro-game-row-tags {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.retro-chip-platform {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  background: rgba(30, 41, 59, 0.9);
+  border: 1.5px solid rgba(148, 163, 184, 0.28);
+  color: #e2e8f0;
+  font-size: 18px;
+  font-weight: 700;
+  max-width: 260px;
+}
+
+.retro-chip-platform img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.retro-chip-platform span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.retro-chip-condition {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  font-size: 18px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.retro-cond-platinum {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fde68a;
+  border: 1.5px solid rgba(245, 158, 11, 0.5);
+}
+
+.retro-cond-standard {
+  background: rgba(16, 185, 129, 0.18);
+  color: #a7f3d0;
+  border: 1.5px solid rgba(16, 185, 129, 0.45);
+}
+
+.retro-cond-reduced {
+  background: rgba(56, 189, 248, 0.18);
+  color: #bae6fd;
+  border: 1.5px solid rgba(56, 189, 248, 0.45);
+}
+
+.retro-cond-endless {
+  background: rgba(168, 85, 247, 0.2);
+  color: #e9d5ff;
+  border: 1.5px solid rgba(168, 85, 247, 0.45);
+}
+
+.retro-row-rating {
+  min-width: 82px;
+  height: 66px;
+  border-radius: 16px;
+  padding: 0 14px;
+  font-size: 28px;
+}
+
+/* Modo 2 Colunas (> 16 jogos no ano, máx 12 por página = 6 linhas x 2 cols) */
+.retro-games-grid-double {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(170px, 206px);
+  gap: 16px;
+  align-content: start;
+  min-height: 0;
+}
+
+.retro-game-tile {
+  background: var(--retro-card-bg);
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  border-radius: 22px;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  overflow: hidden;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+}
+
+.retro-game-tile.is-masterpiece {
+  border-color: rgba(251, 191, 36, 0.55);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.15) 0%, rgba(15, 17, 30, 0.9) 70%);
+}
+
+.retro-game-tile-cover {
+  width: 96px;
+  height: 128px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  background: #0f172a;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.retro-game-tile-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.retro-game-tile-num {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  background: rgba(9, 10, 18, 0.86);
+  color: #e2e8f0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 14px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.retro-game-tile-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  height: 100%;
+  padding: 2px 0;
+}
+
+.retro-game-tile-title {
+  font-family: 'Outfit', system-ui, sans-serif;
+  font-size: 23px;
+  line-height: 1.15;
+  font-weight: 800;
+  color: #ffffff;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.retro-game-tile-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.retro-game-tile-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.retro-tile-platform {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #cbd5e1;
+  max-width: 210px;
+}
+
+.retro-tile-platform img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.retro-tile-platform span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.retro-tile-condition {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.retro-tile-rating {
+  min-width: 62px;
+  height: 44px;
+  border-radius: 12px;
+  padding: 0 10px;
+  font-size: 21px;
+}
+
+/* Barrinhas de progresso do Carrossel de Stories */
+.retro-story-bars {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.retro-story-bar-btn {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.28);
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.2s ease;
+  border: 0;
+  padding: 0;
+}
+
+.retro-story-bar-btn:hover {
+  transform: scaleY(1.35);
+}
+
+.retro-story-bar-btn.is-passed {
+  background: rgba(245, 158, 11, 0.65);
+}
+
+.retro-story-bar-btn.is-active {
+  background: linear-gradient(90deg, #f59e0b, #ec4899);
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.6);
+}
+
+
 
 
 
