@@ -3792,6 +3792,76 @@ html.is-dragging-card * {
   animation: rouletteCoverPulse 0.18s ease-in-out infinite;
 }
 
+/* Alertas com fundo/borda garantidos no Modal de Importação & Sincronização */
+.store-alert-loading {
+  background: rgba(30, 27, 75, 0.85) !important;
+  border: 1.5px solid rgba(56, 189, 248, 0.55) !important;
+  color: #e0f2fe !important;
+}
+
+.store-alert-success {
+  background: rgba(6, 78, 59, 0.72) !important;
+  border: 1.5px solid rgba(16, 185, 129, 0.55) !important;
+  color: #d1fae5 !important;
+}
+
+.store-alert-error {
+  background: rgba(136, 19, 55, 0.72) !important;
+  border: 1.5px solid rgba(244, 63, 94, 0.6) !important;
+  color: #ffe4e6 !important;
+}
+
+.store-alert-warn {
+  background: rgba(120, 53, 15, 0.65) !important;
+  border: 1.5px solid rgba(245, 158, 11, 0.55) !important;
+  color: #fef3c7 !important;
+}
+
+/* Cards, badges e botões com estilos garantidos no Modal 18 (Coleção) */
+.store-card-primary-cyan {
+  background: rgba(15, 23, 42, 0.88);
+  border: 1.5px solid rgba(6, 182, 212, 0.48);
+}
+
+.store-card-primary-purple {
+  background: rgba(15, 23, 42, 0.88);
+  border: 1.5px solid rgba(168, 85, 247, 0.5);
+}
+
+.store-card-secondary {
+  background: rgba(15, 23, 42, 0.62);
+  border: 1px solid rgba(100, 116, 139, 0.35);
+}
+
+.store-badge-ok {
+  background: rgba(16, 185, 129, 0.18);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  color: #6ee7b7;
+}
+
+.store-badge-warn {
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fcd34d;
+}
+
+.store-btn-cyan {
+  background-color: #0e7490;
+  color: #ffffff;
+}
+.store-btn-cyan:hover {
+  background-color: #0891b2;
+}
+
+.store-btn-purple {
+  background-color: #9333ea;
+  color: #ffffff;
+}
+.store-btn-purple:hover {
+  background-color: #a855f7;
+}
+
+
 
 
 

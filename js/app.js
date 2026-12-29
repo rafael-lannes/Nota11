@@ -6199,9 +6199,11 @@ Headset / Áudio: `;
           nextTick(() => refreshLucideIcons());
         } catch (err) {
           console.error('[GogSync] Erro:', err);
-          storeSyncErrorMsg.value = err.message || 'Não foi possível consultar o perfil público da GOG.';
           storeSyncNeedsDeploy.value = Boolean(err && err.isNotDeployed);
-          showToast(storeSyncNeedsDeploy.value ? 'Edge Function store-proxy ainda não publicada no Supabase.' : storeSyncErrorMsg.value, 'error');
+          storeSyncErrorMsg.value = storeSyncNeedsDeploy.value
+            ? 'O proxy store-proxy ainda não foi publicado no Supabase. Use a opção acima ("Importar da GOG por Arquivo Salvo .JSON/.HTML") para importar agora mesmo sem proxy, ou publique a função:'
+            : (err.message || 'Não foi possível consultar o perfil público da GOG.');
+          showToast(storeSyncNeedsDeploy.value ? 'Proxy store-proxy não publicado — use o botão .JSON/.HTML da GOG acima!' : storeSyncErrorMsg.value, 'error');
         } finally {
           isStoreSyncLoading.value = false;
           storeSyncLoadingText.value = '';
@@ -6319,15 +6321,36 @@ Headset / Áudio: `;
         return items;
       };
 
+      const normalizeGogCoverUrl = (rawImg) => {
+        const img = String(rawImg || '').trim();
+        if (!img) return '';
+        let url = img;
+        if (url.startsWith('//')) url = 'https:' + url;
+        else if (!url.startsWith('http://') && !url.startsWith('https://')) {
+          url = `https://images.gog-statics.com/${url.replace(/^\/+/, '')}`;
+        }
+        // URLs da GOG em getFilteredProducts frequentemente vêm sem extensão .jpg
+        if (url.includes('gog-statics.com') && !/\.(jpg|jpeg|png|webp)(\?|$)/i.test(url)) {
+          url += '_product_tile_256.jpg';
+        }
+        return url;
+      };
+
       const parseCollectionJsonContent = (jsonText) => {
         const data = JSON.parse(jsonText);
         let arr = [];
+        let isGogFormat = false;
         if (Array.isArray(data)) arr = data;
         else if (data && Array.isArray(data.collection)) arr = data.collection;
         else if (data && Array.isArray(data.games)) arr = data.games;
         else if (data && Array.isArray(data.library)) arr = data.library;
         else if (data && Array.isArray(data.items)) arr = data.items;
-        else if (data && data.response && Array.isArray(data.response.games)) arr = data.response.games; // Formato oficial Steam GetOwnedGames JSON!
+        else if (data && data.response && Array.isArray(data.response.games)) arr = data.response.games; // Steam GetOwnedGames JSON
+        else if (data && Array.isArray(data.products)) { arr = data.products; isGogFormat = true; } // GOG getFilteredProducts JSON!
+        else if (data && data._embedded && Array.isArray(data._embedded.items)) {
+          arr = data._embedded.items.map(r => (r && r.game) ? r.game : r).filter(Boolean);
+          isGogFormat = true; // GOG public games/stats JSON!
+        }
 
         const items = [];
         arr.forEach(entry => {
@@ -6341,18 +6364,20 @@ Headset / Áudio: `;
 
           let platform = entry.platform || entry.Platform || (Array.isArray(entry.platforms) ? entry.platforms[0] : '') || (Array.isArray(entry.Platforms) ? entry.Platforms[0] : '');
           if (platform && typeof platform === 'object') platform = platform.name || platform.Name || '';
-          platform = String(platform || collectionImportDefaultPlatform.value || 'PC').trim();
+          platform = String(platform || (isGogFormat ? 'PC' : collectionImportDefaultPlatform.value) || 'PC').trim();
 
-          let store = entry.store || entry.source || entry.Source || entry.runner || entry.library || '';
+          let store = entry.store || entry.source || entry.Source || entry.runner || entry.library || (isGogFormat ? 'GOG' : '');
           if (store && typeof store === 'object') store = store.name || store.Name || '';
           store = String(store || collectionImportDefaultStore.value || '').trim();
           if (store.toLowerCase() === 'legendary' || store.toLowerCase() === 'epic') store = 'Epic Games';
           else if (store.toLowerCase() === 'gog') store = 'GOG';
           else if (store.toLowerCase() === 'steam') store = 'Steam';
 
-          const appId = entry.appid || entry.steam_appid || entry.externalId || '';
+          const appId = entry.appid || entry.steam_appid || (isGogFormat ? entry.id : '') || entry.externalId || '';
           let coverUrl = String(entry.coverUrl || entry.cover || entry.art_cover || entry.art_square || entry.image || '').trim();
-          if (!coverUrl && appId && /^\d+$/.test(String(appId))) {
+          if (isGogFormat || (coverUrl && coverUrl.includes('gog-statics.com'))) {
+            coverUrl = normalizeGogCoverUrl(coverUrl);
+          } else if (!coverUrl && appId && /^\d+$/.test(String(appId))) {
             coverUrl = buildSteamCdnCover(appId);
           }
 
@@ -6471,6 +6496,53 @@ Headset / Áudio: `;
             }
             if (title) addSteamItem(appId, title);
           });
+        }
+
+        // 2B. Página da GOG salva (gog.com/en/account ou gog.com/u/.../games)
+        if (items.length === 0) {
+          const isGogHtml = raw.toLowerCase().includes('gog.com') || raw.includes('gog-statics.com') || raw.includes('product-title__text');
+          if (isGogHtml) {
+            const seenGog = new Set();
+            const addGogItem = (id, title, img) => {
+              const cleanTitle = String(title || '').replace(/\s+/g, ' ').trim();
+              if (!cleanTitle || cleanTitle.length < 2) return;
+              const dedupe = normalizeCollectionTitleKey(cleanTitle);
+              if (seenGog.has(dedupe)) return;
+              seenGog.add(dedupe);
+              items.push({
+                title: cleanTitle,
+                platform: 'PC',
+                store: 'GOG',
+                externalId: id ? String(id) : '',
+                coverUrl: normalizeGogCoverUrl(img || '')
+              });
+            };
+
+            // Tenta JSON inline de accountProducts / products em páginas GOG salvas
+            const gogJsonMatches = raw.match(/"products"\s*:\s*(\[\s*\{[\s\S]*?\}\s*\])/i);
+            if (gogJsonMatches && gogJsonMatches[1]) {
+              try {
+                const prods = JSON.parse(gogJsonMatches[1]);
+                if (Array.isArray(prods)) {
+                  prods.forEach(p => {
+                    if (p && p.title) addGogItem(p.id, p.title, p.image || '');
+                  });
+                }
+              } catch (e) {}
+            }
+
+            // Fallback DOM para página GOG salva via Ctrl+S (product-row / product-title__text)
+            if (items.length === 0 && doc) {
+              const titleNodes = doc.querySelectorAll('.product-title__text, [ng-bind="product.title"], .game-title, [data-testid="product-title"]');
+              titleNodes.forEach(node => {
+                const title = (node.textContent || '').trim();
+                const card = node.closest('.product-row, .product-tile, .game-item, a, li');
+                const imgEl = card ? card.querySelector('img') : null;
+                const imgSrc = imgEl ? (imgEl.getAttribute('src') || imgEl.getAttribute('ng-src') || imgEl.getAttribute('data-src') || '') : '';
+                addGogItem('', title, imgSrc);
+              });
+            }
+          }
         }
 
         // 3. Fallback universal para qualquer HTML salvo da Steam ou SteamDB contendo links /app/<id>

@@ -41,7 +41,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='25' fill='%2312141c'/><rect x='3' y='3' width='94' height='94' rx='22' fill='none' stroke='%23f59e0b' stroke-width='6'/><text x='50%' y='69%' font-family='system-ui, -apple-system, sans-serif' font-weight='900' font-size='56' fill='%23f59e0b' text-anchor='middle'>11</text></svg>">
 
   <!-- Estilos Customizados & Modo Mobile Adaptativo -->
-  <link rel="stylesheet" href="css/styles.css?v=1.4.2">
+  <link rel="stylesheet" href="css/styles.css?v=1.4.4">
   <link rel="stylesheet" href="css/mobile.css?v=1.0.2">
 </head>
 <body class="bg-[#090a0f] text-slate-200 min-h-screen antialiased selection:bg-purple-600 selection:text-white">
@@ -14457,12 +14457,12 @@
               class="py-2 px-2 rounded-lg text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
             >
               <i data-lucide="globe" class="w-3.5 h-3.5"></i>
-              <span>GOG (Público)</span>
+              <span>GOG</span>
             </button>
             <button
               type="button"
               @click="setCollectionImportMode('text')"
-              :class="collectionImportMode === 'text' ? 'bg-cyan-700 text-white font-bold shadow-sm' : 'text-slate-400 hover:text-white'"
+              :class="collectionImportMode === 'text' ? 'bg-cyan-600 text-white font-bold shadow-sm' : 'text-slate-400 hover:text-white'"
               class="py-2 px-2 rounded-lg text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
             >
               <i data-lucide="list-plus" class="w-3.5 h-3.5"></i>
@@ -14471,7 +14471,7 @@
             <button
               type="button"
               @click="setCollectionImportMode('file')"
-              :class="collectionImportMode === 'file' ? 'bg-cyan-700 text-white font-bold shadow-sm' : 'text-slate-400 hover:text-white'"
+              :class="collectionImportMode === 'file' ? 'bg-cyan-600 text-white font-bold shadow-sm' : 'text-slate-400 hover:text-white'"
               class="py-2 px-2 rounded-lg text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
             >
               <i data-lucide="file-up" class="w-3.5 h-3.5"></i>
@@ -14482,7 +14482,7 @@
           <!-- MODO 1: STEAM (SEM API KEY VIA .HTML DA STEAM/STEAMDB + OPÇÃO POR LINK QUANDO PROXY ESTIVER ATIVO) -->
           <div v-if="collectionImportMode === 'steam'" class="space-y-3">
             <!-- Opção Principal 100% Sem API Key: Página Salva .HTML da Steam ou SteamDB -->
-            <div class="p-4 rounded-2xl bg-slate-900/80 border border-cyan-500/40 space-y-3">
+            <div class="p-4 rounded-2xl store-card-primary-cyan space-y-3">
               <div class="flex items-start justify-between gap-2">
                 <div class="space-y-0.5">
                   <div class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">
@@ -14506,7 +14506,7 @@
                 <li>Envie o arquivo salvo abaixo — tudo é lido <strong>localmente no seu navegador</strong> já com as capas HD oficiais da Steam!</li>
               </ol>
 
-              <label class="flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl bg-cyan-700 hover:bg-cyan-600 text-white text-xs font-extrabold shadow-md transition-all active:scale-95 cursor-pointer">
+              <label class="flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl store-btn-cyan text-xs font-extrabold shadow-md transition-all active:scale-95 cursor-pointer">
                 <i data-lucide="file-code" class="w-4 h-4"></i>
                 <span>{{ collectionImportFileName ? 'Arquivo selecionado: ' + collectionImportFileName : 'Selecionar arquivo .HTML salvo (Steam ou SteamDB)' }}</span>
                 <input type="file" accept=".html,.htm,text/html" class="hidden" @change="handleCollectionFileUpload" />
@@ -14514,13 +14514,13 @@
             </div>
 
             <!-- Opção Automática por Link (somente quando o servidor possuir store-proxy + STEAM_API_KEY) -->
-            <div class="p-4 rounded-2xl bg-slate-900/60 border border-indigo-500/25 space-y-2">
+            <div class="p-4 rounded-2xl store-card-secondary space-y-2">
               <div class="flex items-center justify-between gap-2 flex-wrap">
                 <label class="text-xs font-bold text-slate-200">Sincronização direta por Link do Perfil Steam</label>
-                <span v-if="storeProxyStatus.available && storeProxyStatus.hasServerSteamKey" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/35">
+                <span v-if="storeProxyStatus.available && storeProxyStatus.hasServerSteamKey" class="text-[10px] font-bold px-2 py-0.5 rounded-full store-badge-ok">
                   ● Ativo no servidor
                 </span>
-                <span v-else class="text-[10px] font-semibold text-slate-400">
+                <span v-else class="text-[10px] font-semibold px-2 py-0.5 rounded-full store-badge-warn">
                   Requer proxy + secret STEAM_API_KEY no servidor
                 </span>
               </div>
@@ -14536,7 +14536,7 @@
                   type="button"
                   @click="fetchSteamCollectionPreview"
                   :disabled="isStoreSyncLoading"
-                  class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50 flex-shrink-0"
+                  class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50 flex-shrink-0"
                 >
                   <svg v-if="isStoreSyncLoading" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
                   <i v-else data-lucide="search" class="w-3.5 h-3.5"></i>
@@ -14546,31 +14546,68 @@
             </div>
           </div>
 
-          <!-- MODO 2: SINCRONIZAÇÃO PERFIL PÚBLICO GOG -->
-          <div v-else-if="collectionImportMode === 'gog'" class="space-y-3 p-4 rounded-2xl bg-slate-900/75 border border-purple-500/30">
-            <div class="space-y-1">
-              <label class="text-xs font-bold text-white block">Usuário ou Link do Perfil Público GOG</label>
+          <!-- MODO 2: GOG (LOCAL SEM PROXY VIA .JSON/.HTML + OPÇÃO POR LINK PÚBLICO) -->
+          <div v-else-if="collectionImportMode === 'gog'" class="space-y-3">
+            <!-- Opção Principal 100% Local (funciona na Web e PC sem proxy, até em perfil privado!) -->
+            <div class="p-4 rounded-2xl store-card-primary-purple space-y-3">
+              <div class="space-y-0.5">
+                <div class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">
+                  <span>✓ 100% Local • Sem API Key • Funciona até em perfil GOG privado</span>
+                </div>
+                <h4 class="text-xs sm:text-sm font-extrabold text-white">
+                  Importar da GOG por Arquivo Salvo (.JSON ou .HTML)
+                </h4>
+              </div>
+
+              <ol class="text-[11px] text-slate-300 space-y-1 list-decimal list-inside leading-relaxed">
+                <li>
+                  Estando logado na GOG no navegador, abra o
+                  <a href="https://www.gog.com/account/getFilteredProducts?mediaType=1&page=1" target="_blank" rel="noopener" class="text-purple-300 underline font-semibold">JSON oficial da sua conta GOG ↗</a>
+                  (ou sua página de <a href="https://www.gog.com/en/account" target="_blank" rel="noopener" class="text-purple-300 underline font-semibold">Jogos GOG ↗</a>).
+                </li>
+                <li>Pressione <kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-white font-mono text-[10px]">Ctrl + S</kbd> para salvar o arquivo (<strong class="text-white">.json</strong> ou <strong class="text-white">.html</strong>).</li>
+                <li>Selecione o arquivo abaixo — seus jogos e capas oficiais da GOG são importados na hora!</li>
+              </ol>
+
+              <label class="flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl store-btn-purple text-xs font-extrabold shadow-md transition-all active:scale-95 cursor-pointer">
+                <i data-lucide="file-up" class="w-4 h-4"></i>
+                <span>{{ collectionImportFileName ? 'Arquivo selecionado: ' + collectionImportFileName : 'Selecionar arquivo salvo da GOG (.JSON ou .HTML)' }}</span>
+                <input type="file" accept=".json,.html,.htm,application/json,text/html" class="hidden" @change="handleCollectionFileUpload" />
+              </label>
+            </div>
+
+            <!-- Opção Secundária: Sincronização Direta por Perfil Público GOG -->
+            <div class="p-4 rounded-2xl store-card-secondary space-y-2">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <label class="text-xs font-bold text-slate-200">Sincronização direta por Perfil Público GOG</label>
+                <span v-if="storeProxyStatus.available" class="text-[10px] font-bold px-2 py-0.5 rounded-full store-badge-ok">
+                  ● Proxy ativo ({{ storeProxyStatus.mode === 'native' ? 'Windows' : 'Supabase' }})
+                </span>
+                <span v-else class="text-[10px] font-semibold px-2 py-0.5 rounded-full store-badge-warn">
+                  Requer proxy store-proxy no Supabase (ou App Windows)
+                </span>
+              </div>
               <div class="flex flex-col sm:flex-row gap-2">
                 <input
                   v-model="gogImportUsername"
                   type="text"
                   @keyup.enter="fetchGogCollectionPreview"
                   placeholder="Ex.: https://www.gog.com/u/seu_usuario ou seu_usuario"
-                  class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-purple-500"
+                  class="flex-1 px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none"
                 />
                 <button
                   type="button"
                   @click="fetchGogCollectionPreview"
                   :disabled="isStoreSyncLoading"
-                  class="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-md transition-all active:scale-95 cursor-pointer disabled:opacity-50 flex-shrink-0"
+                  class="px-4 py-2 rounded-xl store-btn-purple text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50 flex-shrink-0"
                 >
                   <svg v-if="isStoreSyncLoading" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
                   <i v-else data-lucide="search" class="w-3.5 h-3.5"></i>
-                  <span>{{ isStoreSyncLoading ? 'Buscando...' : 'Buscar Jogos GOG' }}</span>
+                  <span>{{ isStoreSyncLoading ? 'Buscando...' : 'Buscar por Link' }}</span>
                 </button>
               </div>
               <p class="text-[11px] text-slate-400">
-                Em <strong class="text-slate-200">gog.com/account/settings/privacy</strong> defina a visibilidade de <strong>Jogos</strong> como <strong>Público</strong>. Para Epic Games ou perfis privados, use a aba <button type="button" @click="setCollectionImportMode('file')" class="text-cyan-400 underline font-semibold cursor-pointer">Arquivo / Epic</button> (Playnite / Heroic / GOG Galaxy).
+                Requer perfil público em <strong class="text-slate-200">gog.com/account/settings/privacy</strong> (Jogos: Público).
               </p>
             </div>
           </div>
@@ -14626,21 +14663,24 @@
           </div>
 
           <!-- Indicador Visível de Carregamento Ativo -->
-          <div v-if="isStoreSyncLoading" class="p-3.5 rounded-xl bg-indigo-950/70 border border-indigo-500/50 text-xs text-indigo-200 flex items-center gap-3">
+          <div v-if="isStoreSyncLoading" class="store-alert-loading p-3.5 rounded-xl text-xs flex items-center gap-3">
             <svg class="w-5 h-5 animate-spin text-cyan-400 flex-shrink-0" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
             <div class="space-y-0.5">
               <strong class="text-white block font-bold">Sincronizando biblioteca...</strong>
-              <span class="text-[11px] text-indigo-200">{{ storeSyncLoadingText || 'Aguardando resposta da loja...' }}</span>
+              <span class="text-[11px] text-cyan-100">{{ storeSyncLoadingText || 'Aguardando resposta da loja...' }}</span>
             </div>
           </div>
 
           <!-- Mensagem de Sucesso / Erro da Sincronização -->
-          <div v-if="storeSyncStatusMsg" class="p-3 rounded-xl bg-emerald-950/60 border border-emerald-500/40 text-xs text-emerald-200 font-semibold">
+          <div v-if="storeSyncStatusMsg" class="store-alert-success p-3.5 rounded-xl text-xs font-semibold">
             {{ storeSyncStatusMsg }}
           </div>
-          <div v-if="storeSyncErrorMsg" class="p-3 rounded-xl bg-rose-950/60 border border-rose-500/40 text-xs text-rose-200 space-y-1.5">
-            <div class="font-semibold">{{ storeSyncErrorMsg }}</div>
-            <div v-if="storeSyncNeedsDeploy" class="p-2 rounded-lg bg-slate-950/80 border border-slate-800 font-mono text-[11px] text-amber-300">
+          <div v-if="storeSyncErrorMsg" class="store-alert-error p-3.5 rounded-xl text-xs space-y-2">
+            <div class="font-bold flex items-start gap-2">
+              <i data-lucide="alert-circle" class="w-4 h-4 flex-shrink-0 mt-0.5"></i>
+              <span>{{ storeSyncErrorMsg }}</span>
+            </div>
+            <div v-if="storeSyncNeedsDeploy" class="p-2 rounded-lg bg-slate-950/85 border border-slate-800 font-mono text-[11px] text-amber-300 select-all">
               npx supabase functions deploy store-proxy --no-verify-jwt
             </div>
           </div>
@@ -14704,7 +14744,7 @@
               type="button"
               @click="confirmCollectionImport"
               :disabled="collectionImportPreview.length === 0 || (collectionImportSkipDuplicates && collectionImportStats.newCount === 0)"
-              class="px-5 py-2 rounded-xl bg-cyan-700 hover:bg-cyan-600 text-white text-xs font-extrabold shadow-md cursor-pointer disabled:opacity-40"
+              class="px-5 py-2 rounded-xl store-btn-cyan text-xs font-extrabold shadow-md cursor-pointer disabled:opacity-40"
             >
               Importar {{ collectionImportSkipDuplicates ? collectionImportStats.newCount : collectionImportStats.totalParsed }} Jogos
             </button>
@@ -15058,6 +15098,6 @@
   <script src="js/services/supabaseService.js?v=1.3.9"></script>
   <script src="js/services/storageService.js?v=1.4.0"></script>
   <script src="js/services/storeImportService.js?v=1.0.1"></script>
-  <script src="js/app.js?v=1.5.18"></script>
+  <script src="js/app.js?v=1.5.20"></script>
 </body>
 </html>
