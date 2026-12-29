@@ -6096,12 +6096,6 @@ Headset / Áudio: `;
           showToast(storeSyncErrorMsg.value, 'warning');
           return;
         }
-        const apiKey = (steamImportApiKey.value || '').trim();
-        if (!apiKey && !storeProxyStatus.value.hasServerSteamKey) {
-          storeSyncErrorMsg.value = 'Informe sua Steam Web API Key gratuita (steamcommunity.com/dev/apikey) no campo abaixo — a Steam exige chave para listar jogos automaticamente.';
-          showToast('Informe sua Steam Web API Key gratuita para buscar os jogos.', 'warning');
-          return;
-        }
 
         isStoreSyncLoading.value = true;
         storeSyncLoadingText.value = 'Conectando ao proxy e consultando sua biblioteca na API da Steam...';
@@ -6112,7 +6106,7 @@ Headset / Áudio: `;
         collectionImportStats.value = { totalParsed: 0, duplicates: 0, newCount: 0 };
 
         try {
-          const res = await window.StoreImportService.fetchSteamLibrary(profile, apiKey);
+          const res = await window.StoreImportService.fetchSteamLibrary(profile, '');
           const gamesList = Array.isArray(res && res.games) ? res.games : [];
           if (gamesList.length === 0) {
             storeSyncErrorMsg.value = 'Nenhum jogo encontrado. Verifique se o perfil e "Detalhes dos jogos" estão definidos como Públicos na Steam.';
@@ -6126,9 +6120,13 @@ Headset / Áudio: `;
           nextTick(() => refreshLucideIcons());
         } catch (err) {
           console.error('[SteamSync] Erro:', err);
-          storeSyncErrorMsg.value = err.message || 'Não foi possível carregar sua biblioteca Steam.';
+          if (err && err.isMissingApiKey) {
+            storeSyncErrorMsg.value = 'O servidor ainda não possui a secret STEAM_API_KEY configurada. Para importar agora sem precisar de nenhuma API Key, use a opção "Importar Página Salva (.HTML da Steam ou SteamDB)" logo abaixo!';
+          } else {
+            storeSyncErrorMsg.value = err.message || 'Não foi possível carregar sua biblioteca Steam.';
+          }
           storeSyncNeedsDeploy.value = Boolean(err && err.isNotDeployed);
-          showToast(storeSyncNeedsDeploy.value ? 'Edge Function store-proxy ainda não publicada no Supabase.' : storeSyncErrorMsg.value, 'error');
+          showToast(storeSyncNeedsDeploy.value ? 'Edge Function store-proxy ainda não publicada no Supabase.' : 'Use a importação por arquivo .HTML (sem API Key) ou configure a secret no Supabase.', 'warning');
         } finally {
           isStoreSyncLoading.value = false;
           storeSyncLoadingText.value = '';
@@ -6362,29 +6360,154 @@ Headset / Áudio: `;
         }
       });
 
+      const parseCollectionHtmlContent = (htmlText) => {
+        const raw = String(htmlText || '');
+        if (!raw.trim()) return [];
+
+        const items = [];
+        const seenAppIds = new Set();
+        const addSteamItem = (appId, title) => {
+          const cleanId = String(appId || '').replace(/[^0-9]/g, '');
+          const cleanTitle = String(title || '').replace(/\s+/g, ' ').trim();
+          if (!cleanId || !cleanTitle || seenAppIds.has(cleanId)) return;
+          seenAppIds.add(cleanId);
+          items.push({
+            title: cleanTitle,
+            platform: 'PC',
+            store: 'Steam',
+            externalId: cleanId,
+            coverUrl: buildSteamCdnCover(cleanId)
+          });
+        };
+
+        let doc = null;
+        if (typeof DOMParser !== 'undefined') {
+          try {
+            doc = new DOMParser().parseFromString(raw, 'text/html');
+          } catch (e) {}
+        }
+
+        // 1. Página oficial da Steam salva (steamcommunity.com/my/games/?tab=all) -> data-profile-gameslist
+        if (doc) {
+          const cfgEl = doc.querySelector('#gameslist_config[data-profile-gameslist], [data-profile-gameslist]');
+          if (cfgEl) {
+            const attrJson = cfgEl.getAttribute('data-profile-gameslist');
+            if (attrJson) {
+              try {
+                const parsed = JSON.parse(attrJson);
+                const list = Array.isArray(parsed?.rgGames) ? parsed.rgGames : (Array.isArray(parsed?.games) ? parsed.games : []);
+                list.forEach(g => {
+                  if (g && g.appid && g.name) addSteamItem(g.appid, g.name);
+                });
+              } catch (e) {}
+            }
+          }
+        }
+
+        // 1B. Fallback: script inline `var rgGames = [...]` em páginas salvas da Steam
+        if (items.length === 0) {
+          const rgMatch = raw.match(/var\s+rgGames\s*=\s*(\[[\s\S]*?\]);/i);
+          if (rgMatch && rgMatch[1]) {
+            try {
+              const list = JSON.parse(rgMatch[1]);
+              if (Array.isArray(list)) {
+                list.forEach(g => {
+                  if (g && g.appid && g.name) addSteamItem(g.appid, g.name);
+                });
+              }
+            } catch (e) {}
+          }
+        }
+
+        // 2. Página da Calculadora do SteamDB salva (steamdb.info/calculator/...#games) -> tr[data-appid]
+        if (items.length === 0 && doc) {
+          const rows = doc.querySelectorAll('tr[data-appid]');
+          rows.forEach(tr => {
+            const appId = tr.getAttribute('data-appid');
+            if (!appId) return;
+            let title = '';
+            const primaryLinks = tr.querySelectorAll('a.b, td a[href*="/app/"]');
+            for (const a of primaryLinks) {
+              const clone = a.cloneNode(true);
+              clone.querySelectorAll('span.cat, span.label, small, .subinfo').forEach(el => el.remove());
+              const txt = (clone.textContent || '').replace(/\s+/g, ' ').trim();
+              if (txt && txt.length >= 2 && !/^\d+$/.test(txt) && !/^store$/i.test(txt)) {
+                title = txt;
+                break;
+              }
+            }
+            if (!title) {
+              title = tr.getAttribute('data-name') || '';
+            }
+            if (title) addSteamItem(appId, title);
+          });
+        }
+
+        // 3. Fallback universal para qualquer HTML salvo da Steam ou SteamDB contendo links /app/<id>
+        if (items.length === 0 && doc) {
+          const anchors = doc.querySelectorAll('a[href*="/app/"]');
+          const ignoredLabels = new Set(['store', 'steam', 'steamdb', 'community', 'info', 'charts', 'view', 'install', 'play', 'details', 'patchnotes', 'dlc', 'achievements']);
+          anchors.forEach(a => {
+            const href = a.getAttribute('href') || '';
+            const m = href.match(/\/app\/(\d+)/i);
+            if (!m) return;
+            const appId = m[1];
+            const txt = (a.textContent || '').replace(/\s+/g, ' ').trim();
+            if (!txt || txt.length < 2) return;
+            if (/^\d+$/.test(txt)) return;
+            if (/^(?:R\$|\$|€|£)\s*[\d.,]+/.test(txt)) return;
+            if (ignoredLabels.has(txt.toLowerCase())) return;
+            addSteamItem(appId, txt);
+          });
+        }
+
+        return items;
+      };
+
       const handleCollectionFileUpload = (event) => {
         const file = event?.target?.files?.[0];
         if (!file) return;
         collectionImportFileName.value = file.name;
+        storeSyncErrorMsg.value = '';
+        storeSyncStatusMsg.value = '';
         const reader = new FileReader();
         reader.onload = (e) => {
           const content = String(e?.target?.result || '');
           try {
             const lower = file.name.toLowerCase();
+            const trimmed = content.trim();
             let parsed = [];
-            if (lower.endsWith('.json') || content.trim().startsWith('{') || content.trim().startsWith('[')) {
+            let sourceDesc = '';
+
+            if (lower.endsWith('.html') || lower.endsWith('.htm') || /^<!doctype\s+html/i.test(trimmed) || /^<html[\s>]/i.test(trimmed)) {
+              parsed = parseCollectionHtmlContent(content);
+              sourceDesc = 'página salva da Steam / SteamDB (.HTML)';
+            } else if (lower.endsWith('.json') || trimmed.startsWith('{') || trimmed.startsWith('[')) {
               parsed = parseCollectionJsonContent(content);
+              sourceDesc = 'arquivo JSON';
             } else if (lower.endsWith('.csv')) {
               parsed = parseCollectionCsvContent(content);
+              sourceDesc = 'arquivo CSV';
             } else {
               parsed = parseCollectionPlainText(content);
+              sourceDesc = 'lista de texto';
             }
+
             computeImportPreviewStats(parsed);
             if (parsed.length === 0) {
-              showToast('Nenhum jogo válido encontrado neste arquivo.', 'warning');
+              const msg = lower.endsWith('.html') || lower.endsWith('.htm')
+                ? 'Nenhum jogo encontrado neste arquivo .HTML. Na Steam ou SteamDB, aguarde a lista de jogos carregar na tela antes de pressionar Ctrl+S.'
+                : 'Nenhum jogo válido encontrado neste arquivo.';
+              storeSyncErrorMsg.value = msg;
+              showToast(msg, 'warning');
+            } else {
+              storeSyncStatusMsg.value = `✓ ${parsed.length} jogos extraídos de ${sourceDesc}! Revise abaixo e clique em Importar.`;
+              showToast(`📚 ${parsed.length} jogos carregados do arquivo!`, 'success');
+              nextTick(() => refreshLucideIcons());
             }
           } catch (err) {
             console.error('[Coleção] Erro ao ler arquivo:', err);
+            storeSyncErrorMsg.value = 'Erro ao interpretar arquivo: ' + (err.message || err);
             showToast('Erro ao interpretar arquivo: ' + (err.message || err), 'error');
           }
         };
