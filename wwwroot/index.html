@@ -41,7 +41,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='25' fill='%2312141c'/><rect x='3' y='3' width='94' height='94' rx='22' fill='none' stroke='%23f59e0b' stroke-width='6'/><text x='50%' y='69%' font-family='system-ui, -apple-system, sans-serif' font-weight='900' font-size='56' fill='%23f59e0b' text-anchor='middle'>11</text></svg>">
 
   <!-- Estilos Customizados & Modo Mobile Adaptativo -->
-  <link rel="stylesheet" href="css/styles.css?v=1.4.1">
+  <link rel="stylesheet" href="css/styles.css?v=1.4.2">
   <link rel="stylesheet" href="css/mobile.css?v=1.0.2">
 </head>
 <body class="bg-[#090a0f] text-slate-200 min-h-screen antialiased selection:bg-purple-600 selection:text-white">
@@ -833,6 +833,72 @@
 
           <!-- Toolbar Quando heroTab === 'collection' -->
           <div v-else-if="heroTab === 'collection'" class="flex items-center gap-2 flex-wrap">
+            <!-- Seletor de Formato: Grade vs Tabela/Lista (consistente com Jogando/Backlog/Zerados) -->
+            <div class="flex items-center gap-1 bg-slate-900/90 p-1 rounded-xl border border-slate-800 shadow-sm">
+              <button 
+                type="button"
+                @click="setCollectionLayout('grid')" 
+                :class="collectionLayout === 'grid' ? 'bg-cyan-600 text-white font-bold shadow-sm' : 'text-slate-400 hover:text-white'"
+                class="mobile-toolbar-btn px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5 transition-all cursor-pointer"
+                title="Visualização em Grade de Posters"
+              >
+                <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
+                <span>Grade</span>
+              </button>
+              <button 
+                type="button"
+                @click="setCollectionLayout('table')" 
+                :class="collectionLayout === 'table' ? 'bg-cyan-600 text-white font-bold shadow-sm' : 'text-slate-400 hover:text-white'"
+                class="mobile-toolbar-btn px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5 transition-all cursor-pointer"
+                title="Visualização em Lista / Tabela Compacta"
+              >
+                <i data-lucide="list" class="w-3.5 h-3.5"></i>
+                <span>{{ isMobileMode ? 'Lista' : 'Tabela' }}</span>
+              </button>
+            </div>
+
+            <!-- Barra de Zoom Dinâmica (Tamanho dos Posters no modo Grade) -->
+            <div 
+              v-if="collectionLayout === 'grid' && collectionGames.length > 0" 
+              class="zoom-slider-container zoom-slider-cyan hidden sm:inline-flex animate-in fade-in duration-150"
+              title="Barra de Zoom: Arraste para diminuir ou aumentar o tamanho dos posters da coleção"
+            >
+              <i data-lucide="minimize-2" class="w-3 h-3 text-slate-400 hover:text-cyan-300 transition-colors cursor-pointer" @click="onCardZoomChange(Math.max(95, cardZoom - 20))" title="Diminuir tamanho dos posters"></i>
+              <input 
+                type="range" 
+                min="95" 
+                max="275" 
+                step="5" 
+                :value="cardZoom" 
+                @input="onCardZoomChange($event.target.value)" 
+                class="zoom-slider-input" 
+                title="Arraste para ajustar o tamanho dos posters em tempo real"
+              />
+              <i data-lucide="maximize-2" class="w-3 h-3 text-slate-400 hover:text-cyan-300 transition-colors cursor-pointer" @click="onCardZoomChange(Math.min(275, cardZoom + 20))" title="Aumentar tamanho dos posters"></i>
+              <button 
+                type="button"
+                v-if="cardZoom !== 165"
+                @click="resetCardZoom" 
+                class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 hover:text-white border border-slate-700/60 transition-colors cursor-pointer"
+                title="Restaurar tamanho padrão"
+              >
+                Padrão
+              </button>
+            </div>
+
+            <!-- Toggle Ocultar/Exibir Capas na Lista/Tabela -->
+            <button
+              v-if="collectionLayout === 'table' && collectionGames.length > 0"
+              type="button"
+              @click="hideTableCovers = !hideTableCovers"
+              :class="hideTableCovers ? 'bg-cyan-600/20 text-cyan-300 border-cyan-500/40 font-bold' : 'bg-slate-900/90 text-slate-300 border-slate-800 hover:text-white'"
+              class="mobile-toolbar-btn px-2.5 py-1.5 rounded-xl border text-xs flex items-center gap-1.5 transition-all cursor-pointer"
+              title="Mostrar ou ocultar miniaturas de capa na lista"
+            >
+              <i :data-lucide="hideTableCovers ? 'eye' : 'eye-off'" class="w-3.5 h-3.5"></i>
+              <span class="hidden sm:inline">{{ hideTableCovers ? 'Mostrar Capas' : 'Ocultar Capas' }}</span>
+            </button>
+
             <!-- Botão Roleta de Jogos -->
             <button
               v-if="collectionGames.length > 0"
@@ -851,7 +917,7 @@
               type="button"
               @click="openCollectionImportModal('steam')"
               class="mobile-toolbar-btn px-3 py-1.5 rounded-xl bg-indigo-600/25 hover:bg-indigo-600 border border-indigo-400/45 text-indigo-200 hover:text-white text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
-              title="Puxar automaticamente seus jogos da Steam ou perfil público da GOG"
+              title="Importar jogos da Steam / SteamDB (.HTML ou link) ou perfil público da GOG"
             >
               <i data-lucide="cloud-download" class="w-3.5 h-3.5"></i>
               <span>Steam / GOG</span>
@@ -5491,9 +5557,22 @@
                 </span>
               </div>
 
-              <span class="text-[11px] text-slate-400">
-                Exibindo <strong class="text-white font-mono">{{ visibleCollectionGames.length }}</strong> de <strong class="text-white font-mono">{{ filteredCollectionGames.length }}</strong>
-              </span>
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <span class="text-[11px] text-slate-400">
+                  Exibindo <strong class="text-white font-mono">{{ visibleCollectionGames.length }}</strong> de <strong class="text-white font-mono">{{ filteredCollectionGames.length }}</strong>
+                </span>
+
+                <button
+                  v-if="!isPublicViewMode && collectionGames.length > 0"
+                  type="button"
+                  @click="openClearCollectionConfirm"
+                  class="px-2.5 py-1 rounded-lg bg-rose-950/60 hover:bg-rose-700 text-rose-300 hover:text-white border border-rose-500/35 text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  title="Apagar todos os jogos da aba Coleção (não altera Jogando, Zerados nem Backlog)"
+                >
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  <span>Limpar Coleção</span>
+                </button>
+              </div>
             </div>
 
             <!-- Linha de Busca & Filtros -->
@@ -5625,9 +5704,127 @@
             </button>
           </div>
 
-          <!-- Grade de Cards da Coleção (Simples: Capa, Nome, Plataforma + Ações Diretas) -->
+          <!-- VISÃO DA COLEÇÃO: MODO TABELA/LISTA OU GRADE DINÂMICA COM ZOOM -->
           <div v-else class="space-y-5">
-            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
+
+            <!-- VISÃO 1: MODO TABELA / LISTA COMPACTA (collectionLayout === 'table') -->
+            <div v-if="collectionLayout === 'table'" class="rounded-2xl bg-[#12141c] border border-slate-800/90 divide-y divide-slate-800/70 overflow-hidden shadow-sm">
+              <div
+                v-for="cItem in visibleCollectionGames"
+                :key="'tbl_' + cItem.id"
+                class="p-3 sm:px-4 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-900/60 transition-colors group"
+              >
+                <div class="flex items-center gap-3 min-w-0 flex-1">
+                  <!-- Miniatura da Capa (respeita hideTableCovers) -->
+                  <div
+                    v-if="!hideTableCovers"
+                    class="w-10 h-14 rounded-lg overflow-hidden bg-slate-950 border border-slate-800 flex-shrink-0 shadow-sm"
+                  >
+                    <img
+                      :src="getCollectionCoverUrl(cItem)"
+                      :alt="cItem.title"
+                      class="w-full h-full object-cover"
+                      loading="lazy"
+                      draggable="false"
+                      @error="handleImageError($event, cItem)"
+                    />
+                  </div>
+
+                  <!-- Título, Plataforma, Loja & Status Cruzado -->
+                  <div class="min-w-0 flex-1 space-y-1">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <strong class="font-heading font-bold text-sm text-white group-hover:text-cyan-300 transition-colors truncate max-w-full">
+                        {{ cItem.title }}
+                      </strong>
+
+                      <span
+                        v-if="getCollectionLibraryStatus(cItem) === 'Zerado'"
+                        class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/40"
+                      >
+                        ✓ Zerado
+                      </span>
+                      <span
+                        v-else-if="getCollectionLibraryStatus(cItem) === 'Jogando'"
+                        class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                      >
+                        ● Jogando
+                      </span>
+                      <span
+                        v-else-if="getCollectionLibraryStatus(cItem) === 'Backlog'"
+                        class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                      >
+                        ★ Backlog
+                      </span>
+                    </div>
+
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span
+                        class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded border uppercase"
+                        :class="[getPlatformBadgeColor(cItem.platform), getPlatformCustomIcon(cItem.platform) ? 'badge-icon-only' : '']"
+                        :title="cItem.platform"
+                      >
+                        <template v-if="getPlatformCustomIcon(cItem.platform)">
+                          <img :src="getPlatformCustomIcon(cItem.platform)" :alt="cItem.platform" class="platform-badge-icon" loading="lazy" />
+                        </template>
+                        <template v-else>
+                          <i :data-lucide="getPlatformIcon(cItem.platform)" class="w-2.5 h-2.5 flex-shrink-0"></i>
+                          <span>{{ cItem.platform }}</span>
+                        </template>
+                      </span>
+
+                      <span v-if="cItem.store" class="collection-store-pill" :title="'Loja: ' + cItem.store">
+                        {{ cItem.store }}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Ações Diretas na Linha -->
+                <div v-if="!isPublicViewMode" class="flex items-center gap-1.5 self-end sm:self-center flex-shrink-0">
+                  <button
+                    type="button"
+                    @click="sendCollectionGameToLibrary(cItem, 'Jogando')"
+                    class="px-2.5 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/35 text-xs font-bold flex items-center gap-1 transition-all cursor-pointer active:scale-95"
+                    title="Enviar direto para Jogando Agora"
+                  >
+                    <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                    <span>Jogando</span>
+                  </button>
+                  <button
+                    type="button"
+                    @click="sendCollectionGameToLibrary(cItem, 'Backlog')"
+                    class="px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/35 text-xs font-bold flex items-center gap-1 transition-all cursor-pointer active:scale-95"
+                    title="Enviar direto para o Backlog"
+                  >
+                    <i data-lucide="bookmark-plus" class="w-3.5 h-3.5"></i>
+                    <span>Backlog</span>
+                  </button>
+                  <button
+                    type="button"
+                    @click="openCollectionEditModal(cItem)"
+                    class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                    title="Editar item da coleção"
+                  >
+                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button
+                    type="button"
+                    @click="deleteCollectionItem(cItem)"
+                    class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition-colors cursor-pointer"
+                    title="Remover da coleção"
+                  >
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- VISÃO 2: MODO GRADE DINÂMICA (respeita cardZoom / tamanho dos posters!) -->
+            <div
+              v-else
+              class="dynamic-cards-grid"
+              :style="{ '--grid-card-min': cardZoom + 'px' }"
+            >
               <div
                 v-for="cItem in visibleCollectionGames"
                 :key="cItem.id"
@@ -14701,6 +14898,55 @@
     </div>
 
     <!-- ====================================================================
+         MODAL 20: CONFIRMAR LIMPEZA TOTAL DA COLEÇÃO
+         ==================================================================== -->
+    <div
+      v-if="isCollectionClearConfirmOpen"
+      @mousedown.self="closeClearCollectionConfirm"
+      class="collection-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-150"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Confirmar limpeza da coleção"
+    >
+      <div class="w-full max-w-md rounded-3xl bg-[#10131e] border border-rose-500/40 shadow-2xl overflow-hidden">
+        <div class="p-6 space-y-4">
+          <div class="flex items-start gap-3.5">
+            <div class="w-11 h-11 rounded-2xl bg-rose-500/15 border border-rose-500/40 flex items-center justify-center text-rose-400 flex-shrink-0">
+              <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+            </div>
+            <div class="space-y-1">
+              <h3 class="font-heading font-extrabold text-lg text-white">Limpar toda a Coleção?</h3>
+              <p class="text-xs text-slate-300 leading-relaxed">
+                Isso vai remover todos os <strong class="text-rose-300">{{ collectionGames.length }} {{ collectionGames.length === 1 ? 'jogo' : 'jogos' }}</strong> cadastrados na aba <strong>Coleção</strong>.
+              </p>
+              <p class="text-[11px] text-emerald-300/90 bg-emerald-950/50 border border-emerald-500/30 rounded-xl px-3 py-2 mt-2">
+                ✓ Seus jogos em <strong>Jogando</strong>, <strong>Zerados</strong> e <strong>Backlog</strong> não serão afetados.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+            <button
+              type="button"
+              @click="closeClearCollectionConfirm"
+              class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              @click="confirmClearAllCollection"
+              class="px-4 py-2 rounded-xl bg-rose-700 hover:bg-rose-600 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-md cursor-pointer"
+            >
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              <span>Sim, limpar coleção</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====================================================================
          BARRA DE NAVEGAÇÃO INFERIOR MOBILE ERGONÔMICA (5 ITENS, >= 48px)
          ==================================================================== -->
     <nav v-if="isMobileMode" class="mobile-bottom-nav flex items-center justify-around gap-1 select-none" aria-label="Navegação principal mobile">
@@ -14812,6 +15058,6 @@
   <script src="js/services/supabaseService.js?v=1.3.9"></script>
   <script src="js/services/storageService.js?v=1.4.0"></script>
   <script src="js/services/storeImportService.js?v=1.0.1"></script>
-  <script src="js/app.js?v=1.5.17"></script>
+  <script src="js/app.js?v=1.5.18"></script>
 </body>
 </html>

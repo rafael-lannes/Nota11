@@ -774,6 +774,15 @@ html.is-dragging-card * {
   background: #fbbf24;
 }
 
+.zoom-slider-cyan .zoom-slider-input::-webkit-slider-thumb {
+  background: #22d3ee;
+  box-shadow: 0 0 8px rgba(34, 211, 238, 0.7);
+}
+
+.zoom-slider-cyan .zoom-slider-input::-webkit-slider-thumb:hover {
+  background: #67e8f9;
+}
+
 /* GRADE DINÂMICA FLUIDA COM CONTROLE POR VARIÁVEL CSS */
 .dynamic-cards-grid,
 .grid-cards-compact,

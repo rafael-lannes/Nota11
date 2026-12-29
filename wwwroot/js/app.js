@@ -616,6 +616,14 @@ function initApp() {
       const collectionStatusFilter = ref('ALL'); // 'ALL' | 'unplayed' | 'tracked'
       const collectionSort = ref('addedDesc'); // 'addedDesc' | 'titleAsc' | 'platformAsc'
       const collectionVisibleLimit = ref(48);
+      const collectionLayout = ref((typeof localStorage !== 'undefined' && localStorage.getItem('nota11_collection_layout')) || 'grid'); // 'grid' | 'table'
+      const setCollectionLayout = (layout) => {
+        const valid = layout === 'table' ? 'table' : 'grid';
+        collectionLayout.value = valid;
+        try { localStorage.setItem('nota11_collection_layout', valid); } catch (e) {}
+        nextTick(() => refreshLucideIcons());
+      };
+      const isCollectionClearConfirmOpen = ref(false);
 
       // Modal Adicionar / Editar item da Coleção
       const isCollectionFormOpen = ref(false);
@@ -1081,6 +1089,7 @@ function initApp() {
         isRetrospectivaOpen.value = false;
         isCollectionFormOpen.value = false;
         isCollectionImportOpen.value = false;
+        isCollectionClearConfirmOpen.value = false;
         isRouletteOpen.value = false;
         isFinishSharePromptOpen.value = false;
         isPickFinishedGameOpen.value = false;
@@ -5921,6 +5930,27 @@ Headset / Áudio: `;
         showToast(`"${item.title}" removido da Coleção.`, 'info');
       };
 
+      const openClearCollectionConfirm = () => {
+        if (isPublicViewMode.value || collectionGames.value.length === 0) return;
+        isCollectionClearConfirmOpen.value = true;
+        nextTick(() => refreshLucideIcons());
+      };
+
+      const closeClearCollectionConfirm = () => {
+        isCollectionClearConfirmOpen.value = false;
+      };
+
+      const confirmClearAllCollection = () => {
+        if (isPublicViewMode.value) return;
+        const removedCount = collectionGames.value.length;
+        collectionGames.value = [];
+        persistCollection();
+        resetCollectionFilters();
+        isCollectionClearConfirmOpen.value = false;
+        showToast(`🗑️ Coleção limpa (${removedCount} ${removedCount === 1 ? 'jogo removido' : 'jogos removidos'}). Sua biblioteca de Jogando, Zerados e Backlog foi preservada.`, 'info');
+        nextTick(() => refreshLucideIcons());
+      };
+
       // --- Enviar Jogo da Coleção direto para "Jogando" ou "Backlog" ---
       const sendCollectionGameToLibrary = (colItem, targetStatus = 'Backlog', closeRouletteAfter = false) => {
         if (isPublicViewMode.value || !colItem) return;
@@ -9681,6 +9711,12 @@ Headset / Áudio: `;
         collectionStatusFilter,
         collectionSort,
         collectionVisibleLimit,
+        collectionLayout,
+        setCollectionLayout,
+        isCollectionClearConfirmOpen,
+        openClearCollectionConfirm,
+        closeClearCollectionConfirm,
+        confirmClearAllCollection,
         collectionAvailablePlatforms,
         collectionAvailableStores,
         collectionStats,
