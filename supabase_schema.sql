@@ -8,11 +8,15 @@ CREATE TABLE IF NOT EXISTS public.user_data (
     user_id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
     email TEXT,
     games JSONB DEFAULT '[]'::jsonb,
+    collection JSONB DEFAULT '[]'::jsonb,
     profile JSONB DEFAULT '{}'::jsonb,
     settings JSONB DEFAULT '{}'::jsonb,
     playing_categories JSONB DEFAULT '[]'::jsonb,
     updated_at TIMESTAMPTZ DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL
 );
+
+-- Migração idempotente para bases existentes (adiciona coluna da aba Coleção)
+ALTER TABLE public.user_data ADD COLUMN IF NOT EXISTS collection JSONB DEFAULT '[]'::jsonb;
 
 -- 2. Habilita Row Level Security (RLS) para isolamento total e segurança máxima
 ALTER TABLE public.user_data ENABLE ROW LEVEL SECURITY;

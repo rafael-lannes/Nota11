@@ -41,7 +41,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='25' fill='%2312141c'/><rect x='3' y='3' width='94' height='94' rx='22' fill='none' stroke='%23f59e0b' stroke-width='6'/><text x='50%' y='69%' font-family='system-ui, -apple-system, sans-serif' font-weight='900' font-size='56' fill='%23f59e0b' text-anchor='middle'>11</text></svg>">
 
   <!-- Estilos Customizados & Modo Mobile Adaptativo -->
-  <link rel="stylesheet" href="css/styles.css?v=1.4.0">
+  <link rel="stylesheet" href="css/styles.css?v=1.4.1">
   <link rel="stylesheet" href="css/mobile.css?v=1.0.2">
 </head>
 <body class="bg-[#090a0f] text-slate-200 min-h-screen antialiased selection:bg-purple-600 selection:text-white">
@@ -355,7 +355,7 @@
         <!-- ==================================================================
              TELA INICIAL: COMEÇAR DO ZERO (PADRÃO NA PRIMEIRA EXECUÇÃO / LISTA VAZIA)
              ================================================================== -->
-        <section v-else-if="games.length === 0 && !isPublicViewMode" class="py-6 sm:py-12 max-w-5xl mx-auto space-y-10 animate-in fade-in duration-200">
+        <section v-else-if="games.length === 0 && collectionGames.length === 0 && !isPublicViewMode" class="py-6 sm:py-12 max-w-5xl mx-auto space-y-10 animate-in fade-in duration-200">
         
         <!-- Hero Boas-vindas -->
         <div class="text-center space-y-3">
@@ -555,6 +555,24 @@
               </span>
               <span v-if="backlogStats.totalHours > 0" class="text-[10px] font-mono hidden sm:inline" :class="heroTab === 'backlog' ? 'text-amber-100 font-bold' : 'text-amber-400'">
                 • ~{{ backlogStats.totalHours }}h HLTB
+              </span>
+            </button>
+
+            <!-- 4. Aba Coleção de Jogos -->
+            <button 
+              type="button" 
+              @click="setHeroTab('collection')"
+              :class="heroTab === 'collection' ? 'collection-tab-active' : 'text-slate-400 hover:text-white hover:bg-slate-800/60 font-medium'"
+              class="flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs transition-all cursor-pointer select-none flex-1 sm:flex-initial whitespace-nowrap"
+              title="Ver todos os jogos que você possui na sua Coleção e girar a Roleta de Jogos"
+            >
+              <i data-lucide="library" class="w-3.5 h-3.5" :class="heroTab === 'collection' ? 'text-white' : 'text-cyan-400'"></i>
+              <span>Coleção</span>
+              <span 
+                class="text-[10px] font-mono px-1.5 py-0.2 rounded-full" 
+                :class="heroTab === 'collection' ? 'bg-white/20 text-white font-bold' : 'bg-slate-800 text-slate-400'"
+              >
+                {{ collectionGames.length }}
               </span>
             </button>
           </div>
@@ -810,6 +828,58 @@
               </span>
               <span class="hidden sm:inline">{{ isBacklogHltbSyncing ? 'Buscando HLTB...' : 'Estimar HLTB' }}</span>
               <span class="sm:hidden">HLTB</span>
+            </button>
+          </div>
+
+          <!-- Toolbar Quando heroTab === 'collection' -->
+          <div v-else-if="heroTab === 'collection'" class="flex items-center gap-2 flex-wrap">
+            <!-- Botão Roleta de Jogos -->
+            <button
+              v-if="collectionGames.length > 0"
+              type="button"
+              @click="openRouletteModal"
+              class="mobile-toolbar-btn px-3.5 py-1.5 rounded-xl collection-btn-roulette hover:brightness-110 text-xs font-extrabold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
+              title="Sortear aleatoriamente um jogo da sua Coleção para zerar"
+            >
+              <i data-lucide="dices" class="w-4 h-4"></i>
+              <span>Roleta de Jogos</span>
+            </button>
+
+            <!-- Botão Importar Lista / CSV / JSON -->
+            <button
+              v-if="!isPublicViewMode"
+              type="button"
+              @click="openCollectionImportModal"
+              class="mobile-toolbar-btn px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-cyan-500/40 text-cyan-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
+              title="Importar jogos em massa via lista de texto, CSV ou JSON (Playnite, Heroic, GOG Galaxy, Steam)"
+            >
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+              <span>Importar Lista</span>
+            </button>
+
+            <!-- Botão Buscar Capas IGDB (quando houver jogos sem capa) -->
+            <button
+              v-if="!isPublicViewMode && collectionStats.missingCoversCount > 0 && !isCollectionEnrichingCovers"
+              type="button"
+              @click="startCollectionCoverEnrich"
+              class="mobile-toolbar-btn px-3 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600 border border-indigo-500/40 text-indigo-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
+              title="Buscar automaticamente capas via IGDB para jogos da coleção que ainda estão sem imagem"
+            >
+              <i data-lucide="image" class="w-3.5 h-3.5"></i>
+              <span class="hidden sm:inline">Buscar Capas ({{ collectionStats.missingCoversCount }})</span>
+              <span class="sm:hidden">Capas ({{ collectionStats.missingCoversCount }})</span>
+            </button>
+
+            <!-- Botão + Adicionar Manualmente -->
+            <button
+              v-if="!isPublicViewMode"
+              type="button"
+              @click="openCollectionAddModal"
+              class="mobile-toolbar-btn px-3 py-1.5 rounded-xl bg-cyan-700 hover:bg-cyan-600 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all active:scale-95 cursor-pointer"
+              title="Cadastrar manualmente um jogo na Coleção"
+            >
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>Adicionar</span>
             </button>
           </div>
         </div>
@@ -5361,6 +5431,317 @@
         </div>
 
         </div> <!-- Fim de heroTab === 'finished' -->
+
+        <!-- ================================================================
+             CONTEÚDO DA ABA COLEÇÃO DE JOGOS (heroTab === 'collection')
+             ================================================================ -->
+        <div v-else-if="heroTab === 'collection'" class="space-y-4 animate-in fade-in duration-150">
+
+          <!-- Barra de Progresso de Busca de Capas em Lote -->
+          <div
+            v-if="isCollectionEnrichingCovers"
+            class="p-4 rounded-2xl bg-indigo-950/60 border border-indigo-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          >
+            <div class="space-y-1 flex-1 min-w-0">
+              <div class="flex items-center gap-2 text-xs font-bold text-indigo-200">
+                <svg class="w-4 h-4 animate-spin text-cyan-400 flex-shrink-0" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
+                <span class="truncate">Buscando capas via IGDB ({{ collectionEnrichProgress.done }}/{{ collectionEnrichProgress.total }}) — {{ collectionEnrichProgress.currentTitle }}</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-slate-900 overflow-hidden border border-slate-800">
+                <div
+                  class="h-full bg-cyan-500 transition-all duration-300"
+                  :style="{ width: (collectionEnrichProgress.total > 0 ? Math.round((collectionEnrichProgress.done / collectionEnrichProgress.total) * 100) : 0) + '%' }"
+                ></div>
+              </div>
+            </div>
+            <button
+              type="button"
+              @click="cancelCollectionCoverEnrich"
+              class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-700 text-slate-200 hover:text-white text-xs font-bold transition-colors cursor-pointer flex-shrink-0"
+            >
+              Cancelar
+            </button>
+          </div>
+
+          <!-- Painel de Resumo + Filtros Rápidos (quando há jogos na coleção) -->
+          <div v-if="collectionGames.length > 0" class="p-4 rounded-2xl bg-[#12141c] border border-slate-800/90 space-y-3 shadow-sm">
+            <!-- Métricas Compactas -->
+            <div class="flex items-center justify-between flex-wrap gap-2 text-xs">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-2.5 py-1 rounded-lg bg-cyan-500/15 border border-cyan-500/35 text-cyan-300 font-bold font-mono">
+                  {{ collectionStats.total }} {{ collectionStats.total === 1 ? 'jogo na coleção' : 'jogos na coleção' }}
+                </span>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 font-semibold">
+                  {{ collectionStats.unplayedCount }} ainda não zerados
+                </span>
+                <span v-if="collectionStats.finishedCount > 0" class="px-2.5 py-1 rounded-lg bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-semibold">
+                  {{ collectionStats.finishedCount }} já zerados
+                </span>
+              </div>
+
+              <span class="text-[11px] text-slate-400">
+                Exibindo <strong class="text-white font-mono">{{ visibleCollectionGames.length }}</strong> de <strong class="text-white font-mono">{{ filteredCollectionGames.length }}</strong>
+              </span>
+            </div>
+
+            <!-- Linha de Busca & Filtros -->
+            <div class="collection-filter-grid">
+              <!-- Busca -->
+              <div class="relative">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input
+                  v-model="collectionSearch"
+                  type="text"
+                  placeholder="Buscar por jogo, plataforma ou loja..."
+                  class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+
+              <!-- Filtro Plataforma -->
+              <div>
+                <select
+                  v-model="collectionPlatformFilter"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-200 font-medium focus:outline-none focus:border-cyan-500 cursor-pointer"
+                >
+                  <option value="ALL">Todas Plataformas</option>
+                  <option v-for="p in collectionAvailablePlatforms" :key="p.name" :value="p.name">
+                    {{ p.name }} ({{ p.count }})
+                  </option>
+                </select>
+              </div>
+
+              <!-- Filtro Loja -->
+              <div>
+                <select
+                  v-model="collectionStoreFilter"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-200 font-medium focus:outline-none focus:border-cyan-500 cursor-pointer"
+                >
+                  <option value="ALL">Todas Lojas</option>
+                  <option v-for="s in collectionAvailableStores" :key="s.name" :value="s.name">
+                    {{ s.name }} ({{ s.count }})
+                  </option>
+                </select>
+              </div>
+
+              <!-- Filtro Status na Biblioteca -->
+              <div>
+                <select
+                  v-model="collectionStatusFilter"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-200 font-medium focus:outline-none focus:border-cyan-500 cursor-pointer"
+                >
+                  <option value="ALL">Todos os Status</option>
+                  <option value="unplayed">Ainda não zerei</option>
+                  <option value="tracked">Já na Biblioteca</option>
+                </select>
+              </div>
+
+              <!-- Ordenação -->
+              <div>
+                <select
+                  v-model="collectionSort"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-200 font-medium focus:outline-none focus:border-cyan-500 cursor-pointer"
+                >
+                  <option value="addedDesc">Mais recentes</option>
+                  <option value="titleAsc">Ordem Alfabética (A–Z)</option>
+                  <option value="platformAsc">Por Plataforma</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Estado Vazio Inicial da Coleção -->
+          <div
+            v-if="collectionGames.length === 0"
+            class="rounded-3xl border border-dashed border-slate-800 bg-[#12141c]/60 p-8 sm:p-12 text-center space-y-5 max-w-2xl mx-auto"
+          >
+            <div class="w-16 h-16 rounded-2xl bg-cyan-500/15 border border-cyan-500/35 mx-auto flex items-center justify-center text-cyan-400">
+              <i data-lucide="library" class="w-8 h-8"></i>
+            </div>
+            <div class="space-y-1.5">
+              <h3 class="font-heading font-extrabold text-xl text-white">Sua Coleção de Jogos está vazia</h3>
+              <p class="text-xs sm:text-sm text-slate-400 leading-relaxed max-w-lg mx-auto">
+                Cadastre os jogos que você possui (Steam, GOG, Epic, Consoles ou mídia física) para visualizar seu acervo, usar a <strong class="text-cyan-300">Roleta de Jogos</strong> e enviar títulos direto para <strong class="text-emerald-300">Jogando</strong> ou <strong class="text-amber-300">Backlog</strong>.
+              </p>
+            </div>
+            <div v-if="!isPublicViewMode" class="flex flex-wrap items-center justify-center gap-3 pt-1">
+              <button
+                type="button"
+                @click="openCollectionAddModal"
+                class="min-h-[44px] px-5 py-2.5 rounded-xl bg-cyan-700 hover:bg-cyan-600 text-white text-xs font-bold flex items-center gap-2 shadow-md transition-all active:scale-95 cursor-pointer"
+              >
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>Cadastrar Manualmente</span>
+              </button>
+              <button
+                type="button"
+                @click="openCollectionImportModal"
+                class="min-h-[44px] px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/35 text-xs font-bold flex items-center gap-2 shadow-md transition-all active:scale-95 cursor-pointer"
+              >
+                <i data-lucide="upload" class="w-4 h-4"></i>
+                <span>Importar Lista / CSV / JSON</span>
+              </button>
+            </div>
+            <div class="pt-2">
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-[11px] text-slate-400">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
+                <span>Compatível com listas de texto, CSV e JSON (Playnite, Heroic, GOG Galaxy e Steam). Integração direta por perfil Steam/GOG chega na Etapa 2!</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Estado Vazio com Filtros Ativos -->
+          <div
+            v-else-if="filteredCollectionGames.length === 0"
+            class="rounded-3xl border border-dashed border-slate-800 bg-[#12141c]/50 p-10 text-center space-y-3"
+          >
+            <i data-lucide="search-x" class="w-10 h-10 text-slate-500 mx-auto"></i>
+            <p class="text-sm font-bold text-white">Nenhum jogo encontrado com estes filtros</p>
+            <button
+              type="button"
+              @click="resetCollectionFilters"
+              class="px-4 py-2 rounded-xl bg-cyan-700 hover:bg-cyan-600 text-white text-xs font-bold transition-colors cursor-pointer"
+            >
+              Limpar Filtros
+            </button>
+          </div>
+
+          <!-- Grade de Cards da Coleção (Simples: Capa, Nome, Plataforma + Ações Diretas) -->
+          <div v-else class="space-y-5">
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
+              <div
+                v-for="cItem in visibleCollectionGames"
+                :key="cItem.id"
+                class="collection-card group"
+              >
+                <!-- Capa 3:4 -->
+                <div class="collection-cover-wrap">
+                  <img
+                    :src="getCollectionCoverUrl(cItem)"
+                    :alt="cItem.title"
+                    loading="lazy"
+                    draggable="false"
+                    @error="handleImageError($event, cItem)"
+                  />
+
+                  <!-- Badge Cruzado com a Biblioteca (Zerado / Jogando / Backlog) -->
+                  <span
+                    v-if="getCollectionLibraryStatus(cItem) === 'Zerado'"
+                    class="collection-status-badge collection-status-zerado"
+                    title="Você já zerou este jogo!"
+                  >
+                    ✓ Zerado
+                  </span>
+                  <span
+                    v-else-if="getCollectionLibraryStatus(cItem) === 'Jogando'"
+                    class="collection-status-badge collection-status-jogando"
+                    title="Atualmente em Jogando Agora"
+                  >
+                    ● Jogando
+                  </span>
+                  <span
+                    v-else-if="getCollectionLibraryStatus(cItem) === 'Backlog'"
+                    class="collection-status-badge collection-status-backlog"
+                    title="Já está no seu Backlog"
+                  >
+                    ★ Backlog
+                  </span>
+
+                  <!-- Ações Rápidas Editar / Remover no canto superior direito -->
+                  <div
+                    v-if="!isPublicViewMode"
+                    class="collection-card-actions absolute top-2 right-2 flex items-center gap-1"
+                  >
+                    <button
+                      type="button"
+                      @click.stop="openCollectionEditModal(cItem)"
+                      class="w-7 h-7 rounded-lg bg-slate-950/85 hover:bg-indigo-600 text-slate-200 hover:text-white border border-white/15 flex items-center justify-center transition-colors cursor-pointer"
+                      title="Editar item da coleção"
+                      aria-label="Editar"
+                    >
+                      <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <button
+                      type="button"
+                      @click.stop="deleteCollectionItem(cItem)"
+                      class="w-7 h-7 rounded-lg bg-slate-950/85 hover:bg-rose-600 text-slate-200 hover:text-white border border-white/15 flex items-center justify-center transition-colors cursor-pointer"
+                      title="Remover da coleção"
+                      aria-label="Remover"
+                    >
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Informações: Nome, Plataforma & Ações para Jogando / Backlog -->
+                <div class="p-2.5 sm:p-3 flex-1 flex flex-col justify-between gap-2">
+                  <div class="space-y-1.5">
+                    <h4
+                      class="font-heading font-bold text-xs sm:text-sm text-white leading-snug line-clamp-2"
+                      :title="cItem.title"
+                    >
+                      {{ cItem.title }}
+                    </h4>
+
+                    <div class="flex items-center justify-between gap-1.5 flex-wrap">
+                      <span
+                        class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded border uppercase"
+                        :class="[getPlatformBadgeColor(cItem.platform), getPlatformCustomIcon(cItem.platform) ? 'badge-icon-only' : '']"
+                        :title="cItem.platform"
+                      >
+                        <template v-if="getPlatformCustomIcon(cItem.platform)">
+                          <img :src="getPlatformCustomIcon(cItem.platform)" :alt="cItem.platform" class="platform-badge-icon" loading="lazy" />
+                        </template>
+                        <template v-else>
+                          <i :data-lucide="getPlatformIcon(cItem.platform)" class="w-2.5 h-2.5 flex-shrink-0"></i>
+                          <span class="truncate max-w-[90px]">{{ cItem.platform }}</span>
+                        </template>
+                      </span>
+
+                      <span v-if="cItem.store" class="collection-store-pill" :title="'Loja: ' + cItem.store">
+                        {{ cItem.store }}
+                      </span>
+                    </div>
+                  </div>
+
+                  <!-- Botões Diretos: Enviar para Jogando ou Backlog -->
+                  <div v-if="!isPublicViewMode" class="grid grid-cols-2 gap-1.5 pt-1 border-t border-slate-800/80">
+                    <button
+                      type="button"
+                      @click="sendCollectionGameToLibrary(cItem, 'Jogando')"
+                      class="py-1.5 px-1.5 rounded-lg bg-emerald-600/15 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/30 text-[10px] font-bold flex items-center justify-center gap-1 transition-all cursor-pointer active:scale-95"
+                      title="Enviar este jogo direto para Jogando Agora"
+                    >
+                      <i data-lucide="play" class="w-3 h-3"></i>
+                      <span>Jogando</span>
+                    </button>
+                    <button
+                      type="button"
+                      @click="sendCollectionGameToLibrary(cItem, 'Backlog')"
+                      class="py-1.5 px-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/30 text-[10px] font-bold flex items-center justify-center gap-1 transition-all cursor-pointer active:scale-95"
+                      title="Enviar este jogo direto para o Backlog"
+                    >
+                      <i data-lucide="bookmark-plus" class="w-3 h-3"></i>
+                      <span>Backlog</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Botão Paginação ("Carregar mais") para coleções grandes -->
+            <div v-if="hasMoreCollectionGames" class="flex justify-center pt-2">
+              <button
+                type="button"
+                @click="loadMoreCollectionGames"
+                class="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-cyan-300 hover:text-white text-xs font-bold flex items-center gap-2 transition-all active:scale-95 cursor-pointer"
+              >
+                <i data-lucide="chevrons-down" class="w-4 h-4"></i>
+                <span>Carregar mais jogos ({{ filteredCollectionGames.length - visibleCollectionGames.length }} restantes)</span>
+              </button>
+            </div>
+          </div>
+
+        </div> <!-- Fim de heroTab === 'collection' -->
 
       </section>
 
@@ -13656,6 +14037,506 @@
     </div>
 
     <!-- ====================================================================
+         MODAL 17: ADICIONAR / EDITAR JOGO NA COLEÇÃO
+         ==================================================================== -->
+    <div
+      v-if="isCollectionFormOpen"
+      @click.self="closeCollectionFormModal"
+      class="collection-modal-overlay fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-150"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Jogo na Coleção"
+    >
+      <div class="w-full max-w-lg max-h-[92vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[#0e111b] border border-slate-800 shadow-2xl overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-800 bg-[#131724] flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-500/35 flex items-center justify-center text-cyan-400">
+              <i data-lucide="library" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h3 class="font-heading font-extrabold text-base text-white">
+                {{ isCollectionEditMode ? 'Editar Jogo na Coleção' : 'Adicionar à Coleção' }}
+              </h3>
+              <p class="text-[11px] text-slate-400">Simples e rápido: capa, nome, plataforma e loja.</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            @click="closeCollectionFormModal"
+            class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer"
+            aria-label="Fechar"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <form @submit.prevent="saveCollectionForm" class="p-5 overflow-y-auto space-y-4">
+          <!-- Nome + Busca rápida de capa -->
+          <div class="space-y-1.5">
+            <label class="text-xs font-bold text-slate-300 block">Nome do Jogo *</label>
+            <div class="flex gap-2">
+              <input
+                v-model="collectionForm.title"
+                type="text"
+                required
+                placeholder="Ex.: Hollow Knight, Elden Ring, Hades..."
+                class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-cyan-500"
+              />
+              <button
+                type="button"
+                @click="searchCollectionCover"
+                :disabled="collectionCoverSearchLoading"
+                class="px-3 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600 border border-indigo-500/40 text-indigo-300 hover:text-white text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer flex-shrink-0 disabled:opacity-50"
+                title="Buscar capa automaticamente no IGDB"
+              >
+                <svg v-if="collectionCoverSearchLoading" class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
+                <i v-else data-lucide="search" class="w-3.5 h-3.5"></i>
+                <span>Capa IGDB</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Candidatos de Capa IGDB -->
+          <div v-if="collectionCoverCandidates.length > 0" class="space-y-1.5">
+            <span class="text-[11px] font-semibold text-cyan-300 block">Selecione uma capa encontrada:</span>
+            <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+              <button
+                v-for="cand in collectionCoverCandidates"
+                :key="cand.id || cand.coverUrl"
+                type="button"
+                @click="selectCollectionCoverCandidate(cand)"
+                class="rounded-xl overflow-hidden border border-slate-700 hover:border-cyan-400 transition-all cursor-pointer aspect-[3/4] bg-slate-900"
+                :title="cand.title"
+              >
+                <img :src="cand.coverUrl" :alt="cand.title" class="w-full h-full object-cover" />
+              </button>
+            </div>
+          </div>
+
+          <!-- Plataforma & Loja -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="space-y-1.5">
+              <label class="text-xs font-bold text-slate-300 block">Plataforma</label>
+              <input
+                v-model="collectionForm.platform"
+                type="text"
+                list="collection-platform-datalist"
+                placeholder="Ex.: PC, PS5, Nintendo Switch..."
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-cyan-500"
+              />
+              <datalist id="collection-platform-datalist">
+                <option value="PC"></option>
+                <option value="Steam Deck"></option>
+                <option value="PS5"></option>
+                <option value="PS4"></option>
+                <option value="Nintendo Switch"></option>
+                <option value="Xbox Series X|S"></option>
+                <option value="Xbox One"></option>
+                <option value="PS3"></option>
+                <option value="Xbox 360"></option>
+                <option value="Nintendo 3DS"></option>
+                <option value="Android"></option>
+                <option value="iOS"></option>
+              </datalist>
+            </div>
+
+            <div class="space-y-1.5">
+              <label class="text-xs font-bold text-slate-300 block">Loja / Origem</label>
+              <select
+                v-model="collectionForm.store"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-cyan-500 cursor-pointer"
+              >
+                <option value="">Sem loja específica</option>
+                <option v-for="st in COLLECTION_STORES" :key="st" :value="st">{{ st }}</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- URL da Capa + Prévia -->
+          <div class="flex items-start gap-3">
+            <div class="w-16 rounded-xl overflow-hidden border border-slate-700 bg-slate-900 flex-shrink-0 aspect-[3/4]">
+              <img :src="getCollectionCoverUrl(collectionForm)" alt="Prévia da capa" class="w-full h-full object-cover" />
+            </div>
+            <div class="flex-1 space-y-1.5">
+              <label class="text-xs font-bold text-slate-300 block">URL da Capa (opcional)</label>
+              <input
+                v-model="collectionForm.coverUrl"
+                type="url"
+                placeholder="https://..."
+                class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-cyan-500"
+              />
+              <p class="text-[11px] text-slate-400">Use o botão <strong>Capa IGDB</strong> acima ou cole um link direto de imagem.</p>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+            <button
+              type="button"
+              @click="closeCollectionFormModal"
+              class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              class="px-5 py-2 rounded-xl bg-cyan-700 hover:bg-cyan-600 text-white text-xs font-extrabold shadow-md cursor-pointer"
+            >
+              {{ isCollectionEditMode ? 'Salvar Alterações' : 'Adicionar à Coleção' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ====================================================================
+         MODAL 18: IMPORTAÇÃO EM MASSA DA COLEÇÃO (LISTA / CSV / JSON)
+         ==================================================================== -->
+    <div
+      v-if="isCollectionImportOpen"
+      @click.self="closeCollectionImportModal"
+      class="collection-modal-overlay fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-150"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Importar Jogos para a Coleção"
+    >
+      <div class="w-full max-w-2xl max-h-[92vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[#0e111b] border border-slate-800 shadow-2xl overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-800 bg-[#131724] flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-500/35 flex items-center justify-center text-cyan-400">
+              <i data-lucide="upload" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h3 class="font-heading font-extrabold text-base text-white">Importar Jogos para a Coleção</h3>
+              <p class="text-[11px] text-slate-400">Cole uma lista ou envie arquivo CSV/JSON (Steam, GOG Galaxy, Epic/Heroic, Playnite).</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            @click="closeCollectionImportModal"
+            class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer"
+            aria-label="Fechar"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <div class="p-5 overflow-y-auto space-y-4">
+          <!-- Abas Internas: Colar Lista vs Enviar Arquivo -->
+          <div class="grid grid-cols-2 gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800">
+            <button
+              type="button"
+              @click="collectionImportMode = 'text'"
+              :class="collectionImportMode === 'text' ? 'bg-cyan-700 text-white font-bold shadow-sm' : 'text-slate-400 hover:text-white'"
+              class="py-2 rounded-lg text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+            >
+              <i data-lucide="list-plus" class="w-3.5 h-3.5"></i>
+              <span>Colar Lista de Jogos</span>
+            </button>
+            <button
+              type="button"
+              @click="collectionImportMode = 'file'"
+              :class="collectionImportMode === 'file' ? 'bg-cyan-700 text-white font-bold shadow-sm' : 'text-slate-400 hover:text-white'"
+              class="py-2 rounded-lg text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+            >
+              <i data-lucide="file-up" class="w-3.5 h-3.5"></i>
+              <span>Arquivo (.CSV / .JSON / .TXT)</span>
+            </button>
+          </div>
+
+          <!-- Plataforma & Loja Padrão -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="space-y-1">
+              <label class="text-[11px] font-bold text-slate-300 block">Plataforma Padrão (quando não especificada)</label>
+              <input
+                v-model="collectionImportDefaultPlatform"
+                type="text"
+                list="collection-platform-datalist"
+                class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-cyan-500"
+              />
+            </div>
+            <div class="space-y-1">
+              <label class="text-[11px] font-bold text-slate-300 block">Loja / Origem Padrão</label>
+              <select
+                v-model="collectionImportDefaultStore"
+                class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-cyan-500 cursor-pointer"
+              >
+                <option value="">Sem loja</option>
+                <option v-for="st in COLLECTION_STORES" :key="'imp_' + st" :value="st">{{ st }}</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Modo Texto -->
+          <div v-if="collectionImportMode === 'text'" class="space-y-1.5">
+            <label class="text-xs font-bold text-slate-300 block">Cole 1 jogo por linha (opcional: <span class="font-mono text-cyan-300">Nome | Plataforma | Loja</span>)</label>
+            <textarea
+              v-model="collectionImportText"
+              rows="6"
+              placeholder="Hades&#10;Hollow Knight | PC | Steam&#10;Alan Wake 2 | PC | Epic Games&#10;Cyberpunk 2077 | PC | GOG&#10;Super Mario Odyssey | Nintendo Switch | Físico"
+              class="w-full p-3 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-100 font-mono placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+            ></textarea>
+          </div>
+
+          <!-- Modo Arquivo -->
+          <div v-else class="space-y-2">
+            <label class="flex flex-col items-center justify-center gap-2 p-6 rounded-2xl bg-slate-950/70 border-2 border-dashed border-slate-700 hover:border-cyan-500/60 cursor-pointer transition-colors text-center">
+              <i data-lucide="file-spreadsheet" class="w-8 h-8 text-cyan-400"></i>
+              <div class="space-y-0.5">
+                <strong class="text-xs text-white block">
+                  {{ collectionImportFileName || 'Clique para selecionar um arquivo .CSV, .JSON ou .TXT' }}
+                </strong>
+                <span class="text-[11px] text-slate-400 block">
+                  Aceita exportações do Playnite, Heroic (Epic/GOG), GOG Galaxy, Backloggd ou JSON da API Steam (já puxa capas da Steam automaticamente pelo AppID!).
+                </span>
+              </div>
+              <input type="file" accept=".csv,.json,.txt,text/csv,application/json,text/plain" class="hidden" @change="handleCollectionFileUpload" />
+            </label>
+          </div>
+
+          <!-- Prévia dos Jogos Detectados -->
+          <div v-if="collectionImportPreview.length > 0" class="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2.5">
+            <div class="flex items-center justify-between flex-wrap gap-2 text-xs">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-bold text-white">{{ collectionImportStats.totalParsed }} detectados</span>
+                <span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-bold font-mono">{{ collectionImportStats.newCount }} novos</span>
+                <span v-if="collectionImportStats.duplicates > 0" class="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 font-bold font-mono">{{ collectionImportStats.duplicates }} duplicados</span>
+              </div>
+              <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer select-none">
+                <input type="checkbox" v-model="collectionImportSkipDuplicates" class="w-3.5 h-3.5 rounded bg-slate-950 border-slate-700 text-cyan-500 focus:ring-0 cursor-pointer" />
+                <span>Ignorar duplicados</span>
+              </label>
+            </div>
+
+            <div class="max-h-40 overflow-y-auto divide-y divide-slate-800/80 rounded-xl bg-slate-950/70 border border-slate-800">
+              <div
+                v-for="(pItem, pIdx) in collectionImportPreview.slice(0, 25)"
+                :key="'prev_' + pIdx"
+                class="px-3 py-1.5 flex items-center justify-between gap-2 text-[11px]"
+                :class="pItem.isDuplicate && collectionImportSkipDuplicates ? 'opacity-45 line-through' : ''"
+              >
+                <span class="font-semibold text-white truncate">{{ pItem.title }}</span>
+                <div class="flex items-center gap-1.5 flex-shrink-0">
+                  <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono text-[10px]">{{ pItem.platform }}</span>
+                  <span v-if="pItem.store" class="px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-300 text-[10px]">{{ pItem.store }}</span>
+                </div>
+              </div>
+              <div v-if="collectionImportPreview.length > 25" class="px-3 py-1.5 text-center text-[10px] text-slate-400">
+                + {{ collectionImportPreview.length - 25 }} outros jogos prontos para importar...
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="px-5 py-3.5 border-t border-slate-800 bg-[#131724] flex items-center justify-between gap-2">
+          <span class="text-[11px] text-slate-400">
+            Após importar, use <strong>Buscar Capas</strong> para preencher imagens automaticamente.
+          </span>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              @click="closeCollectionImportModal"
+              class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              @click="confirmCollectionImport"
+              :disabled="collectionImportPreview.length === 0 || (collectionImportSkipDuplicates && collectionImportStats.newCount === 0)"
+              class="px-5 py-2 rounded-xl bg-cyan-700 hover:bg-cyan-600 text-white text-xs font-extrabold shadow-md cursor-pointer disabled:opacity-40"
+            >
+              Importar {{ collectionImportSkipDuplicates ? collectionImportStats.newCount : collectionImportStats.totalParsed }} Jogos
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====================================================================
+         MODAL 19: ROLETA DE JOGOS ("O QUE ZERAR AGORA?")
+         ==================================================================== -->
+    <div
+      v-if="isRouletteOpen"
+      @click.self="closeRouletteModal"
+      class="collection-modal-overlay fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-150"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Roleta de Jogos da Coleção"
+    >
+      <div class="w-full max-w-xl max-h-[94vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[#0d101a] border border-slate-800 shadow-2xl overflow-hidden">
+        <!-- Cabeçalho -->
+        <div class="px-5 py-4 border-b border-slate-800 bg-[#121625] flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-2xl collection-btn-roulette flex items-center justify-center text-white flex-shrink-0">
+              <i data-lucide="dices" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h3 class="font-heading font-black text-base sm:text-lg text-white">Roleta de Jogos</h3>
+              <p class="text-xs text-slate-400">Deixe a sorte escolher seu próximo jogo para zerar!</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            @click="closeRouletteModal"
+            class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white flex items-center justify-center cursor-pointer"
+            aria-label="Fechar Roleta"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <!-- Corpo Rolável -->
+        <div class="p-5 overflow-y-auto space-y-4">
+          <!-- Filtros da Roleta -->
+          <div class="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2.5">
+            <div class="grid grid-cols-2 gap-2">
+              <select
+                v-model="roulettePlatformFilter"
+                :disabled="isRouletteSpinning"
+                class="px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white font-medium focus:outline-none focus:border-cyan-500 cursor-pointer"
+              >
+                <option value="ALL">Todas Plataformas</option>
+                <option v-for="p in collectionAvailablePlatforms" :key="'rp_' + p.name" :value="p.name">
+                  {{ p.name }} ({{ p.count }})
+                </option>
+              </select>
+
+              <select
+                v-model="rouletteStoreFilter"
+                :disabled="isRouletteSpinning"
+                class="px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white font-medium focus:outline-none focus:border-cyan-500 cursor-pointer"
+              >
+                <option value="ALL">Todas Lojas</option>
+                <option v-for="s in collectionAvailableStores" :key="'rs_' + s.name" :value="s.name">
+                  {{ s.name }} ({{ s.count }})
+                </option>
+              </select>
+            </div>
+
+            <div class="flex items-center justify-between flex-wrap gap-2 text-[11px] text-slate-300">
+              <div class="flex items-center gap-3 flex-wrap">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                  <input type="checkbox" v-model="rouletteExcludeFinished" :disabled="isRouletteSpinning" class="w-3.5 h-3.5 rounded bg-slate-950 border-slate-700 text-cyan-500 focus:ring-0 cursor-pointer" />
+                  <span>Ocultar zerados</span>
+                </label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                  <input type="checkbox" v-model="rouletteExcludePlaying" :disabled="isRouletteSpinning" class="w-3.5 h-3.5 rounded bg-slate-950 border-slate-700 text-cyan-500 focus:ring-0 cursor-pointer" />
+                  <span>Ocultar jogando</span>
+                </label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                  <input type="checkbox" v-model="rouletteExcludeBacklog" :disabled="isRouletteSpinning" class="w-3.5 h-3.5 rounded bg-slate-950 border-slate-700 text-cyan-500 focus:ring-0 cursor-pointer" />
+                  <span>Ocultar backlog</span>
+                </label>
+              </div>
+              <span class="font-mono font-bold text-cyan-300">
+                {{ rouletteEligibleGames.length }} {{ rouletteEligibleGames.length === 1 ? 'elegível' : 'elegíveis' }}
+              </span>
+            </div>
+          </div>
+
+          <!-- Palco do Sorteio -->
+          <div
+            class="roulette-stage-box p-6 flex flex-col items-center justify-center text-center gap-4 min-h-[320px]"
+            :class="{ 'is-spinning': isRouletteSpinning, 'is-winner': Boolean(rouletteWinner) && !isRouletteSpinning }"
+          >
+            <template v-if="rouletteEligibleGames.length === 0">
+              <i data-lucide="dices" class="w-12 h-12 text-slate-600"></i>
+              <div class="space-y-1">
+                <strong class="text-white text-sm block">Nenhum jogo disponível com esses filtros</strong>
+                <span class="text-xs text-slate-400">Desmarque algum filtro acima ou adicione mais jogos à Coleção.</span>
+              </div>
+            </template>
+
+            <template v-else-if="rouletteCurrentItem">
+              <!-- Etiqueta de Estado -->
+              <span
+                v-if="isRouletteSpinning"
+                class="px-3 py-1 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 text-[11px] font-extrabold uppercase tracking-wider"
+              >
+                Sorteando...
+              </span>
+              <span
+                v-else-if="rouletteWinner"
+                class="px-3.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/60 text-amber-300 text-[11px] font-black uppercase tracking-wider"
+              >
+                ★ Jogo Sorteado! ★
+              </span>
+              <span
+                v-else
+                class="px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-300 text-[11px] font-bold uppercase tracking-wider"
+              >
+                Pronto para girar
+              </span>
+
+              <!-- Capa em Destaque -->
+              <div
+                class="w-36 sm:w-44 aspect-[3/4] rounded-2xl overflow-hidden border-2 shadow-2xl bg-slate-900 transition-all"
+                :class="[
+                  isRouletteSpinning ? 'border-cyan-400 roulette-cover-spinning' : (rouletteWinner ? 'border-amber-400 scale-105' : 'border-slate-700')
+                ]"
+              >
+                <img
+                  :src="getCollectionCoverUrl(rouletteCurrentItem)"
+                  :alt="rouletteCurrentItem.title"
+                  class="w-full h-full object-cover"
+                  @error="handleImageError($event, rouletteCurrentItem)"
+                />
+              </div>
+
+              <!-- Nome, Plataforma & Loja -->
+              <div class="space-y-1.5 max-w-sm">
+                <h4 class="font-heading font-black text-lg sm:text-xl text-white leading-tight">
+                  {{ rouletteCurrentItem.title }}
+                </h4>
+                <div class="flex items-center justify-center gap-2 flex-wrap">
+                  <span class="px-2.5 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200">
+                    {{ rouletteCurrentItem.platform || 'PC' }}
+                  </span>
+                  <span v-if="rouletteCurrentItem.store" class="px-2.5 py-0.5 rounded-lg bg-cyan-950/80 border border-cyan-500/40 text-xs font-bold text-cyan-300">
+                    {{ rouletteCurrentItem.store }}
+                  </span>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+
+        <!-- Rodapé de Ações da Roleta -->
+        <div class="px-5 py-4 border-t border-slate-800 bg-[#121625] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+          <div v-if="rouletteWinner && !isRouletteSpinning && !isPublicViewMode" class="flex items-center gap-2 flex-1">
+            <button
+              type="button"
+              @click="sendCollectionGameToLibrary(rouletteWinner, 'Jogando', true)"
+              class="flex-1 min-h-[44px] px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-md transition-all active:scale-95 cursor-pointer"
+            >
+              <i data-lucide="play" class="w-4 h-4"></i>
+              <span>Jogar Agora</span>
+            </button>
+            <button
+              type="button"
+              @click="sendCollectionGameToLibrary(rouletteWinner, 'Backlog', true)"
+              class="flex-1 min-h-[44px] px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-md transition-all active:scale-95 cursor-pointer"
+            >
+              <i data-lucide="bookmark-plus" class="w-4 h-4"></i>
+              <span>Enviar p/ Backlog</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            @click="spinRoulette"
+            :disabled="isRouletteSpinning || rouletteEligibleGames.length === 0"
+            class="min-h-[44px] px-6 py-2.5 rounded-xl collection-btn-roulette hover:brightness-110 text-white text-xs sm:text-sm font-black flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer disabled:opacity-45"
+            :class="rouletteWinner ? '' : 'w-full'"
+          >
+            <i data-lucide="dices" class="w-4 h-4"></i>
+            <span>{{ isRouletteSpinning ? 'Sorteando...' : (rouletteWinner ? 'Girar Novamente' : 'Girar Roleta!') }}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====================================================================
          BARRA DE NAVEGAÇÃO INFERIOR MOBILE ERGONÔMICA (5 ITENS, >= 48px)
          ==================================================================== -->
     <nav v-if="isMobileMode" class="mobile-bottom-nav flex items-center justify-around gap-1 select-none" aria-label="Navegação principal mobile">
@@ -13687,7 +14568,7 @@
       <div v-if="!isPublicViewMode" class="flex items-center justify-center px-1 flex-shrink-0">
         <button 
           type="button"
-          @click="openAddGame(heroTab === 'nowPlaying' ? 'Jogando' : (heroTab === 'backlog' ? 'Backlog' : 'Zerado'))" 
+          @click="openContextAddGame()" 
           class="mobile-bottom-nav-add cursor-pointer"
           title="Adicionar Novo Jogo"
           aria-label="Adicionar Novo Jogo"
@@ -13764,8 +14645,8 @@
   <script src="js/services/imageService.js?v=1.2.6"></script>
   <script src="js/services/igdbService.js?v=1.6.0"></script>
   <script src="js/services/hltbService.js?v=1.3.0"></script>
-  <script src="js/services/supabaseService.js?v=1.3.8"></script>
-  <script src="js/services/storageService.js?v=1.3.9"></script>
-  <script src="js/app.js?v=1.5.13"></script>
+  <script src="js/services/supabaseService.js?v=1.3.9"></script>
+  <script src="js/services/storageService.js?v=1.4.0"></script>
+  <script src="js/app.js?v=1.5.14"></script>
 </body>
 </html>

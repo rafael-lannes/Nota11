@@ -6,6 +6,7 @@
 
 const STORAGE_KEYS = {
   GAMES: 'nota11_games_library',
+  COLLECTION: 'nota11_collection_library',
   SETTINGS: 'nota11_user_settings',
   PROFILE: 'nota11_user_profile',
   PLAYING_CATEGORIES: 'nota11_playing_categories',
@@ -440,6 +441,9 @@ class StorageService {
       if (Array.isArray(cloudData.games)) {
         this.saveGames(cloudData.games);
       }
+      if (Array.isArray(cloudData.collection)) {
+        this.saveCollection(cloudData.collection);
+      }
       if (cloudData.profile && typeof cloudData.profile === 'object') {
         this.saveUserProfile(cloudData.profile);
       }
@@ -824,6 +828,9 @@ class StorageService {
       if (Array.isArray(parsed.games) && parsed.games.length > 0) {
         localStorage.setItem(STORAGE_KEYS.GAMES, JSON.stringify(parsed.games));
       }
+      if (Array.isArray(parsed.collection) && parsed.collection.length > 0) {
+        localStorage.setItem(STORAGE_KEYS.COLLECTION, JSON.stringify(parsed.collection));
+      }
       if (parsed.profile && typeof parsed.profile === 'object') {
         localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(parsed.profile));
       }
@@ -867,6 +874,7 @@ class StorageService {
   static _doSyncNativeDatabase(data = null) {
     const payload = data || {
       games: this.loadGames(),
+      collection: this.loadCollection(),
       settings: this.loadSettings(),
       profile: this.loadUserProfile(),
       playingCategories: this.getPlayingCategories()
@@ -903,7 +911,7 @@ class StorageService {
         const itemBytes = (key.length + value.length) * 2;
         totalBytes += itemBytes;
 
-        if (key === STORAGE_KEYS.GAMES || key === STORAGE_KEYS.PROFILES_STATE) gamesBytes += itemBytes;
+        if (key === STORAGE_KEYS.GAMES || key === STORAGE_KEYS.PROFILES_STATE || key === STORAGE_KEYS.COLLECTION) gamesBytes += itemBytes;
         else if (key === STORAGE_KEYS.SETTINGS) settingsBytes += itemBytes;
         else if (key === STORAGE_KEYS.PROFILE) profileBytes += itemBytes;
       }
@@ -1394,17 +1402,72 @@ class StorageService {
     return importedGames;
   }
 
+  static sanitizeCollectionItem(item = {}) {
+    const title = String(item.title || '').trim();
+    const rawPlat = String(item.platform || 'PC').trim();
+    const pLow = rawPlat.toLowerCase();
+    let platform = rawPlat || 'PC';
+    if (pLow === 'pc (windows / steam)' || pLow === 'pc / steam' || pLow === 'pc (windows)' || pLow === 'pc(windows/steam)' || pLow === 'windows') {
+      platform = 'PC';
+    }
+
+    // Mantém a coleção ultraleve para 1.000+ jogos: armazena apenas URLs leves (nunca Base64 pesados)
+    let coverUrl = String(item.coverUrl || '').trim();
+    if (coverUrl.startsWith('data:image/') && !coverUrl.startsWith('data:image/svg+xml') && coverUrl.length > 40000) {
+      coverUrl = '';
+    }
+
+    return {
+      id: item.id || `col_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      title: title || 'Jogo Sem Título',
+      platform,
+      store: String(item.store || '').trim(),
+      coverUrl,
+      externalId: item.externalId ? String(item.externalId).trim() : '',
+      addedAt: item.addedAt || new Date().toISOString()
+    };
+  }
+
+  static loadCollection() {
+    try {
+      const data = localStorage.getItem(STORAGE_KEYS.COLLECTION);
+      if (!data) return [];
+      const parsed = JSON.parse(data);
+      if (!Array.isArray(parsed)) return [];
+      return parsed.map(item => this.sanitizeCollectionItem(item));
+    } catch (e) {
+      console.error('Erro ao carregar coleção:', e);
+      return [];
+    }
+  }
+
+  static saveCollection(collectionList = []) {
+    try {
+      const sanitized = (Array.isArray(collectionList) ? collectionList : []).map(item => this.sanitizeCollectionItem(item));
+      localStorage.setItem(STORAGE_KEYS.COLLECTION, JSON.stringify(sanitized));
+      this.markLocalModified();
+      this.syncNativeDatabase();
+      return true;
+    } catch (e) {
+      console.error('Erro ao salvar coleção:', e);
+      return false;
+    }
+  }
+
   // =========================================================================
   // JSON BACKUP & RESTORE
   // =========================================================================
 
-  static exportBackup(games, settings, profile = null, playingCategories = []) {
+  static exportBackup(games, settings, profile = null, playingCategories = [], collection = null) {
+    const colList = Array.isArray(collection) ? collection : this.loadCollection();
     const backupData = {
-      version: '4.0',
+      version: '4.1',
       timestamp: new Date().toISOString(),
       appName: 'Nota 11 - Game Tracker',
       totalGames: games.length,
+      totalCollection: colList.length,
       games,
+      collection: colList,
       profile: profile || this.loadUserProfile(),
       settings: settings || this.loadSettings(),
       playingCategories: playingCategories || this.getPlayingCategories()
@@ -1518,8 +1581,13 @@ class StorageService {
         };
       }) : [];
 
+      const sanitizedCollection = Array.isArray(data.collection)
+        ? data.collection.map(item => this.sanitizeCollectionItem(item))
+        : null;
+
       return {
         games: sanitizedGames,
+        collection: sanitizedCollection,
         profile: sanitizedProfile,
         settings: data.settings || null,
         playingCategories: sanitizedCategories

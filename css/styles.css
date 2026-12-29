@@ -3618,6 +3618,172 @@ html.is-dragging-card * {
   box-shadow: 0 0 10px rgba(245, 158, 11, 0.6);
 }
 
+/* ==========================================================================
+   ABA "COLEÇÃO" DE JOGOS + ROLETA DE JOGOS (ETAPA 1)
+   ========================================================================== */
+.collection-modal-overlay {
+  z-index: 80 !important;
+}
+
+.collection-tab-active {
+  background: linear-gradient(135deg, #0891b2 0%, #06b6d4 100%) !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  box-shadow: 0 8px 20px -4px rgba(6, 182, 212, 0.35);
+}
+
+.collection-btn-roulette {
+  background: linear-gradient(135deg, #06b6d4 0%, #6366f1 52%, #db2777 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 10px 26px -6px rgba(99, 102, 241, 0.48);
+}
+
+.collection-card {
+  background: #121520;
+  border: 1px solid rgba(51, 65, 85, 0.65);
+  border-radius: 1.15rem;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.collection-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(34, 211, 238, 0.55);
+  box-shadow: 0 14px 30px -10px rgba(0, 0, 0, 0.75);
+}
+
+.collection-cover-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  background: #0b0d14;
+  overflow: hidden;
+}
+
+.collection-cover-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.35s ease;
+}
+
+.collection-card:hover .collection-cover-wrap img {
+  transform: scale(1.04);
+}
+
+.collection-card-actions {
+  opacity: 0.92;
+  transition: opacity 0.2s ease;
+}
+
+@media (min-width: 640px) {
+  .collection-card-actions {
+    opacity: 0;
+  }
+  .collection-card:hover .collection-card-actions {
+    opacity: 1;
+  }
+}
+
+.collection-filter-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.5rem;
+}
+
+@media (min-width: 640px) {
+  .collection-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .collection-filter-grid {
+    grid-template-columns: 2.2fr 1fr 1fr 1fr 1fr;
+  }
+}
+
+.collection-status-badge {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+.collection-status-zerado {
+  background: rgba(79, 70, 229, 0.88);
+  color: #e0e7ff;
+  border-color: rgba(129, 140, 248, 0.65);
+}
+
+.collection-status-jogando {
+  background: rgba(5, 150, 105, 0.9);
+  color: #d1fae5;
+  border-color: rgba(52, 211, 153, 0.7);
+}
+
+.collection-status-backlog {
+  background: rgba(217, 119, 6, 0.9);
+  color: #fef3c7;
+  border-color: rgba(251, 191, 36, 0.7);
+}
+
+.collection-store-pill {
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(100, 116, 139, 0.35);
+  color: #cbd5e1;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 0.12rem 0.45rem;
+  border-radius: 0.45rem;
+  white-space: nowrap;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Palco da Roleta de Jogos */
+.roulette-stage-box {
+  background:
+    radial-gradient(ellipse 80% 55% at 50% 25%, rgba(6, 182, 212, 0.18) 0%, transparent 65%),
+    radial-gradient(ellipse 75% 50% at 50% 85%, rgba(219, 39, 119, 0.14) 0%, transparent 65%),
+    #0a0c14;
+  border: 1.5px solid rgba(51, 65, 85, 0.8);
+  border-radius: 1.5rem;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.roulette-stage-box.is-spinning {
+  border-color: rgba(34, 211, 238, 0.75);
+  box-shadow: 0 0 36px rgba(6, 182, 212, 0.25);
+}
+
+.roulette-stage-box.is-winner {
+  border-color: rgba(251, 191, 36, 0.85);
+  box-shadow: 0 0 42px rgba(245, 158, 11, 0.28);
+}
+
+@keyframes rouletteCoverPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.03); }
+}
+
+.roulette-cover-spinning {
+  animation: rouletteCoverPulse 0.18s ease-in-out infinite;
+}
+
+
 
 
 

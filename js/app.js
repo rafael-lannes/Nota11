@@ -129,7 +129,9 @@ function initApp() {
         isEnrichCatalogModalOpen.value = false;
       };
       const openContextAddGame = () => {
-        if (activePage.value === 'library' && heroTab.value === 'nowPlaying') {
+        if (activePage.value === 'library' && heroTab.value === 'collection') {
+          openCollectionAddModal();
+        } else if (activePage.value === 'library' && heroTab.value === 'nowPlaying') {
           openAddGame('Jogando');
         } else if (activePage.value === 'library' && heroTab.value === 'backlog') {
           openAddGame('Backlog');
@@ -596,6 +598,68 @@ function initApp() {
       const retroTouchStartX = ref(0);
       const isDecemberSeason = computed(() => currentCalendarMonth === 12);
 
+      // Estado da Aba "Coleção" + Importação de Lista + Roleta de Jogos (Etapa 1)
+      const COLLECTION_STORES = [
+        'Steam',
+        'GOG',
+        'Epic Games',
+        'PlayStation Store',
+        'Xbox / Game Pass',
+        'Nintendo eShop',
+        'Físico',
+        'Outra'
+      ];
+      const collectionGames = ref([]);
+      const collectionSearch = ref('');
+      const collectionPlatformFilter = ref('ALL');
+      const collectionStoreFilter = ref('ALL');
+      const collectionStatusFilter = ref('ALL'); // 'ALL' | 'unplayed' | 'tracked'
+      const collectionSort = ref('addedDesc'); // 'addedDesc' | 'titleAsc' | 'platformAsc'
+      const collectionVisibleLimit = ref(48);
+
+      // Modal Adicionar / Editar item da Coleção
+      const isCollectionFormOpen = ref(false);
+      const isCollectionEditMode = ref(false);
+      const collectionForm = ref({
+        id: null,
+        title: '',
+        platform: 'PC',
+        store: 'Steam',
+        coverUrl: '',
+        externalId: ''
+      });
+      const collectionCoverSearchLoading = ref(false);
+      const collectionCoverCandidates = ref([]);
+
+      // Modal Importação em Massa da Coleção (Texto / CSV / JSON)
+      const isCollectionImportOpen = ref(false);
+      const collectionImportMode = ref('text'); // 'text' | 'file'
+      const collectionImportText = ref('');
+      const collectionImportDefaultPlatform = ref('PC');
+      const collectionImportDefaultStore = ref('Steam');
+      const collectionImportSkipDuplicates = ref(true);
+      const collectionImportPreview = ref([]);
+      const collectionImportStats = ref({ totalParsed: 0, duplicates: 0, newCount: 0 });
+      const collectionImportFileName = ref('');
+
+      // Enriquecimento de Capas da Coleção em Lote (IGDB)
+      const isCollectionEnrichingCovers = ref(false);
+      const collectionEnrichCancelRequested = ref(false);
+      const collectionEnrichProgress = ref({ done: 0, total: 0, updated: 0, currentTitle: '' });
+
+      // Modal Roleta de Jogos ("O que jogar agora?")
+      const isRouletteOpen = ref(false);
+      const roulettePlatformFilter = ref('ALL');
+      const rouletteStoreFilter = ref('ALL');
+      const rouletteExcludeFinished = ref(true);
+      const rouletteExcludePlaying = ref(true);
+      const rouletteExcludeBacklog = ref(false);
+      const isRouletteSpinning = ref(false);
+      const rouletteCurrentItem = ref(null);
+      const rouletteWinner = ref(null);
+      const rouletteHistoryIds = ref([]);
+      let _rouletteTimer = null;
+
       const MONTH_NAMES = [
         { value: 1, name: 'Janeiro', short: 'Jan' },
         { value: 2, name: 'Fevereiro', short: 'Fev' },
@@ -944,6 +1008,7 @@ function initApp() {
         userProfile.value = StorageService.loadUserProfile();
         settings.value = StorageService.loadSettings();
         playingCategories.value = StorageService.getPlayingCategories();
+        collectionGames.value = StorageService.loadCollection ? StorageService.loadCollection() : [];
 
         editProfileForm.value = {
           name: userProfile.value.name || '',
@@ -996,6 +1061,9 @@ function initApp() {
         isManagePlayingCategoriesOpen.value = false;
         isShareModalOpen.value = false;
         isRetrospectivaOpen.value = false;
+        isCollectionFormOpen.value = false;
+        isCollectionImportOpen.value = false;
+        isRouletteOpen.value = false;
         isFinishSharePromptOpen.value = false;
         isPickFinishedGameOpen.value = false;
         isEnrichCatalogModalOpen.value = false;
@@ -1066,6 +1134,24 @@ function initApp() {
               }
             } else if (pageParam === 'stats' || pageParam === 'estatisticas') {
               setActivePage('stats');
+            }
+
+            const tabParam = (urlParams.get('tab') || urlParams.get('aba') || '').toLowerCase();
+            if (tabParam === 'colecao' || tabParam === 'collection') {
+              setActivePage('library');
+              setHeroTab('collection');
+              if (urlParams.get('roleta') === '1' || urlParams.get('roulette') === '1') {
+                nextTick(() => openRouletteModal());
+              }
+            } else if (tabParam === 'backlog') {
+              setActivePage('library');
+              setHeroTab('backlog');
+            } else if (tabParam === 'jogando' || tabParam === 'nowplaying') {
+              setActivePage('library');
+              setHeroTab('nowPlaying');
+            } else if (tabParam === 'zerados' || tabParam === 'finished') {
+              setActivePage('library');
+              setHeroTab('finished');
             }
 
             const retroParam = urlParams.get('retro') || urlParams.get('retrospectiva');
@@ -3759,7 +3845,7 @@ function initApp() {
 
       const exportJsonBackup = () => {
         if (!StorageService) return;
-        const backupData = StorageService.exportBackup(games.value, settings.value, userProfile.value, playingCategories.value);
+        const backupData = StorageService.exportBackup(games.value, settings.value, userProfile.value, playingCategories.value, collectionGames.value);
         const today = new Date().toISOString().split('T')[0];
         StorageService.triggerDownload(backupData, `backup_nota11_completo_${today}.json`, 'application/json');
         showToast('Backup JSON completo exportado com sucesso!', 'success');
@@ -3818,6 +3904,11 @@ function initApp() {
               if (parsed.settings && typeof parsed.settings === 'object') {
                 settings.value = { ...settings.value, ...parsed.settings };
                 StorageService.saveSettings(settings.value);
+              }
+
+              if (Array.isArray(parsed.collection)) {
+                collectionGames.value = parsed.collection;
+                StorageService.saveCollection(collectionGames.value);
               }
 
               StorageService.saveGames(games.value);
@@ -5508,6 +5599,787 @@ Headset / Áudio: `;
         } finally {
           isGeneratingSnapshot.value = false;
         }
+      };
+
+      // =======================================================================
+      // ABA "COLEÇÃO" DE JOGOS + IMPORTAÇÃO EM MASSA + ROLETA DE JOGOS (ETAPA 1)
+      // =======================================================================
+      const normalizeCollectionTitleKey = (title) => {
+        return String(title || '')
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, ' ')
+          .trim();
+      };
+
+      const libraryStatusByTitleMap = computed(() => {
+        const map = new Map();
+        const priorityRank = { 'Jogando': 3, 'Zerado': 2, 'Backlog': 1 };
+        (games.value || []).forEach(g => {
+          const key = normalizeCollectionTitleKey(g.title);
+          if (!key) return;
+          const st = g.isNowPlaying && g.status !== 'Zerado'
+            ? 'Jogando'
+            : (g.status === 'Zerado' ? 'Zerado' : (g.status === 'Backlog' ? 'Backlog' : (g.status === 'Jogando' ? 'Jogando' : null)));
+          if (!st) return;
+          const existing = map.get(key);
+          if (!existing || (priorityRank[st] || 0) > (priorityRank[existing.status] || 0)) {
+            map.set(key, { status: st, game: g });
+          }
+        });
+        return map;
+      });
+
+      const getCollectionLibraryStatus = (colItem) => {
+        if (!colItem || !colItem.title) return null;
+        const entry = libraryStatusByTitleMap.value.get(normalizeCollectionTitleKey(colItem.title));
+        return entry ? entry.status : null;
+      };
+
+      const getCollectionCoverUrl = (colItem) => {
+        if (!colItem) return '';
+        if (colItem.coverUrl && colItem.coverUrl.trim()) return colItem.coverUrl.trim();
+        return window.PlaceholderGenerator
+          ? window.PlaceholderGenerator.generate(colItem.title || 'Jogo', colItem.platform || 'PC')
+          : '';
+      };
+
+      const collectionAvailablePlatforms = computed(() => {
+        const counts = {};
+        (collectionGames.value || []).forEach(g => {
+          const p = (g.platform || 'PC').trim();
+          counts[p] = (counts[p] || 0) + 1;
+        });
+        return Object.keys(counts)
+          .map(name => ({ name, count: counts[name] }))
+          .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'pt-BR'));
+      });
+
+      const collectionAvailableStores = computed(() => {
+        const counts = {};
+        (collectionGames.value || []).forEach(g => {
+          const s = (g.store || '').trim();
+          if (!s) return;
+          counts[s] = (counts[s] || 0) + 1;
+        });
+        return Object.keys(counts)
+          .map(name => ({ name, count: counts[name] }))
+          .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'pt-BR'));
+      });
+
+      const collectionStats = computed(() => {
+        const list = collectionGames.value || [];
+        let finishedCount = 0;
+        let playingCount = 0;
+        let backlogCount = 0;
+        let unplayedCount = 0;
+        let missingCoversCount = 0;
+
+        list.forEach(item => {
+          const st = getCollectionLibraryStatus(item);
+          if (st === 'Zerado') finishedCount++;
+          else if (st === 'Jogando') playingCount++;
+          else if (st === 'Backlog') {
+            backlogCount++;
+            unplayedCount++;
+          } else {
+            unplayedCount++;
+          }
+          if (!item.coverUrl || !String(item.coverUrl).trim().startsWith('http')) {
+            missingCoversCount++;
+          }
+        });
+
+        return {
+          total: list.length,
+          finishedCount,
+          playingCount,
+          backlogCount,
+          unplayedCount,
+          missingCoversCount
+        };
+      });
+
+      const filteredCollectionGames = computed(() => {
+        const list = collectionGames.value || [];
+        const q = normalizeCollectionTitleKey(collectionSearch.value);
+        const platFilter = collectionPlatformFilter.value;
+        const storeFilter = collectionStoreFilter.value;
+        const statusFilter = collectionStatusFilter.value;
+
+        const filtered = list.filter(item => {
+          if (platFilter !== 'ALL' && (item.platform || 'PC').trim() !== platFilter) return false;
+          if (storeFilter !== 'ALL' && (item.store || '').trim() !== storeFilter) return false;
+
+          if (statusFilter === 'unplayed') {
+            const st = getCollectionLibraryStatus(item);
+            if (st === 'Zerado' || st === 'Jogando') return false;
+          } else if (statusFilter === 'tracked') {
+            if (!getCollectionLibraryStatus(item)) return false;
+          }
+
+          if (q) {
+            const titleKey = normalizeCollectionTitleKey(item.title);
+            const platKey = normalizeCollectionTitleKey(item.platform);
+            const storeKey = normalizeCollectionTitleKey(item.store);
+            if (!titleKey.includes(q) && !platKey.includes(q) && !storeKey.includes(q)) return false;
+          }
+          return true;
+        });
+
+        const sort = collectionSort.value;
+        return [...filtered].sort((a, b) => {
+          if (sort === 'titleAsc') {
+            return (a.title || '').localeCompare(b.title || '', 'pt-BR');
+          }
+          if (sort === 'platformAsc') {
+            const pd = (a.platform || '').localeCompare(b.platform || '', 'pt-BR');
+            return pd !== 0 ? pd : (a.title || '').localeCompare(b.title || '', 'pt-BR');
+          }
+          // Padrão: adicionados mais recentemente primeiro
+          const tA = a.addedAt ? Date.parse(a.addedAt) || 0 : 0;
+          const tB = b.addedAt ? Date.parse(b.addedAt) || 0 : 0;
+          if (tB !== tA) return tB - tA;
+          return (a.title || '').localeCompare(b.title || '', 'pt-BR');
+        });
+      });
+
+      const visibleCollectionGames = computed(() => {
+        return filteredCollectionGames.value.slice(0, collectionVisibleLimit.value);
+      });
+
+      const hasMoreCollectionGames = computed(() => {
+        return filteredCollectionGames.value.length > collectionVisibleLimit.value;
+      });
+
+      const loadMoreCollectionGames = () => {
+        collectionVisibleLimit.value += 48;
+        nextTick(() => refreshLucideIcons());
+      };
+
+      const resetCollectionFilters = () => {
+        collectionSearch.value = '';
+        collectionPlatformFilter.value = 'ALL';
+        collectionStoreFilter.value = 'ALL';
+        collectionStatusFilter.value = 'ALL';
+        collectionVisibleLimit.value = 48;
+      };
+
+      watch([collectionSearch, collectionPlatformFilter, collectionStoreFilter, collectionStatusFilter, collectionSort], () => {
+        collectionVisibleLimit.value = 48;
+      });
+
+      const persistCollection = () => {
+        if (StorageService && StorageService.saveCollection) {
+          StorageService.saveCollection(collectionGames.value);
+        }
+        refreshStorageInfo();
+      };
+
+      // --- Modal Cadastro Manual / Edição ---
+      const openCollectionAddModal = () => {
+        if (isPublicViewMode.value) return;
+        isCollectionEditMode.value = false;
+        collectionForm.value = {
+          id: null,
+          title: '',
+          platform: collectionPlatformFilter.value !== 'ALL' ? collectionPlatformFilter.value : 'PC',
+          store: collectionStoreFilter.value !== 'ALL' ? collectionStoreFilter.value : 'Steam',
+          coverUrl: '',
+          externalId: ''
+        };
+        collectionCoverCandidates.value = [];
+        isCollectionFormOpen.value = true;
+        nextTick(() => refreshLucideIcons());
+      };
+
+      const openCollectionEditModal = (item) => {
+        if (isPublicViewMode.value || !item) return;
+        isCollectionEditMode.value = true;
+        collectionForm.value = {
+          id: item.id,
+          title: item.title || '',
+          platform: item.platform || 'PC',
+          store: item.store || '',
+          coverUrl: item.coverUrl || '',
+          externalId: item.externalId || ''
+        };
+        collectionCoverCandidates.value = [];
+        isCollectionFormOpen.value = true;
+        nextTick(() => refreshLucideIcons());
+      };
+
+      const closeCollectionFormModal = () => {
+        isCollectionFormOpen.value = false;
+        collectionCoverCandidates.value = [];
+      };
+
+      const searchCollectionCover = async () => {
+        const title = (collectionForm.value.title || '').trim();
+        if (!title) {
+          showToast('Digite o nome do jogo para buscar a capa.', 'warning');
+          return;
+        }
+        if (!window.IgdbService) {
+          showToast('Serviço de capas IGDB indisponível.', 'warning');
+          return;
+        }
+        collectionCoverSearchLoading.value = true;
+        collectionCoverCandidates.value = [];
+        try {
+          const creds = getScraperCredentials();
+          const results = await window.IgdbService.searchGames(title, collectionForm.value.platform || 'PC', creds);
+          const list = Array.isArray(results) ? results.filter(r => r && r.coverUrl).slice(0, 6) : [];
+          collectionCoverCandidates.value = list;
+          if (list.length === 0) {
+            showToast('Nenhuma capa encontrada automaticamente. Você pode colar uma URL direta.', 'info');
+          }
+        } catch (err) {
+          console.warn('[Coleção] Erro ao buscar capa:', err);
+          showToast('Não foi possível buscar capas agora. Tente colar a URL da capa.', 'warning');
+        } finally {
+          collectionCoverSearchLoading.value = false;
+        }
+      };
+
+      const selectCollectionCoverCandidate = (cand) => {
+        if (!cand) return;
+        if (cand.coverUrl) collectionForm.value.coverUrl = cand.coverUrl;
+        if (cand.title && !collectionForm.value.title.trim()) collectionForm.value.title = cand.title;
+        collectionCoverCandidates.value = [];
+      };
+
+      const saveCollectionForm = () => {
+        if (isPublicViewMode.value) return;
+        const title = (collectionForm.value.title || '').trim();
+        if (!title) {
+          showToast('Informe o nome do jogo.', 'warning');
+          return;
+        }
+
+        const sanitized = StorageService && StorageService.sanitizeCollectionItem
+          ? StorageService.sanitizeCollectionItem(collectionForm.value)
+          : {
+              id: collectionForm.value.id || `col_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+              title,
+              platform: (collectionForm.value.platform || 'PC').trim(),
+              store: (collectionForm.value.store || '').trim(),
+              coverUrl: (collectionForm.value.coverUrl || '').trim(),
+              externalId: (collectionForm.value.externalId || '').trim(),
+              addedAt: new Date().toISOString()
+            };
+
+        if (isCollectionEditMode.value && collectionForm.value.id) {
+          const idx = collectionGames.value.findIndex(g => g.id === collectionForm.value.id);
+          if (idx !== -1) {
+            collectionGames.value[idx] = {
+              ...collectionGames.value[idx],
+              title: sanitized.title,
+              platform: sanitized.platform,
+              store: sanitized.store,
+              coverUrl: sanitized.coverUrl,
+              externalId: sanitized.externalId
+            };
+          }
+          persistCollection();
+          closeCollectionFormModal();
+          showToast(`"${sanitized.title}" atualizado na Coleção!`, 'success');
+        } else {
+          collectionGames.value.unshift(sanitized);
+          persistCollection();
+          closeCollectionFormModal();
+          showToast(`"${sanitized.title}" adicionado à Coleção!`, 'success');
+        }
+        nextTick(() => refreshLucideIcons());
+      };
+
+      const deleteCollectionItem = (item) => {
+        if (isPublicViewMode.value || !item) return;
+        collectionGames.value = collectionGames.value.filter(g => g.id !== item.id);
+        persistCollection();
+        showToast(`"${item.title}" removido da Coleção.`, 'info');
+      };
+
+      // --- Enviar Jogo da Coleção direto para "Jogando" ou "Backlog" ---
+      const sendCollectionGameToLibrary = (colItem, targetStatus = 'Backlog', closeRouletteAfter = false) => {
+        if (isPublicViewMode.value || !colItem) return;
+        const target = targetStatus === 'Jogando' ? 'Jogando' : 'Backlog';
+        const key = normalizeCollectionTitleKey(colItem.title);
+        const existingIdx = (games.value || []).findIndex(g => normalizeCollectionTitleKey(g.title) === key);
+
+        if (existingIdx !== -1) {
+          const existing = games.value[existingIdx];
+          if (target === 'Jogando') {
+            if (existing.status === 'Jogando' || existing.isNowPlaying) {
+              showToast(`"${colItem.title}" já está em Jogando Agora!`, 'info');
+              if (closeRouletteAfter) closeRouletteModal();
+              return;
+            }
+            if (existing.status === 'Backlog') {
+              existing.status = 'Jogando';
+              existing.isNowPlaying = true;
+              existing.updatedAt = new Date().toISOString();
+              if (!existing.coverUrl && colItem.coverUrl) existing.coverUrl = colItem.coverUrl;
+              StorageService.saveGames(games.value);
+              refreshStorageInfo();
+              showToast(`🎮 "${colItem.title}" movido do Backlog para Jogando Agora!`, 'success');
+              if (closeRouletteAfter) closeRouletteModal();
+              return;
+            }
+            if (existing.status === 'Zerado') {
+              existing.isNowPlaying = true;
+              existing.isReplay = true;
+              existing.updatedAt = new Date().toISOString();
+              StorageService.saveGames(games.value);
+              refreshStorageInfo();
+              showToast(`🎮 "${colItem.title}" reativado em Jogando Agora (Rejogatina)!`, 'success');
+              if (closeRouletteAfter) closeRouletteModal();
+              return;
+            }
+          } else if (target === 'Backlog') {
+            if (existing.status === 'Backlog') {
+              showToast(`"${colItem.title}" já está no seu Backlog!`, 'info');
+              if (closeRouletteAfter) closeRouletteModal();
+              return;
+            }
+            if (existing.status === 'Jogando') {
+              showToast(`"${colItem.title}" já está em Jogando Agora!`, 'info');
+              if (closeRouletteAfter) closeRouletteModal();
+              return;
+            }
+          }
+        }
+
+        const coverFinal = colItem.coverUrl && colItem.coverUrl.trim()
+          ? colItem.coverUrl.trim()
+          : (window.PlaceholderGenerator ? window.PlaceholderGenerator.generate(colItem.title, colItem.platform || 'PC') : '');
+
+        const newGame = {
+          id: `game_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          title: colItem.title,
+          platform: colItem.platform || 'PC',
+          genre: '',
+          status: target,
+          rating: null,
+          completionDate: null,
+          completionYear: null,
+          playtime: '00:00:00',
+          playtimeHours: 0,
+          completionCondition: 'Condição Padrão',
+          isHandheld: false,
+          isEarlyAccess: false,
+          isRecomp: false,
+          isReleaseDateOnly: false,
+          isPlatinum: false,
+          isReplay: false,
+          isNowPlaying: target === 'Jogando',
+          priority: target === 'Backlog' ? 'Média' : null,
+          playingCategory: null,
+          coverUrl: coverFinal,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        };
+
+        games.value.unshift(newGame);
+        StorageService.saveGames(games.value);
+        refreshStorageInfo();
+        showToast(
+          target === 'Jogando'
+            ? `🎮 "${colItem.title}" adicionado em Jogando Agora!`
+            : `📌 "${colItem.title}" adicionado ao Backlog!`,
+          'success'
+        );
+        if (closeRouletteAfter) closeRouletteModal();
+        nextTick(() => refreshLucideIcons());
+      };
+
+      // --- Modal Importação em Massa (Lista de Texto / CSV / JSON) ---
+      const openCollectionImportModal = () => {
+        if (isPublicViewMode.value) return;
+        collectionImportMode.value = 'text';
+        collectionImportText.value = '';
+        collectionImportFileName.value = '';
+        collectionImportPreview.value = [];
+        collectionImportStats.value = { totalParsed: 0, duplicates: 0, newCount: 0 };
+        isCollectionImportOpen.value = true;
+        nextTick(() => refreshLucideIcons());
+      };
+
+      const closeCollectionImportModal = () => {
+        isCollectionImportOpen.value = false;
+      };
+
+      const buildSteamCdnCover = (appId) => {
+        const cleanId = String(appId || '').replace(/[^0-9]/g, '');
+        if (!cleanId) return '';
+        return `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${cleanId}/library_600x900_2x.jpg`;
+      };
+
+      const computeImportPreviewStats = (rawItems) => {
+        const existingKeys = new Set(
+          (collectionGames.value || []).map(g => `${normalizeCollectionTitleKey(g.title)}::${normalizeCollectionTitleKey(g.platform || 'PC')}`)
+        );
+        const batchKeys = new Set();
+        let duplicates = 0;
+        const preview = [];
+
+        rawItems.forEach(item => {
+          const title = String(item.title || '').trim();
+          if (!title) return;
+          const platform = String(item.platform || collectionImportDefaultPlatform.value || 'PC').trim();
+          const store = String(item.store !== undefined ? item.store : (collectionImportDefaultStore.value || '')).trim();
+          const key = `${normalizeCollectionTitleKey(title)}::${normalizeCollectionTitleKey(platform)}`;
+          const isDup = existingKeys.has(key) || batchKeys.has(key);
+          if (isDup) duplicates++;
+          batchKeys.add(key);
+
+          preview.push({
+            title,
+            platform,
+            store,
+            coverUrl: String(item.coverUrl || '').trim(),
+            externalId: String(item.externalId || '').trim(),
+            isDuplicate: isDup
+          });
+        });
+
+        collectionImportPreview.value = preview;
+        collectionImportStats.value = {
+          totalParsed: preview.length,
+          duplicates,
+          newCount: preview.length - duplicates
+        };
+      };
+
+      const parseCollectionPlainText = (text) => {
+        const lines = String(text || '').split(/\r?\n/);
+        const results = [];
+        lines.forEach(rawLine => {
+          let line = rawLine.trim();
+          if (!line) return;
+          // Remove marcadores comuns de lista ("1. ", "1) ", "- ", "* ", "• ")
+          line = line.replace(/^\s*(?:\d+[\.\)\-]\s*|[-*•▪▸]\s+)/, '').trim();
+          if (!line) return;
+
+          // Suporte opcional a "Título | Plataforma | Loja" ou "Título ; Plataforma ; Loja"
+          if (line.includes('|') || line.includes('\t')) {
+            const parts = line.split(/\||\t/).map(p => p.trim()).filter(Boolean);
+            results.push({
+              title: parts[0] || '',
+              platform: parts[1] || collectionImportDefaultPlatform.value || 'PC',
+              store: parts[2] !== undefined ? parts[2] : (collectionImportDefaultStore.value || ''),
+              coverUrl: ''
+            });
+          } else {
+            results.push({
+              title: line,
+              platform: collectionImportDefaultPlatform.value || 'PC',
+              store: collectionImportDefaultStore.value || '',
+              coverUrl: ''
+            });
+          }
+        });
+        return results;
+      };
+
+      const parseCollectionCsvContent = (csvText) => {
+        const parsedRaw = StorageService && StorageService.parseCsvRaw
+          ? StorageService.parseCsvRaw(csvText)
+          : { records: csvText.split(/\r?\n/).map(l => l.split(',')) };
+        const records = parsedRaw.records || [];
+        if (records.length === 0) return [];
+
+        const firstRow = records[0].map(c => String(c || '').toLowerCase().trim());
+        const findCol = (matchers) => firstRow.findIndex(col => matchers.some(m => col === m || col.includes(m)));
+
+        const idxTitle = findCol(['title', 'name', 'game', 'jogo', 'título', 'titulo', 'app_title']);
+        const idxPlatform = findCol(['platform', 'plataforma', 'console', 'system', 'sistema']);
+        const idxStore = findCol(['store', 'source', 'loja', 'launcher', 'library', 'plugin']);
+        const idxCover = findCol(['cover', 'image', 'thumb', 'art', 'capa', 'poster']);
+        const idxAppId = findCol(['appid', 'steam_appid', 'steamid', 'steam id', 'gameid']);
+
+        const hasHeader = idxTitle !== -1 || idxPlatform !== -1 || idxStore !== -1;
+        const startIdx = hasHeader ? 1 : 0;
+        const titleCol = idxTitle !== -1 ? idxTitle : 0;
+
+        const items = [];
+        for (let i = startIdx; i < records.length; i++) {
+          const row = records[i];
+          if (!row || row.length === 0) continue;
+          const title = String(row[titleCol] || '').trim();
+          if (!title) continue;
+          const platform = (idxPlatform !== -1 && row[idxPlatform]) ? String(row[idxPlatform]).trim() : (collectionImportDefaultPlatform.value || 'PC');
+          const store = (idxStore !== -1 && row[idxStore]) ? String(row[idxStore]).trim() : (collectionImportDefaultStore.value || '');
+          const extId = (idxAppId !== -1 && row[idxAppId]) ? String(row[idxAppId]).trim() : '';
+          let coverUrl = (idxCover !== -1 && row[idxCover] && String(row[idxCover]).trim().startsWith('http')) ? String(row[idxCover]).trim() : '';
+          if (!coverUrl && extId && (store.toLowerCase().includes('steam') || /^\d{4,8}$/.test(extId))) {
+            coverUrl = buildSteamCdnCover(extId);
+          }
+          items.push({ title, platform, store, coverUrl, externalId: extId });
+        }
+        return items;
+      };
+
+      const parseCollectionJsonContent = (jsonText) => {
+        const data = JSON.parse(jsonText);
+        let arr = [];
+        if (Array.isArray(data)) arr = data;
+        else if (data && Array.isArray(data.collection)) arr = data.collection;
+        else if (data && Array.isArray(data.games)) arr = data.games;
+        else if (data && Array.isArray(data.library)) arr = data.library;
+        else if (data && Array.isArray(data.items)) arr = data.items;
+        else if (data && data.response && Array.isArray(data.response.games)) arr = data.response.games; // Formato oficial Steam GetOwnedGames JSON!
+
+        const items = [];
+        arr.forEach(entry => {
+          if (typeof entry === 'string') {
+            items.push({ title: entry.trim() });
+            return;
+          }
+          if (!entry || typeof entry !== 'object') return;
+          const title = String(entry.title || entry.name || entry.app_title || entry.Name || entry.Title || '').trim();
+          if (!title) return;
+
+          let platform = entry.platform || entry.Platform || (Array.isArray(entry.platforms) ? entry.platforms[0] : '') || (Array.isArray(entry.Platforms) ? entry.Platforms[0] : '');
+          if (platform && typeof platform === 'object') platform = platform.name || platform.Name || '';
+          platform = String(platform || collectionImportDefaultPlatform.value || 'PC').trim();
+
+          let store = entry.store || entry.source || entry.Source || entry.runner || entry.library || '';
+          if (store && typeof store === 'object') store = store.name || store.Name || '';
+          store = String(store || collectionImportDefaultStore.value || '').trim();
+          if (store.toLowerCase() === 'legendary' || store.toLowerCase() === 'epic') store = 'Epic Games';
+          else if (store.toLowerCase() === 'gog') store = 'GOG';
+          else if (store.toLowerCase() === 'steam') store = 'Steam';
+
+          const appId = entry.appid || entry.steam_appid || entry.externalId || '';
+          let coverUrl = String(entry.coverUrl || entry.cover || entry.art_cover || entry.art_square || entry.image || '').trim();
+          if (!coverUrl && appId && /^\d+$/.test(String(appId))) {
+            coverUrl = buildSteamCdnCover(appId);
+          }
+
+          items.push({
+            title,
+            platform,
+            store,
+            coverUrl: coverUrl.startsWith('http') ? coverUrl : '',
+            externalId: appId ? String(appId) : ''
+          });
+        });
+        return items;
+      };
+
+      const refreshCollectionTextPreview = () => {
+        if (collectionImportMode.value !== 'text') return;
+        const text = (collectionImportText.value || '').trim();
+        if (!text) {
+          collectionImportPreview.value = [];
+          collectionImportStats.value = { totalParsed: 0, duplicates: 0, newCount: 0 };
+          return;
+        }
+        try {
+          if (text.startsWith('{') || text.startsWith('[')) {
+            computeImportPreviewStats(parseCollectionJsonContent(text));
+            return;
+          }
+        } catch (e) {}
+        computeImportPreviewStats(parseCollectionPlainText(text));
+      };
+
+      watch([collectionImportText, collectionImportDefaultPlatform, collectionImportDefaultStore], () => {
+        if (isCollectionImportOpen.value && collectionImportMode.value === 'text') {
+          refreshCollectionTextPreview();
+        }
+      });
+
+      const handleCollectionFileUpload = (event) => {
+        const file = event?.target?.files?.[0];
+        if (!file) return;
+        collectionImportFileName.value = file.name;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const content = String(e?.target?.result || '');
+          try {
+            const lower = file.name.toLowerCase();
+            let parsed = [];
+            if (lower.endsWith('.json') || content.trim().startsWith('{') || content.trim().startsWith('[')) {
+              parsed = parseCollectionJsonContent(content);
+            } else if (lower.endsWith('.csv')) {
+              parsed = parseCollectionCsvContent(content);
+            } else {
+              parsed = parseCollectionPlainText(content);
+            }
+            computeImportPreviewStats(parsed);
+            if (parsed.length === 0) {
+              showToast('Nenhum jogo válido encontrado neste arquivo.', 'warning');
+            }
+          } catch (err) {
+            console.error('[Coleção] Erro ao ler arquivo:', err);
+            showToast('Erro ao interpretar arquivo: ' + (err.message || err), 'error');
+          }
+        };
+        reader.readAsText(file);
+        if (event.target) event.target.value = '';
+      };
+
+      const confirmCollectionImport = () => {
+        if (isPublicViewMode.value) return;
+        const itemsToAdd = collectionImportPreview.value.filter(item => !collectionImportSkipDuplicates.value || !item.isDuplicate);
+        if (itemsToAdd.length === 0) {
+          showToast('Nenhum jogo novo para importar.', 'warning');
+          return;
+        }
+
+        const nowIso = new Date().toISOString();
+        const created = itemsToAdd.map((item, idx) => StorageService.sanitizeCollectionItem({
+          id: `col_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+          title: item.title,
+          platform: item.platform,
+          store: item.store,
+          coverUrl: item.coverUrl,
+          externalId: item.externalId,
+          addedAt: nowIso
+        }));
+
+        collectionGames.value = [...created, ...collectionGames.value];
+        persistCollection();
+        closeCollectionImportModal();
+        showToast(`📚 ${created.length} ${created.length === 1 ? 'jogo importado' : 'jogos importados'} para sua Coleção!`, 'success');
+        nextTick(() => refreshLucideIcons());
+      };
+
+      // --- Enriquecimento Automático de Capas da Coleção via IGDB ---
+      const startCollectionCoverEnrich = async () => {
+        if (isPublicViewMode.value || isCollectionEnrichingCovers.value) return;
+        if (!window.IgdbService) {
+          showToast('Serviço de capas IGDB não disponível.', 'warning');
+          return;
+        }
+        const targets = collectionGames.value.filter(g => !g.coverUrl || !String(g.coverUrl).trim().startsWith('http'));
+        if (targets.length === 0) {
+          showToast('Todos os jogos da Coleção já possuem capa!', 'info');
+          return;
+        }
+
+        isCollectionEnrichingCovers.value = true;
+        collectionEnrichCancelRequested.value = false;
+        collectionEnrichProgress.value = { done: 0, total: targets.length, updated: 0, currentTitle: '' };
+
+        try {
+          const creds = getScraperCredentials();
+          for (let i = 0; i < targets.length; i++) {
+            if (collectionEnrichCancelRequested.value) break;
+            const item = targets[i];
+            collectionEnrichProgress.value.currentTitle = item.title;
+            try {
+              const res = await window.IgdbService.searchGames(item.title, item.platform || 'PC', creds);
+              if (res && res.length > 0 && res[0].coverUrl) {
+                item.coverUrl = res[0].coverUrl;
+                collectionEnrichProgress.value.updated++;
+              }
+            } catch (err) {
+              console.warn(`[Coleção] Falha ao buscar capa de "${item.title}":`, err);
+            }
+            collectionEnrichProgress.value.done = i + 1;
+            if ((i + 1) % 5 === 0) {
+              persistCollection();
+            }
+            await new Promise(r => setTimeout(r, 220));
+          }
+          persistCollection();
+          showToast(
+            `✨ Busca de capas finalizada! ${collectionEnrichProgress.value.updated} ${collectionEnrichProgress.value.updated === 1 ? 'capa atualizada' : 'capas atualizadas'}.`,
+            'success'
+          );
+        } finally {
+          isCollectionEnrichingCovers.value = false;
+          collectionEnrichCancelRequested.value = false;
+          nextTick(() => refreshLucideIcons());
+        }
+      };
+
+      const cancelCollectionCoverEnrich = () => {
+        collectionEnrichCancelRequested.value = true;
+      };
+
+      // --- Roleta de Jogos ("O que jogar agora?") ---
+      const rouletteEligibleGames = computed(() => {
+        const list = collectionGames.value || [];
+        return list.filter(item => {
+          if (roulettePlatformFilter.value !== 'ALL' && (item.platform || 'PC').trim() !== roulettePlatformFilter.value) return false;
+          if (rouletteStoreFilter.value !== 'ALL' && (item.store || '').trim() !== rouletteStoreFilter.value) return false;
+
+          const st = getCollectionLibraryStatus(item);
+          if (rouletteExcludeFinished.value && st === 'Zerado') return false;
+          if (rouletteExcludePlaying.value && st === 'Jogando') return false;
+          if (rouletteExcludeBacklog.value && st === 'Backlog') return false;
+          return true;
+        });
+      });
+
+      const openRouletteModal = () => {
+        roulettePlatformFilter.value = collectionPlatformFilter.value;
+        rouletteStoreFilter.value = collectionStoreFilter.value;
+        rouletteWinner.value = null;
+        rouletteCurrentItem.value = rouletteEligibleGames.value[0] || null;
+        isRouletteSpinning.value = false;
+        isRouletteOpen.value = true;
+        nextTick(() => refreshLucideIcons());
+      };
+
+      const closeRouletteModal = () => {
+        if (_rouletteTimer) {
+          clearTimeout(_rouletteTimer);
+          _rouletteTimer = null;
+        }
+        isRouletteSpinning.value = false;
+        isRouletteOpen.value = false;
+      };
+
+      const spinRoulette = () => {
+        if (isRouletteSpinning.value) return;
+        const pool = rouletteEligibleGames.value;
+        if (!pool || pool.length === 0) {
+          showToast('Nenhum jogo disponível nos filtros atuais da Roleta.', 'warning');
+          return;
+        }
+
+        // Evita repetir os últimos sorteados até esgotar o pool
+        let candidates = pool.filter(g => !rouletteHistoryIds.value.includes(g.id));
+        if (candidates.length === 0) {
+          rouletteHistoryIds.value = [];
+          candidates = pool;
+        }
+        const winner = candidates[Math.floor(Math.random() * candidates.length)];
+
+        isRouletteSpinning.value = true;
+        rouletteWinner.value = null;
+
+        const totalSteps = pool.length === 1 ? 6 : 22;
+        let step = 0;
+
+        const tick = () => {
+          step++;
+          if (step >= totalSteps) {
+            rouletteCurrentItem.value = winner;
+            rouletteWinner.value = winner;
+            rouletteHistoryIds.value.push(winner.id);
+            isRouletteSpinning.value = false;
+            _rouletteTimer = null;
+            nextTick(() => refreshLucideIcons());
+            return;
+          }
+
+          const randomPick = pool[Math.floor(Math.random() * pool.length)];
+          rouletteCurrentItem.value = randomPick;
+
+          // Desaceleração progressiva realista de roleta
+          const progress = step / totalSteps;
+          const delay = Math.round(45 + Math.pow(progress, 2.4) * 280);
+          _rouletteTimer = setTimeout(tick, delay);
+        };
+
+        tick();
       };
 
       // =======================================================================
@@ -7792,6 +8664,7 @@ Headset / Áudio: `;
         try {
           const payload = {
             games: games.value,
+            collection: collectionGames.value,
             settings: settings.value,
             profile: userProfile.value,
             playingCategories: playingCategories.value
@@ -8505,6 +9378,69 @@ Headset / Áudio: `;
         shareCurrentRetroSlide,
         downloadAllRetroSlidesZip,
         shareAllRetroSlidesNative,
+
+        // Aba Coleção + Importação em Massa + Roleta de Jogos (Etapa 1)
+        COLLECTION_STORES,
+        collectionGames,
+        collectionSearch,
+        collectionPlatformFilter,
+        collectionStoreFilter,
+        collectionStatusFilter,
+        collectionSort,
+        collectionVisibleLimit,
+        collectionAvailablePlatforms,
+        collectionAvailableStores,
+        collectionStats,
+        filteredCollectionGames,
+        visibleCollectionGames,
+        hasMoreCollectionGames,
+        loadMoreCollectionGames,
+        resetCollectionFilters,
+        getCollectionLibraryStatus,
+        getCollectionCoverUrl,
+        isCollectionFormOpen,
+        isCollectionEditMode,
+        collectionForm,
+        collectionCoverSearchLoading,
+        collectionCoverCandidates,
+        openCollectionAddModal,
+        openCollectionEditModal,
+        closeCollectionFormModal,
+        searchCollectionCover,
+        selectCollectionCoverCandidate,
+        saveCollectionForm,
+        deleteCollectionItem,
+        sendCollectionGameToLibrary,
+        isCollectionImportOpen,
+        collectionImportMode,
+        collectionImportText,
+        collectionImportDefaultPlatform,
+        collectionImportDefaultStore,
+        collectionImportSkipDuplicates,
+        collectionImportPreview,
+        collectionImportStats,
+        collectionImportFileName,
+        openCollectionImportModal,
+        closeCollectionImportModal,
+        handleCollectionFileUpload,
+        confirmCollectionImport,
+        isCollectionEnrichingCovers,
+        collectionEnrichProgress,
+        startCollectionCoverEnrich,
+        cancelCollectionCoverEnrich,
+        isRouletteOpen,
+        roulettePlatformFilter,
+        rouletteStoreFilter,
+        rouletteExcludeFinished,
+        rouletteExcludePlaying,
+        rouletteExcludeBacklog,
+        rouletteEligibleGames,
+        isRouletteSpinning,
+        rouletteCurrentItem,
+        rouletteWinner,
+        openRouletteModal,
+        closeRouletteModal,
+        spinRoulette,
         handleCoverFileUpload,
         handleCoverPaste,
 

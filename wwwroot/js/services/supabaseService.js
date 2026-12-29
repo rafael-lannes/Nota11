@@ -353,11 +353,22 @@
       if (!uid) return null;
 
       try {
-        const { data, error } = await client
+        let { data, error } = await client
           .from('user_data')
-          .select('games, profile, settings, playing_categories, updated_at')
+          .select('games, collection, profile, settings, playing_categories, updated_at')
           .eq('user_id', uid)
           .maybeSingle();
+
+        // Fallback retrocompatível caso a coluna `collection` ainda não tenha sido criada no Supabase
+        if (error && String(error.message || '').toLowerCase().includes('collection')) {
+          const fallback = await client
+            .from('user_data')
+            .select('games, profile, settings, playing_categories, updated_at')
+            .eq('user_id', uid)
+            .maybeSingle();
+          data = fallback.data;
+          error = fallback.error;
+        }
 
         if (error) {
           console.error('[SupabaseService] Erro ao carregar dados da nuvem:', error);
@@ -368,6 +379,7 @@
 
         return {
           games: Array.isArray(data.games) ? data.games : [],
+          collection: Array.isArray(data.collection) ? data.collection : null,
           profile: data.profile && typeof data.profile === 'object' ? data.profile : null,
           settings: data.settings && typeof data.settings === 'object' ? data.settings : null,
           playingCategories: Array.isArray(data.playing_categories) ? data.playing_categories : [],
@@ -564,6 +576,7 @@
       if (!uid) return { success: false, error: 'Usuário não autenticado.' };
 
       const games = Array.isArray(payloadData.games) ? payloadData.games : [];
+      const collection = Array.isArray(payloadData.collection) ? payloadData.collection : [];
       const profile = payloadData.profile && typeof payloadData.profile === 'object' ? payloadData.profile : {};
       const settings = payloadData.settings && typeof payloadData.settings === 'object' ? payloadData.settings : {};
       const playingCategories = Array.isArray(payloadData.playingCategories) ? payloadData.playingCategories : [];
@@ -572,6 +585,7 @@
         user_id: uid,
         email: email,
         games: games,
+        collection: collection,
         profile: profile,
         settings: settings,
         playing_categories: playingCategories,
@@ -579,11 +593,24 @@
       };
 
       try {
-        const { data, error } = await client
+        let { data, error } = await client
           .from('user_data')
           .upsert(record, { onConflict: 'user_id' })
           .select('updated_at')
           .maybeSingle();
+
+        // Fallback retrocompatível caso a coluna `collection` ainda não tenha sido adicionada ao banco
+        if (error && String(error.message || '').toLowerCase().includes('collection')) {
+          const fallbackRecord = { ...record };
+          delete fallbackRecord.collection;
+          const retry = await client
+            .from('user_data')
+            .upsert(fallbackRecord, { onConflict: 'user_id' })
+            .select('updated_at')
+            .maybeSingle();
+          data = retry.data;
+          error = retry.error;
+        }
 
         if (error) {
           console.error('[SupabaseService] Erro ao salvar dados na nuvem:', error);
