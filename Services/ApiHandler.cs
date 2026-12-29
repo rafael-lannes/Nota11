@@ -255,7 +255,19 @@ namespace Nota11.Services
                 return ApiResponse.Json(json ?? "null");
             }
 
-            // 8. STORE PROXY: STEAM OWNED GAMES (API OFICIAL + FALLBACK XML PÚBLICO)
+            // 8. STORE PROXY: STATUS
+            if (normPath == "/api/store/status")
+            {
+                bool hasKey = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("STEAM_API_KEY"));
+                return ApiResponse.Json(JsonSerializer.Serialize(new
+                {
+                    ok = true,
+                    service = "native-windows",
+                    hasServerSteamKey = hasKey
+                }));
+            }
+
+            // 8B. STORE PROXY: STEAM OWNED GAMES (API OFICIAL)
             if (normPath == "/api/store/steam")
             {
                 string profile = queryParams["profile"] ?? queryParams["steamId"] ?? "";

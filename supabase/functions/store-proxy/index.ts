@@ -363,24 +363,20 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const envKey = (Deno.env.get("STEAM_API_KEY") ?? "").trim();
     const effectiveKey = reqKey || envKey;
 
-    try {
-      if (effectiveKey) {
-        const result = await fetchSteamViaOfficialApi(parsed, effectiveKey);
-        return jsonResponse(result, 200);
-      }
+    if (!effectiveKey) {
+      return jsonResponse(
+        {
+          code: "MISSING_STEAM_API_KEY",
+          error:
+            "A Steam exige uma Steam Web API Key gratuita (steamcommunity.com/dev/apikey) para listar seus jogos automaticamente. Informe sua chave no campo 'Steam Web API Key' ou configure a secret STEAM_API_KEY no Supabase.",
+        },
+        400,
+      );
+    }
 
-      // Sem chave API configurada: tenta o feed XML público da Steam
-      const xmlResult = await fetchSteamViaPublicXml(parsed);
-      if (xmlResult.games.length === 0) {
-        return jsonResponse(
-          {
-            error:
-              "Nenhum jogo encontrado via perfil público XML. Verifique se 'Detalhes dos jogos' está Público na Steam ou informe uma Steam Web API Key gratuita.",
-          },
-          404,
-        );
-      }
-      return jsonResponse(xmlResult, 200);
+    try {
+      const result = await fetchSteamViaOfficialApi(parsed, effectiveKey);
+      return jsonResponse(result, 200);
     } catch (err) {
       const e = err as Error;
       return jsonResponse({ error: e.message || "Erro ao consultar biblioteca da Steam." }, 502);

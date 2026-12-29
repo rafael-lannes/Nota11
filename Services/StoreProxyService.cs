@@ -64,14 +64,18 @@ namespace Nota11.Services
                 key = (Environment.GetEnvironmentVariable("STEAM_API_KEY") ?? "").Trim();
             }
 
+            if (string.IsNullOrEmpty(key))
+            {
+                return (400, JsonSerializer.Serialize(new
+                {
+                    code = "MISSING_STEAM_API_KEY",
+                    error = "A Steam exige uma Steam Web API Key gratuita (steamcommunity.com/dev/apikey) para listar seus jogos automaticamente. Cole sua chave no campo 'Steam Web API Key' e tente novamente."
+                }));
+            }
+
             try
             {
-                if (!string.IsNullOrEmpty(key))
-                {
-                    return await FetchSteamViaOfficialApiAsync(parsed, key);
-                }
-
-                return await FetchSteamViaPublicXmlAsync(parsed);
+                return await FetchSteamViaOfficialApiAsync(parsed, key);
             }
             catch (Exception ex)
             {

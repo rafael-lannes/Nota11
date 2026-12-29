@@ -647,9 +647,18 @@ function initApp() {
       const steamImportApiKey = ref('');
       const gogImportUsername = ref('');
       const isStoreSyncLoading = ref(false);
+      const storeSyncLoadingText = ref('');
       const storeSyncStatusMsg = ref('');
       const storeSyncErrorMsg = ref('');
       const storeSyncNeedsDeploy = ref(false);
+      const storeProxyStatus = ref({
+        checked: false,
+        available: false,
+        mode: 'checking', // 'checking' | 'native' | 'edge' | 'unavailable'
+        hasServerSteamKey: false,
+        isNotDeployed: false,
+        error: ''
+      });
 
       // Enriquecimento de Capas da Coleção em Lote (IGDB)
       const isCollectionEnrichingCovers = ref(false);
@@ -6005,6 +6014,27 @@ Headset / Áudio: `;
         nextTick(() => refreshLucideIcons());
       };
 
+      const checkStoreProxyStatus = async () => {
+        if (!window.StoreImportService || typeof window.StoreImportService.checkStatus !== 'function') {
+          storeProxyStatus.value = {
+            checked: true,
+            available: false,
+            mode: 'unavailable',
+            hasServerSteamKey: false,
+            isNotDeployed: true,
+            error: 'Serviço StoreImportService não carregado.'
+          };
+          return;
+        }
+        storeProxyStatus.value = {
+          ...storeProxyStatus.value,
+          checked: false,
+          mode: 'checking'
+        };
+        const st = await window.StoreImportService.checkStatus();
+        storeProxyStatus.value = st;
+      };
+
       // --- Modal Importação em Massa (Steam / GOG / Lista de Texto / CSV / JSON) ---
       const openCollectionImportModal = (initialMode = 'steam') => {
         if (isPublicViewMode.value) return;
@@ -6016,6 +6046,7 @@ Headset / Áudio: `;
         collectionImportStats.value = { totalParsed: 0, duplicates: 0, newCount: 0 };
         storeSyncStatusMsg.value = '';
         storeSyncErrorMsg.value = '';
+        storeSyncLoadingText.value = '';
         storeSyncNeedsDeploy.value = false;
         isStoreSyncLoading.value = false;
 
@@ -6029,6 +6060,7 @@ Headset / Áudio: `;
         }
 
         isCollectionImportOpen.value = true;
+        checkStoreProxyStatus();
         nextTick(() => refreshLucideIcons());
       };
 
@@ -6055,15 +6087,24 @@ Headset / Áudio: `;
       const fetchSteamCollectionPreview = async () => {
         if (!window.StoreImportService) {
           storeSyncErrorMsg.value = 'Serviço de importação de lojas não carregado.';
+          showToast(storeSyncErrorMsg.value, 'error');
           return;
         }
         const profile = (steamImportProfile.value || '').trim();
         if (!profile) {
           storeSyncErrorMsg.value = 'Informe seu SteamID64, nome personalizado ou link do perfil Steam.';
+          showToast(storeSyncErrorMsg.value, 'warning');
+          return;
+        }
+        const apiKey = (steamImportApiKey.value || '').trim();
+        if (!apiKey && !storeProxyStatus.value.hasServerSteamKey) {
+          storeSyncErrorMsg.value = 'Informe sua Steam Web API Key gratuita (steamcommunity.com/dev/apikey) no campo abaixo — a Steam exige chave para listar jogos automaticamente.';
+          showToast('Informe sua Steam Web API Key gratuita para buscar os jogos.', 'warning');
           return;
         }
 
         isStoreSyncLoading.value = true;
+        storeSyncLoadingText.value = 'Conectando ao proxy e consultando sua biblioteca na API da Steam...';
         storeSyncErrorMsg.value = '';
         storeSyncStatusMsg.value = '';
         storeSyncNeedsDeploy.value = false;
@@ -6071,38 +6112,44 @@ Headset / Áudio: `;
         collectionImportStats.value = { totalParsed: 0, duplicates: 0, newCount: 0 };
 
         try {
-          const res = await window.StoreImportService.fetchSteamLibrary(profile, steamImportApiKey.value);
+          const res = await window.StoreImportService.fetchSteamLibrary(profile, apiKey);
           const gamesList = Array.isArray(res && res.games) ? res.games : [];
           if (gamesList.length === 0) {
             storeSyncErrorMsg.value = 'Nenhum jogo encontrado. Verifique se o perfil e "Detalhes dos jogos" estão definidos como Públicos na Steam.';
+            showToast('Nenhum jogo retornado pela Steam. Verifique a privacidade do perfil.', 'warning');
             return;
           }
 
           computeImportPreviewStats(gamesList);
-          const viaLabel = res.source === 'steam-web-api' ? 'API Oficial Steam' : 'Perfil Público Steam';
-          storeSyncStatusMsg.value = `✓ ${gamesList.length} jogos carregados via ${viaLabel} com capas HD oficiais da Steam!`;
+          storeSyncStatusMsg.value = `✓ ${gamesList.length} jogos encontrados na Steam com capas HD oficiais! Revise abaixo e clique em Importar.`;
+          showToast(`🎮 ${gamesList.length} jogos encontrados na Steam!`, 'success');
           nextTick(() => refreshLucideIcons());
         } catch (err) {
           console.error('[SteamSync] Erro:', err);
           storeSyncErrorMsg.value = err.message || 'Não foi possível carregar sua biblioteca Steam.';
           storeSyncNeedsDeploy.value = Boolean(err && err.isNotDeployed);
+          showToast(storeSyncNeedsDeploy.value ? 'Edge Function store-proxy ainda não publicada no Supabase.' : storeSyncErrorMsg.value, 'error');
         } finally {
           isStoreSyncLoading.value = false;
+          storeSyncLoadingText.value = '';
         }
       };
 
       const fetchGogCollectionPreview = async () => {
         if (!window.StoreImportService) {
           storeSyncErrorMsg.value = 'Serviço de importação de lojas não carregado.';
+          showToast(storeSyncErrorMsg.value, 'error');
           return;
         }
         const user = (gogImportUsername.value || '').trim();
         if (!user) {
           storeSyncErrorMsg.value = 'Informe seu nome de usuário ou link do perfil público da GOG.';
+          showToast(storeSyncErrorMsg.value, 'warning');
           return;
         }
 
         isStoreSyncLoading.value = true;
+        storeSyncLoadingText.value = 'Consultando páginas públicas da sua biblioteca na GOG...';
         storeSyncErrorMsg.value = '';
         storeSyncStatusMsg.value = '';
         storeSyncNeedsDeploy.value = false;
@@ -6114,18 +6161,22 @@ Headset / Áudio: `;
           const gamesList = Array.isArray(res && res.games) ? res.games : [];
           if (gamesList.length === 0) {
             storeSyncErrorMsg.value = 'Nenhum jogo visível neste perfil GOG. Verifique se "Jogos" está como Público nas configurações da GOG.';
+            showToast('Nenhum jogo visível neste perfil GOG.', 'warning');
             return;
           }
 
           computeImportPreviewStats(gamesList);
-          storeSyncStatusMsg.value = `✓ ${gamesList.length} jogos carregados do perfil público GOG!`;
+          storeSyncStatusMsg.value = `✓ ${gamesList.length} jogos carregados do perfil público GOG! Revise abaixo e clique em Importar.`;
+          showToast(`🎮 ${gamesList.length} jogos encontrados na GOG!`, 'success');
           nextTick(() => refreshLucideIcons());
         } catch (err) {
           console.error('[GogSync] Erro:', err);
           storeSyncErrorMsg.value = err.message || 'Não foi possível consultar o perfil público da GOG.';
           storeSyncNeedsDeploy.value = Boolean(err && err.isNotDeployed);
+          showToast(storeSyncNeedsDeploy.value ? 'Edge Function store-proxy ainda não publicada no Supabase.' : storeSyncErrorMsg.value, 'error');
         } finally {
           isStoreSyncLoading.value = false;
+          storeSyncLoadingText.value = '';
         }
       };
 
@@ -9546,9 +9597,12 @@ Headset / Áudio: `;
         steamImportApiKey,
         gogImportUsername,
         isStoreSyncLoading,
+        storeSyncLoadingText,
         storeSyncStatusMsg,
         storeSyncErrorMsg,
         storeSyncNeedsDeploy,
+        storeProxyStatus,
+        checkStoreProxyStatus,
         fetchSteamCollectionPreview,
         fetchGogCollectionPreview,
         handleCollectionFileUpload,

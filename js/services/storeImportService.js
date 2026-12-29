@@ -52,19 +52,19 @@
     };
   }
 
-  async function callLocalEndpoint(path, bodyPayload) {
+  async function callLocalEndpoint(path, bodyPayload, timeoutMs = 25000) {
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timeoutId = controller ? setTimeout(() => controller.abort(), 30000) : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
     try {
       const resp = await fetch(path, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify(bodyPayload),
+        body: JSON.stringify(bodyPayload || {}),
         signal: controller ? controller.signal : undefined
       });
       if (timeoutId) clearTimeout(timeoutId);
 
-      // Se estamos num servidor estático local (ex.: python http.server), 404/501 indica que não é o servidor C# nativo
+      // Se estamos num servidor estático local (ex.: python http.server), 404/501/405 indica que não é o servidor C# nativo
       if (resp.status === 404 || resp.status === 501 || resp.status === 405) {
         return null;
       }
@@ -74,26 +74,30 @@
       try { data = rawText ? JSON.parse(rawText) : null; } catch (e) { data = { error: rawText }; }
 
       if (!resp.ok) {
-        throw new Error((data && (data.error || data.message)) || `Erro HTTP ${resp.status} ao consultar loja.`);
+        const err = new Error((data && (data.error || data.message)) || `Erro HTTP ${resp.status} ao consultar loja.`);
+        if (data && data.code === 'MISSING_STEAM_API_KEY') err.isMissingApiKey = true;
+        throw err;
       }
       return data;
     } catch (err) {
       if (timeoutId) clearTimeout(timeoutId);
-      if (err && err.name === 'TypeError') {
+      if (err && (err.name === 'TypeError' || err.name === 'AbortError')) {
         return null;
       }
       throw err;
     }
   }
 
-  async function callSupabaseEdge(payload) {
+  async function callSupabaseEdge(payload, timeoutMs = 30000) {
     const cfg = getSupabaseEdgeConfig();
     if (!cfg) {
-      throw new Error('Proxy de lojas indisponível: configure o Supabase ou utilize o app Windows nativo.');
+      const err = new Error('Proxy de lojas indisponível: configure o Supabase ou utilize o app Windows nativo.');
+      err.isNotDeployed = true;
+      throw err;
     }
 
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timeoutId = controller ? setTimeout(() => controller.abort(), 35000) : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
     try {
       const headers = {
@@ -120,7 +124,7 @@
       try { data = rawText ? JSON.parse(rawText) : null; } catch (e) { data = { error: rawText.slice(0, 200) }; }
 
       if (resp.status === 404) {
-        const err = new Error('A Edge Function "store-proxy" ainda não foi publicada no Supabase. Publique `supabase/functions/store-proxy` com `--no-verify-jwt` para usar na Web.');
+        const err = new Error('A Edge Function "store-proxy" ainda não foi publicada no seu Supabase. Publique-a para habilitar a sincronização automática na Web.');
         err.isNotDeployed = true;
         throw err;
       }
@@ -132,11 +136,13 @@
           err.isJwtError = true;
           throw err;
         }
-        throw new Error(msg || 'Acesso recusado pela loja (verifique privacidade do perfil ou API Key).');
+        throw new Error(msg || 'Acesso recusado pela loja (verifique privacidade do perfil ou Steam Web API Key).');
       }
 
       if (!resp.ok) {
-        throw new Error((data && (data.error || data.message)) || `store-proxy retornou HTTP ${resp.status}.`);
+        const err = new Error((data && (data.error || data.message)) || `store-proxy retornou HTTP ${resp.status}.`);
+        if (data && data.code === 'MISSING_STEAM_API_KEY') err.isMissingApiKey = true;
+        throw err;
       }
 
       return data;
@@ -144,6 +150,12 @@
       if (timeoutId) clearTimeout(timeoutId);
       if (err && err.name === 'AbortError') {
         throw new Error('Tempo limite excedido ao consultar a biblioteca. Tente novamente.');
+      }
+      // Quando a Edge Function não existe no Supabase (404), o browser bloqueia via CORS e lança TypeError ("Failed to fetch")
+      if (err && err.name === 'TypeError') {
+        const notDep = new Error('Não foi possível conectar à Edge Function "store-proxy" no Supabase (ela provavelmente ainda não foi publicada no seu projeto).');
+        notDep.isNotDeployed = true;
+        throw notDep;
       }
       throw err;
     }
@@ -181,7 +193,58 @@
     }
 
     /**
-     * Busca a biblioteca pública da Steam (API Oficial com chave ou fallback XML público)
+     * Verifica rapidamente se o proxy de lojas está ativo (App Windows Nativo ou Supabase Edge Function)
+     */
+    static async checkStatus() {
+      if (isLocalRuntime()) {
+        try {
+          const localStatus = await callLocalEndpoint('/api/store/status', {}, 3500);
+          if (localStatus && localStatus.ok) {
+            return {
+              checked: true,
+              available: true,
+              mode: 'native',
+              hasServerSteamKey: Boolean(localStatus.hasServerSteamKey),
+              error: ''
+            };
+          }
+        } catch (e) {}
+      }
+
+      try {
+        const edgeStatus = await callSupabaseEdge({ action: 'status' }, 6000);
+        if (edgeStatus && edgeStatus.ok) {
+          return {
+            checked: true,
+            available: true,
+            mode: 'edge',
+            hasServerSteamKey: Boolean(edgeStatus.hasServerSteamKey),
+            error: ''
+          };
+        }
+      } catch (err) {
+        return {
+          checked: true,
+          available: false,
+          mode: 'unavailable',
+          hasServerSteamKey: false,
+          isNotDeployed: Boolean(err && err.isNotDeployed),
+          error: (err && err.message) || 'Proxy de lojas indisponível.'
+        };
+      }
+
+      return {
+        checked: true,
+        available: false,
+        mode: 'unavailable',
+        hasServerSteamKey: false,
+        isNotDeployed: true,
+        error: 'A Edge Function "store-proxy" ainda não foi publicada no Supabase.'
+      };
+    }
+
+    /**
+     * Busca a biblioteca da Steam (API Oficial com Steam Web API Key)
      */
     static async fetchSteamLibrary(profile, steamApiKey = '') {
       const cleanProfile = String(profile || '').trim();
@@ -192,7 +255,6 @@
 
       this.savePrefs({ steamProfile: cleanProfile, steamApiKey: cleanKey });
 
-      // 1. Tenta servidor nativo Windows local primeiro (se aplicável)
       if (isLocalRuntime()) {
         const localData = await callLocalEndpoint('/api/store/steam', {
           profile: cleanProfile,
@@ -203,7 +265,6 @@
         }
       }
 
-      // 2. Fallback / Modo Web: Supabase Edge Function `store-proxy`
       return await callSupabaseEdge({
         action: 'steam-library',
         profile: cleanProfile,
@@ -222,7 +283,6 @@
 
       this.savePrefs({ gogUsername: cleanUser });
 
-      // 1. Tenta servidor nativo Windows local primeiro (se aplicável)
       if (isLocalRuntime()) {
         const localData = await callLocalEndpoint('/api/store/gog', {
           username: cleanUser
@@ -232,7 +292,6 @@
         }
       }
 
-      // 2. Fallback / Modo Web: Supabase Edge Function `store-proxy`
       return await callSupabaseEdge({
         action: 'gog-library',
         username: cleanUser
