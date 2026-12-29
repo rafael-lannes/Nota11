@@ -34,17 +34,20 @@ namespace Nota11.Services
         private readonly HltbProxyService _hltbService;
         private readonly IgdbProxyService _igdbService;
         private readonly ImageProxyService _imageService;
+        private readonly StoreProxyService _storeService;
 
         public ApiHandler(
             DiskStorageService storageService,
             HltbProxyService hltbService,
             IgdbProxyService igdbService,
-            ImageProxyService imageService)
+            ImageProxyService imageService,
+            StoreProxyService? storeService = null)
         {
             _storageService = storageService;
             _hltbService = hltbService;
             _igdbService = igdbService;
             _imageService = imageService;
+            _storeService = storeService ?? new StoreProxyService();
         }
 
         private async Task<(string clientId, string clientSecret, string accessToken)> GetFallbackCredentialsAsync(string clientId, string clientSecret, string accessToken)
@@ -250,6 +253,48 @@ namespace Nota11.Services
             {
                 var json = await _storageService.LoadDatabaseAsync();
                 return ApiResponse.Json(json ?? "null");
+            }
+
+            // 8. STORE PROXY: STEAM OWNED GAMES (API OFICIAL + FALLBACK XML PÚBLICO)
+            if (normPath == "/api/store/steam")
+            {
+                string profile = queryParams["profile"] ?? queryParams["steamId"] ?? "";
+                string steamApiKey = queryParams["steamApiKey"] ?? queryParams["apiKey"] ?? "";
+
+                if (!string.IsNullOrWhiteSpace(bodyText))
+                {
+                    try
+                    {
+                        using var doc = JsonDocument.Parse(bodyText);
+                        if (doc.RootElement.TryGetProperty("profile", out var p)) profile = p.GetString() ?? profile;
+                        else if (doc.RootElement.TryGetProperty("steamId", out var sid)) profile = sid.GetString() ?? profile;
+                        if (doc.RootElement.TryGetProperty("steamApiKey", out var k)) steamApiKey = k.GetString() ?? steamApiKey;
+                    }
+                    catch { }
+                }
+
+                var (code, json) = await _storeService.FetchSteamLibraryAsync(profile, steamApiKey);
+                return ApiResponse.Json(json, code);
+            }
+
+            // 9. STORE PROXY: GOG PERFIL PÚBLICO
+            if (normPath == "/api/store/gog")
+            {
+                string username = queryParams["username"] ?? queryParams["profile"] ?? "";
+
+                if (!string.IsNullOrWhiteSpace(bodyText))
+                {
+                    try
+                    {
+                        using var doc = JsonDocument.Parse(bodyText);
+                        if (doc.RootElement.TryGetProperty("username", out var u)) username = u.GetString() ?? username;
+                        else if (doc.RootElement.TryGetProperty("profile", out var p)) username = p.GetString() ?? username;
+                    }
+                    catch { }
+                }
+
+                var (code, json) = await _storeService.FetchGogLibraryAsync(username);
+                return ApiResponse.Json(json, code);
             }
 
             return ApiResponse.Error("Endpoint não encontrado", 404);

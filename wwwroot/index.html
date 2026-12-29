@@ -845,13 +845,25 @@
               <span>Roleta de Jogos</span>
             </button>
 
+            <!-- Botão Sincronizar Steam / GOG -->
+            <button
+              v-if="!isPublicViewMode"
+              type="button"
+              @click="openCollectionImportModal('steam')"
+              class="mobile-toolbar-btn px-3 py-1.5 rounded-xl bg-indigo-600/25 hover:bg-indigo-600 border border-indigo-400/45 text-indigo-200 hover:text-white text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
+              title="Puxar automaticamente seus jogos da Steam ou perfil público da GOG"
+            >
+              <i data-lucide="cloud-download" class="w-3.5 h-3.5"></i>
+              <span>Steam / GOG</span>
+            </button>
+
             <!-- Botão Importar Lista / CSV / JSON -->
             <button
               v-if="!isPublicViewMode"
               type="button"
-              @click="openCollectionImportModal"
+              @click="openCollectionImportModal('text')"
               class="mobile-toolbar-btn px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-cyan-500/40 text-cyan-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
-              title="Importar jogos em massa via lista de texto, CSV ou JSON (Playnite, Heroic, GOG Galaxy, Steam)"
+              title="Importar jogos em massa via lista de texto, CSV ou JSON (Epic/Heroic, Playnite, GOG Galaxy)"
             >
               <i data-lucide="upload" class="w-3.5 h-3.5"></i>
               <span>Importar Lista</span>
@@ -5566,25 +5578,33 @@
             <div v-if="!isPublicViewMode" class="flex flex-wrap items-center justify-center gap-3 pt-1">
               <button
                 type="button"
+                @click="openCollectionImportModal('steam')"
+                class="min-h-[44px] px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold flex items-center gap-2 shadow-md transition-all active:scale-95 cursor-pointer"
+              >
+                <i data-lucide="cloud-download" class="w-4 h-4"></i>
+                <span>Sincronizar Steam / GOG</span>
+              </button>
+              <button
+                type="button"
+                @click="openCollectionImportModal('text')"
+                class="min-h-[44px] px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/35 text-xs font-bold flex items-center gap-2 shadow-md transition-all active:scale-95 cursor-pointer"
+              >
+                <i data-lucide="upload" class="w-4 h-4"></i>
+                <span>Importar Lista / CSV / JSON</span>
+              </button>
+              <button
+                type="button"
                 @click="openCollectionAddModal"
                 class="min-h-[44px] px-5 py-2.5 rounded-xl bg-cyan-700 hover:bg-cyan-600 text-white text-xs font-bold flex items-center gap-2 shadow-md transition-all active:scale-95 cursor-pointer"
               >
                 <i data-lucide="plus" class="w-4 h-4"></i>
                 <span>Cadastrar Manualmente</span>
               </button>
-              <button
-                type="button"
-                @click="openCollectionImportModal"
-                class="min-h-[44px] px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/35 text-xs font-bold flex items-center gap-2 shadow-md transition-all active:scale-95 cursor-pointer"
-              >
-                <i data-lucide="upload" class="w-4 h-4"></i>
-                <span>Importar Lista / CSV / JSON</span>
-              </button>
             </div>
             <div class="pt-2">
               <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-[11px] text-slate-400">
                 <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
-                <span>Compatível com listas de texto, CSV e JSON (Playnite, Heroic, GOG Galaxy e Steam). Integração direta por perfil Steam/GOG chega na Etapa 2!</span>
+                <span>Puxe direto do perfil Steam / GOG público ou importe listas CSV/JSON (Playnite, Heroic/Epic, GOG Galaxy).</span>
               </span>
             </div>
           </div>
@@ -14206,14 +14226,15 @@
               <i data-lucide="upload" class="w-4 h-4"></i>
             </div>
             <div>
-              <h3 class="font-heading font-extrabold text-base text-white">Importar Jogos para a Coleção</h3>
-              <p class="text-[11px] text-slate-400">Cole uma lista ou envie arquivo CSV/JSON (Steam, GOG Galaxy, Epic/Heroic, Playnite).</p>
+              <h3 class="font-heading font-extrabold text-base text-white">Importar & Sincronizar Coleção</h3>
+              <p class="text-[11px] text-slate-400">Puxe direto da Steam ou GOG, cole uma lista ou envie arquivo CSV/JSON (Epic/Heroic, Playnite).</p>
             </div>
           </div>
           <button
             type="button"
             @click="closeCollectionImportModal"
-            class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer"
+            :disabled="isStoreSyncLoading"
+            class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer disabled:opacity-40"
             aria-label="Fechar"
           >
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -14221,30 +14242,124 @@
         </div>
 
         <div class="p-5 overflow-y-auto space-y-4">
-          <!-- Abas Internas: Colar Lista vs Enviar Arquivo -->
-          <div class="grid grid-cols-2 gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800">
+          <!-- Abas Internas: Steam / GOG / Colar Lista / Enviar Arquivo -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800">
             <button
               type="button"
-              @click="collectionImportMode = 'text'"
-              :class="collectionImportMode === 'text' ? 'bg-cyan-700 text-white font-bold shadow-sm' : 'text-slate-400 hover:text-white'"
-              class="py-2 rounded-lg text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+              @click="setCollectionImportMode('steam')"
+              :class="collectionImportMode === 'steam' ? 'bg-indigo-600 text-white font-bold shadow-sm' : 'text-slate-400 hover:text-white'"
+              class="py-2 px-2 rounded-lg text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
             >
-              <i data-lucide="list-plus" class="w-3.5 h-3.5"></i>
-              <span>Colar Lista de Jogos</span>
+              <i data-lucide="cloud-download" class="w-3.5 h-3.5"></i>
+              <span>Steam (Auto)</span>
             </button>
             <button
               type="button"
-              @click="collectionImportMode = 'file'"
+              @click="setCollectionImportMode('gog')"
+              :class="collectionImportMode === 'gog' ? 'bg-purple-600 text-white font-bold shadow-sm' : 'text-slate-400 hover:text-white'"
+              class="py-2 px-2 rounded-lg text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+            >
+              <i data-lucide="globe" class="w-3.5 h-3.5"></i>
+              <span>GOG (Público)</span>
+            </button>
+            <button
+              type="button"
+              @click="setCollectionImportMode('text')"
+              :class="collectionImportMode === 'text' ? 'bg-cyan-700 text-white font-bold shadow-sm' : 'text-slate-400 hover:text-white'"
+              class="py-2 px-2 rounded-lg text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+            >
+              <i data-lucide="list-plus" class="w-3.5 h-3.5"></i>
+              <span>Colar Lista</span>
+            </button>
+            <button
+              type="button"
+              @click="setCollectionImportMode('file')"
               :class="collectionImportMode === 'file' ? 'bg-cyan-700 text-white font-bold shadow-sm' : 'text-slate-400 hover:text-white'"
-              class="py-2 rounded-lg text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+              class="py-2 px-2 rounded-lg text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
             >
               <i data-lucide="file-up" class="w-3.5 h-3.5"></i>
-              <span>Arquivo (.CSV / .JSON / .TXT)</span>
+              <span>Arquivo / Epic</span>
             </button>
           </div>
 
-          <!-- Plataforma & Loja Padrão -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- MODO 1: SINCRONIZAÇÃO AUTOMÁTICA STEAM -->
+          <div v-if="collectionImportMode === 'steam'" class="space-y-3 p-4 rounded-2xl bg-slate-900/75 border border-indigo-500/30">
+            <div class="space-y-1">
+              <label class="text-xs font-bold text-white block">Perfil Steam (URL, Nome Personalizado ou SteamID64)</label>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input
+                  v-model="steamImportProfile"
+                  type="text"
+                  @keyup.enter="fetchSteamCollectionPreview"
+                  placeholder="Ex.: https://steamcommunity.com/id/seu_perfil ou 7656119..."
+                  class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                />
+                <button
+                  type="button"
+                  @click="fetchSteamCollectionPreview"
+                  :disabled="isStoreSyncLoading"
+                  class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-md transition-all active:scale-95 cursor-pointer disabled:opacity-50 flex-shrink-0"
+                >
+                  <svg v-if="isStoreSyncLoading" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
+                  <i v-else data-lucide="search" class="w-3.5 h-3.5"></i>
+                  <span>{{ isStoreSyncLoading ? 'Buscando...' : 'Buscar Jogos Steam' }}</span>
+                </button>
+              </div>
+              <p class="text-[11px] text-slate-400">
+                Requisito: na Steam, deixe <strong class="text-slate-200">Perfil</strong> e <strong class="text-slate-200">Detalhes dos jogos</strong> como <strong>Públicos</strong>. Todos os jogos já vêm com capa oficial HD da Steam!
+              </p>
+            </div>
+
+            <!-- Opção avançada: Steam Web API Key opcional -->
+            <details class="rounded-xl bg-slate-950/60 border border-slate-800 px-3 py-2 text-xs">
+              <summary class="cursor-pointer font-semibold text-slate-300 hover:text-white select-none">
+                Usar Steam Web API Key própria (opcional — recomendado se o feed público falhar)
+              </summary>
+              <div class="pt-2.5 space-y-1.5">
+                <input
+                  v-model="steamImportApiKey"
+                  type="password"
+                  placeholder="Cole sua Steam Web API Key (salva apenas neste navegador)"
+                  class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white font-mono placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                />
+                <p class="text-[11px] text-slate-400">
+                  Você pode gerar uma chave gratuita em <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noopener" class="text-cyan-400 underline">steamcommunity.com/dev/apikey</a> (ou configurar o secret <code class="text-amber-300">STEAM_API_KEY</code> no Supabase).
+                </p>
+              </div>
+            </details>
+          </div>
+
+          <!-- MODO 2: SINCRONIZAÇÃO PERFIL PÚBLICO GOG -->
+          <div v-else-if="collectionImportMode === 'gog'" class="space-y-3 p-4 rounded-2xl bg-slate-900/75 border border-purple-500/30">
+            <div class="space-y-1">
+              <label class="text-xs font-bold text-white block">Usuário ou Link do Perfil Público GOG</label>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input
+                  v-model="gogImportUsername"
+                  type="text"
+                  @keyup.enter="fetchGogCollectionPreview"
+                  placeholder="Ex.: https://www.gog.com/u/seu_usuario ou seu_usuario"
+                  class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-purple-500"
+                />
+                <button
+                  type="button"
+                  @click="fetchGogCollectionPreview"
+                  :disabled="isStoreSyncLoading"
+                  class="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-md transition-all active:scale-95 cursor-pointer disabled:opacity-50 flex-shrink-0"
+                >
+                  <svg v-if="isStoreSyncLoading" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
+                  <i v-else data-lucide="search" class="w-3.5 h-3.5"></i>
+                  <span>{{ isStoreSyncLoading ? 'Buscando...' : 'Buscar Jogos GOG' }}</span>
+                </button>
+              </div>
+              <p class="text-[11px] text-slate-400">
+                Em <strong class="text-slate-200">gog.com/account/settings/privacy</strong> defina a visibilidade de <strong>Jogos</strong> como <strong>Público</strong>. Para Epic Games ou perfis privados, use a aba <button type="button" @click="setCollectionImportMode('file')" class="text-cyan-400 underline font-semibold cursor-pointer">Arquivo / Epic</button> (Playnite / Heroic / GOG Galaxy).
+              </p>
+            </div>
+          </div>
+
+          <!-- Plataforma & Loja Padrão (somente nos modos Texto e Arquivo) -->
+          <div v-if="collectionImportMode === 'text' || collectionImportMode === 'file'" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div class="space-y-1">
               <label class="text-[11px] font-bold text-slate-300 block">Plataforma Padrão (quando não especificada)</label>
               <input
@@ -14277,8 +14392,8 @@
             ></textarea>
           </div>
 
-          <!-- Modo Arquivo -->
-          <div v-else class="space-y-2">
+          <!-- Modo Arquivo (Playnite / Heroic Epic / GOG Galaxy / CSV / JSON) -->
+          <div v-else-if="collectionImportMode === 'file'" class="space-y-2">
             <label class="flex flex-col items-center justify-center gap-2 p-6 rounded-2xl bg-slate-950/70 border-2 border-dashed border-slate-700 hover:border-cyan-500/60 cursor-pointer transition-colors text-center">
               <i data-lucide="file-spreadsheet" class="w-8 h-8 text-cyan-400"></i>
               <div class="space-y-0.5">
@@ -14286,11 +14401,22 @@
                   {{ collectionImportFileName || 'Clique para selecionar um arquivo .CSV, .JSON ou .TXT' }}
                 </strong>
                 <span class="text-[11px] text-slate-400 block">
-                  Aceita exportações do Playnite, Heroic (Epic/GOG), GOG Galaxy, Backloggd ou JSON da API Steam (já puxa capas da Steam automaticamente pelo AppID!).
+                  Ideal para <strong>Epic Games</strong> (via Heroic / Playnite), GOG Galaxy, Backloggd ou JSON da Steam (puxa capas Steam pelo AppID).
                 </span>
               </div>
               <input type="file" accept=".csv,.json,.txt,text/csv,application/json,text/plain" class="hidden" @change="handleCollectionFileUpload" />
             </label>
+          </div>
+
+          <!-- Mensagem de Sucesso / Erro da Sincronização -->
+          <div v-if="storeSyncStatusMsg" class="p-3 rounded-xl bg-emerald-950/60 border border-emerald-500/40 text-xs text-emerald-200 font-semibold">
+            {{ storeSyncStatusMsg }}
+          </div>
+          <div v-if="storeSyncErrorMsg" class="p-3 rounded-xl bg-rose-950/60 border border-rose-500/40 text-xs text-rose-200 space-y-1.5">
+            <div class="font-semibold">{{ storeSyncErrorMsg }}</div>
+            <div v-if="storeSyncNeedsDeploy" class="p-2 rounded-lg bg-slate-950/80 border border-slate-800 font-mono text-[11px] text-amber-300">
+              npx supabase functions deploy store-proxy --no-verify-jwt
+            </div>
           </div>
 
           <!-- Prévia dos Jogos Detectados -->
@@ -14307,21 +14433,30 @@
               </label>
             </div>
 
-            <div class="max-h-40 overflow-y-auto divide-y divide-slate-800/80 rounded-xl bg-slate-950/70 border border-slate-800">
+            <div class="max-h-48 overflow-y-auto divide-y divide-slate-800/80 rounded-xl bg-slate-950/70 border border-slate-800">
               <div
-                v-for="(pItem, pIdx) in collectionImportPreview.slice(0, 25)"
+                v-for="(pItem, pIdx) in collectionImportPreview.slice(0, 30)"
                 :key="'prev_' + pIdx"
-                class="px-3 py-1.5 flex items-center justify-between gap-2 text-[11px]"
+                class="px-3 py-1.5 flex items-center justify-between gap-2.5 text-[11px]"
                 :class="pItem.isDuplicate && collectionImportSkipDuplicates ? 'opacity-45 line-through' : ''"
               >
-                <span class="font-semibold text-white truncate">{{ pItem.title }}</span>
+                <div class="flex items-center gap-2 min-w-0 flex-1">
+                  <img
+                    v-if="pItem.coverUrl"
+                    :src="pItem.coverUrl"
+                    alt=""
+                    class="w-6 h-8 rounded object-cover flex-shrink-0 bg-slate-900 border border-slate-800"
+                    loading="lazy"
+                  />
+                  <span class="font-semibold text-white truncate">{{ pItem.title }}</span>
+                </div>
                 <div class="flex items-center gap-1.5 flex-shrink-0">
                   <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono text-[10px]">{{ pItem.platform }}</span>
                   <span v-if="pItem.store" class="px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-300 text-[10px]">{{ pItem.store }}</span>
                 </div>
               </div>
-              <div v-if="collectionImportPreview.length > 25" class="px-3 py-1.5 text-center text-[10px] text-slate-400">
-                + {{ collectionImportPreview.length - 25 }} outros jogos prontos para importar...
+              <div v-if="collectionImportPreview.length > 30" class="px-3 py-1.5 text-center text-[10px] text-slate-400">
+                + {{ collectionImportPreview.length - 30 }} outros jogos prontos para importar...
               </div>
             </div>
           </div>
@@ -14647,6 +14782,7 @@
   <script src="js/services/hltbService.js?v=1.3.0"></script>
   <script src="js/services/supabaseService.js?v=1.3.9"></script>
   <script src="js/services/storageService.js?v=1.4.0"></script>
-  <script src="js/app.js?v=1.5.14"></script>
+  <script src="js/services/storeImportService.js?v=1.0.0"></script>
+  <script src="js/app.js?v=1.5.15"></script>
 </body>
 </html>
