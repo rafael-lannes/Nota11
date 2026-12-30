@@ -353,6 +353,7 @@ function initApp() {
       const isPublicViewMode = ref(false);
       const publicProfileIdentifier = ref('');
       const publicProfileOwnerName = ref('');
+      const publicProfileUserId = ref('');
       const isPublicLoading = ref(false);
       const publicProfileError = ref('');
 
@@ -513,6 +514,7 @@ function initApp() {
             playingCategories.value = publicData.playingCategories;
           }
 
+          publicProfileUserId.value = publicData.userId || '';
           document.title = `Nota 11 - Lista de Jogos de ${publicProfileOwnerName.value}`;
           return true;
         } catch (err) {
@@ -2639,6 +2641,9 @@ function initApp() {
       const setActivePage = (page) => {
         activePage.value = page;
         window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (page === 'activity') {
+          onOpenActivityPage();
+        }
         refreshLucideIcons();
       };
 
@@ -2772,6 +2777,7 @@ function initApp() {
         isQuickFinishOpen.value = false;
         gameToFinish.value = null;
         if (finishedGameForShare) {
+          publishAutoGameActivity('finished', finishedGameForShare);
           openFinishSharePrompt(finishedGameForShare);
         }
         refreshLucideIcons();
@@ -3008,11 +3014,13 @@ function initApp() {
         }
 
         let justFinishedGame = null;
+        let autoActivityEvent = null;
         if (isEditMode.value && gameForm.value.id) {
           // Atualizar
           const idx = games.value.findIndex(g => g.id === gameForm.value.id);
           if (idx !== -1) {
-            const wasZerado = games.value[idx].status === 'Zerado';
+            const prevStatus = games.value[idx].status;
+            const wasZerado = prevStatus === 'Zerado';
             games.value[idx] = {
               ...games.value[idx],
               title,
@@ -3040,6 +3048,11 @@ function initApp() {
             };
             if (!wasZerado && gameForm.value.status === 'Zerado') {
               justFinishedGame = games.value[idx];
+              autoActivityEvent = { type: 'finished', game: games.value[idx] };
+            } else if (prevStatus !== 'Jogando' && gameForm.value.status === 'Jogando') {
+              autoActivityEvent = { type: 'playing', game: games.value[idx] };
+            } else if (prevStatus !== 'Backlog' && gameForm.value.status === 'Backlog') {
+              autoActivityEvent = { type: 'backlog', game: games.value[idx] };
             }
             if (StorageService) {
               StorageService.saveGames(games.value);
@@ -3079,6 +3092,11 @@ function initApp() {
           games.value.unshift(newGame);
           if (gameForm.value.status === 'Zerado') {
             justFinishedGame = newGame;
+            autoActivityEvent = { type: 'finished', game: newGame };
+          } else if (gameForm.value.status === 'Jogando') {
+            autoActivityEvent = { type: 'playing', game: newGame };
+          } else if (gameForm.value.status === 'Backlog') {
+            autoActivityEvent = { type: 'backlog', game: newGame };
           }
           if (StorageService) {
             StorageService.saveGames(games.value);
@@ -3086,6 +3104,10 @@ function initApp() {
           }
           hasSavedDraft.value = false;
           showToast(`Jogo "${title}" adicionado à sua lista!`, 'success');
+        }
+
+        if (autoActivityEvent) {
+          publishAutoGameActivity(autoActivityEvent.type, autoActivityEvent.game);
         }
 
         if (gameForm.value.status === 'Zerado') {
@@ -3121,6 +3143,7 @@ function initApp() {
             refreshStorageInfo();
           }
           if (nextState) {
+            publishAutoGameActivity('playing', games.value[idx]);
             showToast(`🎮 "${game.title}" agora também está sendo exibido na seção Jogando Agora!`, 'success');
           } else {
             showToast(`"${game.title}" removido de Jogando Agora (permanece na sua Biblioteca de Zerados).`, 'info');
@@ -4691,7 +4714,8 @@ function initApp() {
           socialSteam: userProfile.value.socialSteam || '',
           socialTwitch: userProfile.value.socialTwitch || '',
           socialDiscord: userProfile.value.socialDiscord || '',
-          socialYoutube: userProfile.value.socialYoutube || ''
+          socialYoutube: userProfile.value.socialYoutube || '',
+          autoShareActivity: userProfile.value.autoShareActivity !== false
         };
         isEditProfileOpen.value = true;
         refreshLucideIcons();
@@ -4701,7 +4725,8 @@ function initApp() {
         if (isPublicViewMode.value) return;
         userProfile.value = {
           ...userProfile.value,
-          ...editProfileForm.value
+          ...editProfileForm.value,
+          autoShareActivity: editProfileForm.value.autoShareActivity !== false
         };
         if (StorageService) {
           StorageService.saveUserProfile(userProfile.value);
@@ -4714,9 +4739,34 @@ function initApp() {
         if (cloudUser.value && window.SupabaseService) {
           try {
             await syncToCloud(false);
+            syncSocialProfileQuietly();
           } catch (e) {
             console.warn('Falha no upload do perfil:', e);
           }
+        }
+      };
+
+      const toggleAutoShareActivityDirect = async () => {
+        if (isPublicViewMode.value) return;
+        const nextVal = !(userProfile.value.autoShareActivity !== false);
+        userProfile.value = {
+          ...userProfile.value,
+          autoShareActivity: nextVal
+        };
+        if (StorageService) {
+          StorageService.saveUserProfile(userProfile.value);
+        }
+        showToast(
+          nextVal
+            ? 'Compartilhamento automático na Atividade ativado (Zerados, Jogando e Backlog).'
+            : 'Compartilhamento automático na Atividade desativado.',
+          'info'
+        );
+        if (cloudUser.value && window.SupabaseService) {
+          try {
+            await syncToCloud(false);
+            syncSocialProfileQuietly();
+          } catch (e) {}
         }
       };
 
@@ -5973,6 +6023,7 @@ Headset / Áudio: `;
               if (!existing.coverUrl && colItem.coverUrl) existing.coverUrl = colItem.coverUrl;
               StorageService.saveGames(games.value);
               refreshStorageInfo();
+              publishAutoGameActivity('playing', existing);
               showToast(`🎮 "${colItem.title}" movido do Backlog para Jogando Agora!`, 'success');
               if (closeRouletteAfter) closeRouletteModal();
               return;
@@ -5983,6 +6034,7 @@ Headset / Áudio: `;
               existing.updatedAt = new Date().toISOString();
               StorageService.saveGames(games.value);
               refreshStorageInfo();
+              publishAutoGameActivity('playing', existing);
               showToast(`🎮 "${colItem.title}" reativado em Jogando Agora (Rejogatina)!`, 'success');
               if (closeRouletteAfter) closeRouletteModal();
               return;
@@ -6034,6 +6086,7 @@ Headset / Áudio: `;
         games.value.unshift(newGame);
         StorageService.saveGames(games.value);
         refreshStorageInfo();
+        publishAutoGameActivity(target === 'Jogando' ? 'playing' : 'backlog', newGame);
         showToast(
           target === 'Jogando'
             ? `🎮 "${colItem.title}" adicionado em Jogando Agora!`
@@ -7801,6 +7854,477 @@ Headset / Áudio: `;
       };
 
       // =======================================================================
+      // FEED "ATIVIDADE" (SOCIAL: GLOBAL / SEGUINDO, POSTS 1000 CHARS, NOTA 11)
+      // =======================================================================
+      const ACTIVITY_MAX_CHARS = 1000;
+      const activitySubTab = ref('global'); // 'global' | 'following'
+      const activityPosts = ref([]);
+      const isActivityLoading = ref(false);
+      const isActivityLoadingMore = ref(false);
+      const activityHasMore = ref(false);
+      const activitySchemaMissing = ref(false);
+      const activityError = ref('');
+
+      const activityComposerText = ref('');
+      const activityAttachedGame = ref(null);
+      const activityGameSearchQuery = ref('');
+      const isActivityGamePickerOpen = ref(false);
+      const isActivityPosting = ref(false);
+
+      const followingUserIds = ref([]);
+      const followersCount = ref(0);
+      const followingCount = ref(0);
+      const followBusyMap = ref({});
+      const likeBusyMap = ref({});
+      const mutedUserIds = ref(window.FeedService ? window.FeedService.getMutedUserIds() : []);
+
+      const activityUserSearch = ref('');
+      const activitySuggestedUsers = ref([]);
+      const isActivitySearchingUsers = ref(false);
+
+      let _lastManualPostAt = 0;
+      let _activitySearchTimer = null;
+      const _recentAutoPosts = new Map(); // anti-flood: chave "type::titulo" -> timestamp
+
+      const isAutoShareActivityEnabled = computed(() => {
+        return !(userProfile.value && userProfile.value.autoShareActivity === false);
+      });
+
+      const activityCharCount = computed(() => (activityComposerText.value || '').length);
+      const activityCharsRemaining = computed(() => ACTIVITY_MAX_CHARS - activityCharCount.value);
+
+      const visibleActivityPosts = computed(() => {
+        const mutedSet = new Set(mutedUserIds.value || []);
+        const list = (activityPosts.value || []).filter(p => !mutedSet.has(p.user_id));
+        if (activitySubTab.value === 'following' && cloudUser.value) {
+          const allowed = new Set([...(followingUserIds.value || []), cloudUser.value.id]);
+          return list.filter(p => allowed.has(p.user_id));
+        }
+        return list;
+      });
+
+      const activityAttachableGames = computed(() => {
+        const q = (activityGameSearchQuery.value || '').trim().toLowerCase();
+        const pool = (games.value || []).filter(g => g && g.title);
+        const filtered = q
+          ? pool.filter(g => (g.title || '').toLowerCase().includes(q) || (g.platform || '').toLowerCase().includes(q))
+          : pool;
+        return filtered.slice(0, 10);
+      });
+
+      const isFollowingUser = (targetUserId) => {
+        if (!targetUserId) return false;
+        return (followingUserIds.value || []).includes(targetUserId);
+      };
+
+      const syncSocialProfileQuietly = async () => {
+        if (!window.FeedService || !cloudUser.value || isPublicViewMode.value) return;
+        try {
+          const res = await window.FeedService.syncSocialProfile(cloudUser.value, userProfile.value);
+          if (res && res.schemaMissing) {
+            activitySchemaMissing.value = true;
+          }
+        } catch (e) {}
+      };
+
+      const loadActivityFollowSummary = async () => {
+        if (!window.FeedService || !cloudUser.value) {
+          followingUserIds.value = [];
+          followersCount.value = 0;
+          followingCount.value = 0;
+          return;
+        }
+        try {
+          const res = await window.FeedService.getFollowSummary(cloudUser.value.id);
+          if (res.schemaMissing) {
+            activitySchemaMissing.value = true;
+            return;
+          }
+          followingUserIds.value = res.followingIds || [];
+          followersCount.value = res.followersCount || 0;
+          followingCount.value = res.followingCount || 0;
+        } catch (e) {}
+      };
+
+      const loadActivityFeed = async (reset = true) => {
+        if (!window.FeedService) {
+          activityError.value = 'Serviço do Feed não carregado.';
+          return;
+        }
+
+        if (reset) {
+          isActivityLoading.value = true;
+          activityError.value = '';
+        } else {
+          if (isActivityLoadingMore.value || !activityHasMore.value) return;
+          isActivityLoadingMore.value = true;
+        }
+
+        try {
+          const beforeIso = (!reset && activityPosts.value.length > 0)
+            ? activityPosts.value[activityPosts.value.length - 1].created_at
+            : null;
+
+          const res = await window.FeedService.fetchFeed({
+            mode: activitySubTab.value,
+            pageSize: 20,
+            beforeIso,
+            followingIds: followingUserIds.value,
+            currentUserId: cloudUser.value ? cloudUser.value.id : null
+          });
+
+          if (res.schemaMissing) {
+            activitySchemaMissing.value = true;
+            activityPosts.value = [];
+            activityHasMore.value = false;
+            return;
+          }
+
+          activitySchemaMissing.value = false;
+          if (res.error) {
+            activityError.value = res.error;
+          } else {
+            activityError.value = '';
+          }
+
+          if (reset) {
+            activityPosts.value = res.posts || [];
+          } else {
+            const existingIds = new Set(activityPosts.value.map(p => p.id));
+            const appended = (res.posts || []).filter(p => !existingIds.has(p.id));
+            activityPosts.value = [...activityPosts.value, ...appended];
+          }
+          activityHasMore.value = Boolean(res.hasMore);
+        } finally {
+          isActivityLoading.value = false;
+          isActivityLoadingMore.value = false;
+          nextTick(() => refreshLucideIcons());
+        }
+      };
+
+      const searchActivityUsers = async (immediate = false) => {
+        if (!window.FeedService) return;
+        const run = async () => {
+          isActivitySearchingUsers.value = true;
+          try {
+            const res = await window.FeedService.searchProfiles(activityUserSearch.value, 12);
+            if (res.schemaMissing) {
+              activitySchemaMissing.value = true;
+              activitySuggestedUsers.value = [];
+              return;
+            }
+            const myId = cloudUser.value ? cloudUser.value.id : '';
+            activitySuggestedUsers.value = (res.profiles || []).filter(p => p.user_id !== myId);
+          } finally {
+            isActivitySearchingUsers.value = false;
+            nextTick(() => refreshLucideIcons());
+          }
+        };
+
+        if (immediate) {
+          if (_activitySearchTimer) clearTimeout(_activitySearchTimer);
+          await run();
+        } else {
+          if (_activitySearchTimer) clearTimeout(_activitySearchTimer);
+          _activitySearchTimer = setTimeout(run, 300);
+        }
+      };
+
+      const onOpenActivityPage = async () => {
+        if (cloudUser.value) {
+          await syncSocialProfileQuietly();
+          await loadActivityFollowSummary();
+        }
+        await Promise.all([
+          loadActivityFeed(true),
+          searchActivityUsers(true)
+        ]);
+      };
+
+      const setActivitySubTab = async (tab) => {
+        const nextTab = tab === 'following' ? 'following' : 'global';
+        if (activitySubTab.value === nextTab && activityPosts.value.length > 0) return;
+        activitySubTab.value = nextTab;
+        if (nextTab === 'following' && cloudUser.value) {
+          await loadActivityFollowSummary();
+        }
+        await loadActivityFeed(true);
+      };
+
+      const attachGameToActivityPost = (game) => {
+        if (!game) return;
+        activityAttachedGame.value = {
+          id: game.id,
+          title: game.title,
+          platform: game.platform || '',
+          genre: game.genre || '',
+          coverUrl: game.coverUrl || '',
+          rating: game.rating ?? null,
+          completionCondition: game.completionCondition || '',
+          playtime: game.playtime || '',
+          isPlatinum: Boolean(game.isPlatinum),
+          isReplay: Boolean(game.isReplay),
+          status: game.status || ''
+        };
+        isActivityGamePickerOpen.value = false;
+        activityGameSearchQuery.value = '';
+        nextTick(() => refreshLucideIcons());
+      };
+
+      const clearAttachedActivityGame = () => {
+        activityAttachedGame.value = null;
+      };
+
+      const publishManualActivityPost = async () => {
+        if (isPublicViewMode.value) return;
+        if (!cloudUser.value) {
+          showToast('Entre na sua Conta na Nuvem para publicar na Atividade.', 'warning');
+          openCloudModal();
+          return;
+        }
+        const text = (activityComposerText.value || '').trim();
+        if (!text && !activityAttachedGame.value) {
+          showToast('Escreva uma mensagem ou vincule um jogo para publicar.', 'warning');
+          return;
+        }
+        if (text.length > ACTIVITY_MAX_CHARS) {
+          showToast(`O post excede o limite de ${ACTIVITY_MAX_CHARS} caracteres.`, 'error');
+          return;
+        }
+
+        // Anti-spam simples: 10s entre posts manuais
+        const now = Date.now();
+        if (now - _lastManualPostAt < 10000) {
+          const waitSec = Math.ceil((10000 - (now - _lastManualPostAt)) / 1000);
+          showToast(`Aguarde ${waitSec}s antes de enviar outro post.`, 'warning');
+          return;
+        }
+
+        isActivityPosting.value = true;
+        try {
+          await syncSocialProfileQuietly();
+          const created = await window.FeedService.createPost({
+            userId: cloudUser.value.id,
+            type: 'post',
+            content: text,
+            game: activityAttachedGame.value
+          });
+
+          _lastManualPostAt = Date.now();
+          const authorSnapshot = {
+            user_id: cloudUser.value.id,
+            handle: window.FeedService.normalizeHandle(userProfile.value.nickname || userProfile.value.name || '') || ('gamer_' + String(cloudUser.value.id).slice(0, 6)),
+            display_name: userProfile.value.name || userProfile.value.nickname || 'Jogador',
+            avatar_url: userProfile.value.avatarUrl || '',
+            bio: userProfile.value.bio || ''
+          };
+
+          activityPosts.value = [
+            {
+              ...created,
+              author: authorSnapshot,
+              likesCount: 0,
+              likedByMe: false
+            },
+            ...activityPosts.value
+          ];
+
+          activityComposerText.value = '';
+          activityAttachedGame.value = null;
+          isActivityGamePickerOpen.value = false;
+          showToast('Post publicado na Atividade!', 'success');
+          nextTick(() => refreshLucideIcons());
+        } catch (err) {
+          if (err && err.schemaMissing) {
+            activitySchemaMissing.value = true;
+          }
+          showToast(err.message || 'Erro ao publicar post.', 'error');
+        } finally {
+          isActivityPosting.value = false;
+        }
+      };
+
+      /**
+       * Publica automaticamente na Atividade quando o usuário:
+       * - Zera um jogo ('finished')
+       * - Adiciona/Move para Jogando ('playing')
+       * - Adiciona/Move para Backlog ('backlog')
+       * Nunca dispara em importação em massa nem para a aba Coleção.
+       */
+      const publishAutoGameActivity = async (type, game) => {
+        if (isPublicViewMode.value || !cloudUser.value || !window.FeedService || !game || !game.title) return;
+        if (!isAutoShareActivityEnabled.value) return;
+        if (!['finished', 'playing', 'backlog'].includes(type)) return;
+
+        // Deduplicação anti-flood (5 min para mesmo jogo + mesmo tipo de evento)
+        const dedupKey = `${type}::${String(game.title || '').trim().toLowerCase()}`;
+        const prevTs = _recentAutoPosts.get(dedupKey) || 0;
+        if (Date.now() - prevTs < 5 * 60 * 1000) return;
+        _recentAutoPosts.set(dedupKey, Date.now());
+
+        try {
+          await syncSocialProfileQuietly();
+          const created = await window.FeedService.createPost({
+            userId: cloudUser.value.id,
+            type,
+            content: '',
+            game
+          });
+
+          // Se o feed já estiver carregado na memória, insere no topo sem precisar recarregar
+          if (activityPosts.value.length > 0 && created) {
+            const authorSnapshot = {
+              user_id: cloudUser.value.id,
+              handle: window.FeedService.normalizeHandle(userProfile.value.nickname || userProfile.value.name || '') || ('gamer_' + String(cloudUser.value.id).slice(0, 6)),
+              display_name: userProfile.value.name || userProfile.value.nickname || 'Jogador',
+              avatar_url: userProfile.value.avatarUrl || '',
+              bio: userProfile.value.bio || ''
+            };
+            activityPosts.value = [
+              { ...created, author: authorSnapshot, likesCount: 0, likedByMe: false },
+              ...activityPosts.value
+            ];
+          }
+        } catch (err) {
+          // Falha silenciosa em auto-post para nunca atrapalhar o fluxo de cadastro de jogos
+          console.warn('[Atividade] Auto-post ignorado:', err && err.message ? err.message : err);
+        }
+      };
+
+      const toggleNota11Like = async (post) => {
+        if (!post || !post.id || !window.FeedService) return;
+        if (!cloudUser.value) {
+          showToast('Entre na sua Conta na Nuvem para dar Nota 11 nos posts!', 'warning');
+          openCloudModal();
+          return;
+        }
+        if (likeBusyMap.value[post.id]) return;
+
+        const prevLiked = Boolean(post.likedByMe);
+        const prevCount = Number(post.likesCount || 0);
+        const nextLiked = !prevLiked;
+
+        // Atualização otimista instantânea
+        post.likedByMe = nextLiked;
+        post.likesCount = Math.max(0, prevCount + (nextLiked ? 1 : -1));
+        likeBusyMap.value = { ...likeBusyMap.value, [post.id]: true };
+
+        try {
+          await window.FeedService.setLike(post.id, cloudUser.value.id, nextLiked);
+        } catch (err) {
+          // Reverte em caso de erro
+          post.likedByMe = prevLiked;
+          post.likesCount = prevCount;
+          showToast(err.message || 'Erro ao atualizar curtida Nota 11.', 'error');
+        } finally {
+          const copy = { ...likeBusyMap.value };
+          delete copy[post.id];
+          likeBusyMap.value = copy;
+        }
+      };
+
+      const toggleFollowUser = async (targetUserId, targetName = '') => {
+        if (!targetUserId || !window.FeedService) return;
+        if (!cloudUser.value) {
+          showToast('Entre na sua Conta na Nuvem para seguir outros jogadores!', 'warning');
+          openCloudModal();
+          return;
+        }
+        if (targetUserId === cloudUser.value.id) return;
+        if (followBusyMap.value[targetUserId]) return;
+
+        const wasFollowing = isFollowingUser(targetUserId);
+        const shouldFollow = !wasFollowing;
+
+        // Otimista
+        if (shouldFollow) {
+          followingUserIds.value = [...followingUserIds.value, targetUserId];
+          followingCount.value = followingUserIds.value.length;
+        } else {
+          followingUserIds.value = followingUserIds.value.filter(id => id !== targetUserId);
+          followingCount.value = followingUserIds.value.length;
+        }
+        followBusyMap.value = { ...followBusyMap.value, [targetUserId]: true };
+
+        try {
+          await window.FeedService.setFollow(cloudUser.value.id, targetUserId, shouldFollow);
+          showToast(
+            shouldFollow
+              ? `Você começou a seguir ${targetName || 'este jogador'}!`
+              : `Você deixou de seguir ${targetName || 'este jogador'}.`,
+            shouldFollow ? 'success' : 'info'
+          );
+          if (activitySubTab.value === 'following') {
+            loadActivityFeed(true);
+          }
+        } catch (err) {
+          // Rollback
+          if (wasFollowing) {
+            followingUserIds.value = [...followingUserIds.value, targetUserId];
+          } else {
+            followingUserIds.value = followingUserIds.value.filter(id => id !== targetUserId);
+          }
+          followingCount.value = followingUserIds.value.length;
+          showToast(err.message || 'Falha ao atualizar seguidor.', 'error');
+        } finally {
+          const copy = { ...followBusyMap.value };
+          delete copy[targetUserId];
+          followBusyMap.value = copy;
+        }
+      };
+
+      const deleteActivityPost = async (post) => {
+        if (!post || !post.id || !cloudUser.value || post.user_id !== cloudUser.value.id) return;
+        if (!window.FeedService) return;
+        try {
+          await window.FeedService.deletePost(post.id, cloudUser.value.id);
+          activityPosts.value = activityPosts.value.filter(p => p.id !== post.id);
+          showToast('Post removido da Atividade.', 'info');
+        } catch (err) {
+          showToast(err.message || 'Erro ao apagar post.', 'error');
+        }
+      };
+
+      const muteActivityUser = (userId, displayName = '') => {
+        if (!userId || (cloudUser.value && userId === cloudUser.value.id)) return;
+        const next = window.FeedService
+          ? window.FeedService.setMutedUserIds([...(mutedUserIds.value || []), userId])
+          : [...(mutedUserIds.value || []), userId];
+        mutedUserIds.value = next;
+        showToast(`${displayName || 'Usuário'} silenciado na sua timeline.`, 'info');
+      };
+
+      const unmuteAllActivityUsers = () => {
+        mutedUserIds.value = window.FeedService ? window.FeedService.setMutedUserIds([]) : [];
+        showToast('Todos os perfis silenciados foram restaurados.', 'success');
+      };
+
+      const openAuthorPublicProfile = (userId) => {
+        if (!userId) return;
+        const url = `${ownAppUrl.value}?u=${encodeURIComponent(userId)}&page=profile`;
+        openExternalUrl(url);
+      };
+
+      const formatRelativeTime = (isoDate) => {
+        if (!isoDate) return '';
+        const d = new Date(isoDate);
+        if (isNaN(d.getTime())) return '';
+        const diffSec = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
+        if (diffSec < 45) return 'agora';
+        if (diffSec < 3600) return `há ${Math.floor(diffSec / 60)} min`;
+        if (diffSec < 86400) return `há ${Math.floor(diffSec / 3600)} h`;
+        if (diffSec < 86400 * 7) return `há ${Math.floor(diffSec / 86400)} d`;
+        return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      };
+
+      const getActivityEventLabel = (type) => {
+        if (type === 'finished') return 'zerou um jogo';
+        if (type === 'playing') return 'começou a jogar';
+        if (type === 'backlog') return 'adicionou ao backlog';
+        return 'publicou na Atividade';
+      };
+
+      // =======================================================================
       // EDIÇÃO MASSIVA NA BIBLIOTECA DE JOGOS ZERADOS
       // =======================================================================
       const startBatchEditMode = () => {
@@ -8753,6 +9277,7 @@ Headset / Áudio: `;
           refreshStorageInfo();
         }
 
+        publishAutoGameActivity('playing', games.value[idx]);
         showToast(`🎮 "${game.title}" movido para Jogando Agora! Bom jogo!`, 'success');
         setHeroTab('nowPlaying');
       };
@@ -8775,6 +9300,7 @@ Headset / Áudio: `;
           refreshStorageInfo();
         }
 
+        publishAutoGameActivity('backlog', games.value[idx]);
         showToast(`📋 "${game.title}" movido para o Backlog!`, 'info');
         nextTick(() => refreshLucideIcons());
       };
@@ -9264,6 +9790,8 @@ Headset / Áudio: `;
 
             // Sincronização inteligente bidirecional: verifica qual versão é mais recente
             await checkAndSyncCloud({ isManual: false, silent: true });
+            syncSocialProfileQuietly();
+            loadActivityFollowSummary();
           }
 
           window.SupabaseService.onAuthStateChange(async (event, session) => {
@@ -9279,10 +9807,15 @@ Headset / Áudio: `;
               lastCloudSync.value = window.SupabaseService.getLastSyncTime();
               if (cloudUser.value && !isCloudSyncing.value) {
                 await checkAndSyncCloud({ isManual: false, silent: true });
+                syncSocialProfileQuietly();
+                loadActivityFollowSummary();
               }
               refreshLucideIcons();
             } else if (event === 'SIGNED_OUT') {
               cloudUser.value = null;
+              followingUserIds.value = [];
+              followersCount.value = 0;
+              followingCount.value = 0;
               refreshLucideIcons();
             }
           });
@@ -9350,6 +9883,8 @@ Headset / Áudio: `;
           }
 
           cloudModalTab.value = 'account';
+          syncSocialProfileQuietly();
+          loadActivityFollowSummary();
         } catch (err) {
           cloudErrorMessage.value = err.message || 'Erro ao realizar login.';
         } finally {
@@ -9394,6 +9929,8 @@ Headset / Áudio: `;
             cloudAuthForm.value.confirmPassword = '';
             // Faz upload imediato dos dados locais atuais para o banco
             await syncToCloud(false);
+            syncSocialProfileQuietly();
+            loadActivityFollowSummary();
             cloudModalTab.value = 'account';
             showToast('Conta criada com sucesso! Seus jogos foram sincronizados.', 'success');
           } else {
@@ -9413,6 +9950,9 @@ Headset / Áudio: `;
         try {
           await window.SupabaseService.signOut();
           cloudUser.value = null;
+          followingUserIds.value = [];
+          followersCount.value = 0;
+          followingCount.value = 0;
           cloudModalTab.value = 'login';
           showToast('Sessão encerrada. Seus dados locais continuam seguros!', 'info');
         } catch (err) {
@@ -10128,6 +10668,7 @@ Headset / Áudio: `;
         isPublicViewMode,
         publicProfileIdentifier,
         publicProfileOwnerName,
+        publicProfileUserId,
         isPublicLoading,
         publicProfileError,
         ownAppUrl,
@@ -10135,6 +10676,51 @@ Headset / Áudio: `;
         publicProfileQueryUrl,
         copyPublicProfileUrl,
         loadPublicProfile,
+
+        // Feed "Atividade" (Social: Global / Seguindo, Posts 1000 chars, Curtida Nota 11)
+        ACTIVITY_MAX_CHARS,
+        activitySubTab,
+        activityPosts,
+        visibleActivityPosts,
+        isActivityLoading,
+        isActivityLoadingMore,
+        activityHasMore,
+        activitySchemaMissing,
+        activityError,
+        activityComposerText,
+        activityCharCount,
+        activityCharsRemaining,
+        activityAttachedGame,
+        activityGameSearchQuery,
+        isActivityGamePickerOpen,
+        activityAttachableGames,
+        isActivityPosting,
+        followingUserIds,
+        followersCount,
+        followingCount,
+        followBusyMap,
+        likeBusyMap,
+        mutedUserIds,
+        activityUserSearch,
+        activitySuggestedUsers,
+        isActivitySearchingUsers,
+        isAutoShareActivityEnabled,
+        isFollowingUser,
+        toggleAutoShareActivityDirect,
+        loadActivityFeed,
+        searchActivityUsers,
+        setActivitySubTab,
+        attachGameToActivityPost,
+        clearAttachedActivityGame,
+        publishManualActivityPost,
+        toggleNota11Like,
+        toggleFollowUser,
+        deleteActivityPost,
+        muteActivityUser,
+        unmuteAllActivityUsers,
+        openAuthorPublicProfile,
+        formatRelativeTime,
+        getActivityEventLabel,
 
         // Edição Massiva
         isBatchEditMode,

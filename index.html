@@ -41,7 +41,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='25' fill='%2312141c'/><rect x='3' y='3' width='94' height='94' rx='22' fill='none' stroke='%23f59e0b' stroke-width='6'/><text x='50%' y='69%' font-family='system-ui, -apple-system, sans-serif' font-weight='900' font-size='56' fill='%23f59e0b' text-anchor='middle'>11</text></svg>">
 
   <!-- Estilos Customizados & Modo Mobile Adaptativo -->
-  <link rel="stylesheet" href="css/styles.css?v=1.4.4">
+  <link rel="stylesheet" href="css/styles.css?v=1.4.6">
   <link rel="stylesheet" href="css/mobile.css?v=1.0.2">
 </head>
 <body class="bg-[#090a0f] text-slate-200 min-h-screen antialiased selection:bg-purple-600 selection:text-white">
@@ -66,6 +66,16 @@
         </div>
       </div>
       <div class="flex items-center gap-2 flex-shrink-0">
+        <button
+          v-if="publicProfileUserId && (!cloudUser || cloudUser.id !== publicProfileUserId)"
+          type="button"
+          @click="toggleFollowUser(publicProfileUserId, publicProfileOwnerName)"
+          :disabled="Boolean(followBusyMap[publicProfileUserId])"
+          class="activity-follow-btn"
+          :class="{ 'is-following': isFollowingUser(publicProfileUserId) }"
+        >
+          <span>{{ isFollowingUser(publicProfileUserId) ? '✓ Seguindo' : '+ Seguir' }}</span>
+        </button>
         <a 
           :href="ownAppUrl" 
           class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition-all shadow-sm active:scale-95 cursor-pointer whitespace-nowrap"
@@ -167,6 +177,16 @@
               <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
               <span>Estatísticas</span>
             </button>
+            <button 
+              @click="setActivePage('activity')"
+              :class="activePage === 'activity' ? 'bg-indigo-600 text-white shadow-sm font-semibold' : 'text-slate-400 hover:text-white hover:bg-slate-800/60 font-medium'"
+              class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm transition-all whitespace-nowrap cursor-pointer"
+              aria-label="Navegar para Atividade da Comunidade"
+              title="Feed de Atividade (Global e Seguindo)"
+            >
+              <i data-lucide="activity" class="w-4 h-4"></i>
+              <span>Atividade</span>
+            </button>
           </nav>
 
           <!-- Bloco Direita: Ações Principais -->
@@ -184,6 +204,20 @@
               </span>
               <span>{{ lastSavedText }}</span>
             </div>
+
+            <!-- Botão Atividade no Header Mobile -->
+            <button
+              v-if="isMobileMode"
+              type="button"
+              @click="setActivePage('activity')"
+              class="mobile-touch-target px-2.5 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 cursor-pointer"
+              :class="activePage === 'activity' ? 'bg-indigo-600 text-white border-indigo-400' : 'bg-slate-800/80 text-slate-200 border-slate-700/80'"
+              title="Feed de Atividade"
+              aria-label="Abrir Atividade"
+            >
+              <i data-lucide="activity" class="w-4 h-4"></i>
+              <span>Atividade</span>
+            </button>
 
             <!-- Botão Conta na Nuvem & Sincronização -->
             <button 
@@ -7018,26 +7052,47 @@
             </div>
           </div>
 
-          <!-- Ações do Link Público: Apenas Botão de Copiar Link e Ver em Nova Aba -->
-          <div v-if="!isPublicViewMode && publicProfileShareUrl" class="flex items-center justify-end gap-2.5 pt-1">
-            <button 
-              type="button"
-              @click="copyPublicProfileUrl" 
-              class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-md active:scale-95 cursor-pointer"
-              title="Copiar link do perfil público"
-            >
-              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-              <span>Copiar Link</span>
-            </button>
-            <button 
-              type="button" 
-              @click="openExternalUrl(publicProfileShareUrl)" 
-              class="px-3.5 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700/80 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer" 
-              title="Visualizar perfil como visitante em nova aba"
-            >
-              <i data-lucide="external-link" class="w-3.5 h-3.5 text-slate-400"></i>
-              <span>Ver em Nova Aba</span>
-            </button>
+          <!-- Ações do Link Público + Privacidade da Atividade -->
+          <div v-if="!isPublicViewMode" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-800/70">
+            <!-- Controle de Compartilhamento Automático na Atividade -->
+            <div class="flex items-center gap-3">
+              <button
+                type="button"
+                role="switch"
+                :aria-checked="isAutoShareActivityEnabled ? 'true' : 'false'"
+                @click="toggleAutoShareActivityDirect"
+                class="activity-toggle-track"
+                :class="{ 'is-on': isAutoShareActivityEnabled }"
+                title="Ativar ou desativar publicações automáticas na aba Atividade"
+              >
+                <span class="activity-toggle-thumb"></span>
+              </button>
+              <div class="min-w-0">
+                <span class="text-xs font-bold text-white block leading-tight">Compartilhar automaticamente na Atividade</span>
+                <span class="text-[11px] text-slate-400 block leading-tight">Publica quando você zera, começa a jogar ou adiciona ao backlog.</span>
+              </div>
+            </div>
+
+            <div v-if="publicProfileShareUrl" class="flex items-center justify-end gap-2.5 flex-shrink-0">
+              <button 
+                type="button"
+                @click="copyPublicProfileUrl" 
+                class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-md active:scale-95 cursor-pointer"
+                title="Copiar link do perfil público"
+              >
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                <span>Copiar Link</span>
+              </button>
+              <button 
+                type="button" 
+                @click="openExternalUrl(publicProfileShareUrl)" 
+                class="px-3.5 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700/80 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer" 
+                title="Visualizar perfil como visitante em nova aba"
+              >
+                <i data-lucide="external-link" class="w-3.5 h-3.5 text-slate-400"></i>
+                <span>Ver em Nova Aba</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -7368,6 +7423,574 @@
 
         </div>
 
+      </section>
+
+      <!-- ==================================================================
+           VISÃO 4: FEED "ATIVIDADE" (activePage === 'activity')
+           ================================================================== -->
+      <section v-else-if="activePage === 'activity'" class="max-w-5xl 2xl:max-w-6xl mx-auto w-full space-y-6 animate-in fade-in duration-200">
+        <!-- Cabeçalho do Feed Atividade -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2.5">
+              <div class="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-lg">
+                <i data-lucide="activity" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h1 class="font-heading font-black text-2xl sm:text-3xl text-white tracking-tight leading-none">Atividade</h1>
+                <p class="text-xs text-slate-400 mt-1">Veja o que a comunidade está zerando, jogando, planejando e comentando.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-abas Global / Seguindo + Botão Atualizar -->
+          <div class="flex items-center gap-2 flex-wrap">
+            <div class="activity-tab-pill inline-flex items-center gap-1">
+              <button
+                type="button"
+                @click="setActivitySubTab('global')"
+                class="activity-tab-btn px-4 py-1.5 rounded-xl text-xs cursor-pointer flex items-center gap-1.5"
+                :class="{ 'is-active': activitySubTab === 'global' }"
+              >
+                <i data-lucide="globe" class="w-3.5 h-3.5"></i>
+                <span>Global</span>
+              </button>
+              <button
+                type="button"
+                @click="setActivitySubTab('following')"
+                class="activity-tab-btn px-4 py-1.5 rounded-xl text-xs cursor-pointer flex items-center gap-1.5"
+                :class="{ 'is-active': activitySubTab === 'following' }"
+              >
+                <i data-lucide="users" class="w-3.5 h-3.5"></i>
+                <span>Seguindo</span>
+                <span v-if="cloudUser && followingCount > 0" class="px-1.5 py-0.5 rounded-md bg-black/30 text-[10px] font-mono">{{ followingCount }}</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              @click="loadActivityFeed(true)"
+              :disabled="isActivityLoading"
+              class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              title="Atualizar feed de Atividade"
+            >
+              <svg v-if="isActivityLoading" class="w-3.5 h-3.5 animate-spin text-indigo-400" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
+              <i v-else data-lucide="refresh-cw" class="w-3.5 h-3.5 text-indigo-400"></i>
+              <span>Atualizar</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Aviso Amigável caso o SQL das Tabelas Sociais ainda não tenha sido rodado no Supabase -->
+        <div v-if="activitySchemaMissing" class="store-alert-warn p-4 rounded-2xl text-xs space-y-2">
+          <div class="font-bold flex items-center gap-2 text-sm">
+            <i data-lucide="database" class="w-4 h-4 flex-shrink-0"></i>
+            <span>Configuração pendente no Supabase</span>
+          </div>
+          <p class="leading-relaxed">
+            As tabelas da aba <strong>Atividade</strong> (<code class="font-mono">social_profiles</code>, <code class="font-mono">feed_posts</code>, <code class="font-mono">user_follows</code> e <code class="font-mono">feed_likes</code>) ainda não foram criadas no seu projeto Supabase.
+            Execute o arquivo <strong class="font-mono">supabase_schema.sql</strong> atualizado no <strong>SQL Editor</strong> do Supabase e clique em <strong>Atualizar</strong>.
+          </p>
+        </div>
+
+        <!-- Erro de rede/consulta -->
+        <div v-else-if="activityError" class="store-alert-error p-3.5 rounded-2xl text-xs font-semibold flex items-center gap-2">
+          <i data-lucide="alert-circle" class="w-4 h-4 flex-shrink-0"></i>
+          <span>{{ activityError }}</span>
+        </div>
+
+        <!-- Grid Principal: Timeline (Esquerda) + Resumo & Descobrir Jogadores (Direita) -->
+        <div class="activity-layout-grid">
+          <!-- COLUNA PRINCIPAL: COMPOSER + TIMELINE -->
+          <div class="space-y-4 min-w-0">
+            <!-- Caixa de Novo Post (até 1000 caracteres + jogo opcional) -->
+            <div v-if="!isPublicViewMode" class="activity-panel-card p-4 sm:p-5 space-y-3 shadow-xl">
+              <template v-if="cloudUser">
+                <div class="flex items-start gap-3">
+                  <div class="w-10 h-10 rounded-xl overflow-hidden bg-slate-800 border border-slate-700 flex items-center justify-center flex-shrink-0">
+                    <img v-if="userProfile.avatarUrl" :src="userProfile.avatarUrl" alt="Seu avatar" class="w-full h-full object-cover" />
+                    <span v-else class="text-sm font-black text-amber-400">{{ (userProfile.name || userProfile.nickname || 'J').charAt(0).toUpperCase() }}</span>
+                  </div>
+                  <div class="flex-1 min-w-0 space-y-2.5">
+                    <textarea
+                      v-model="activityComposerText"
+                      :maxlength="ACTIVITY_MAX_CHARS"
+                      rows="3"
+                      placeholder="O que você está jogando ou achando daquele jogo? Compartilhe com a comunidade..."
+                      class="w-full p-3 rounded-xl bg-slate-950 border border-slate-800 focus:border-indigo-500 text-sm text-white placeholder-slate-500 focus:outline-none resize-y leading-relaxed"
+                    ></textarea>
+
+                    <!-- Prévia do Jogo Anexado ao Post -->
+                    <div v-if="activityAttachedGame" class="activity-game-card p-2.5 flex items-center justify-between gap-3">
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="activity-attach-cover">
+                          <img
+                            v-if="activityAttachedGame.coverUrl && activityAttachedGame.coverUrl.startsWith('http')"
+                            :src="activityAttachedGame.coverUrl"
+                            :alt="activityAttachedGame.title"
+                            class="w-full h-full object-cover"
+                          />
+                          <i v-else data-lucide="gamepad-2" class="w-4 h-4 text-slate-400"></i>
+                        </div>
+                        <div class="min-w-0">
+                          <div class="text-xs font-bold text-white truncate">{{ activityAttachedGame.title }}</div>
+                          <div class="text-[11px] text-slate-400 truncate">
+                            {{ activityAttachedGame.platform || 'Multiplataforma' }}
+                            <span v-if="activityAttachedGame.rating"> • Nota {{ activityAttachedGame.rating }}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        @click="clearAttachedActivityGame"
+                        class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white cursor-pointer flex-shrink-0"
+                        title="Remover jogo anexado"
+                      >
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                      </button>
+                    </div>
+
+                    <!-- Seletor Rápido de Jogo da Biblioteca -->
+                    <div v-if="isActivityGamePickerOpen" class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                      <div class="flex items-center gap-2">
+                        <input
+                          v-model="activityGameSearchQuery"
+                          type="text"
+                          placeholder="Buscar jogo na sua biblioteca..."
+                          class="flex-1 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                        />
+                        <button
+                          type="button"
+                          @click="isActivityGamePickerOpen = false"
+                          class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs cursor-pointer"
+                        >
+                          Fechar
+                        </button>
+                      </div>
+                      <div v-if="activityAttachableGames.length > 0" class="max-h-44 overflow-y-auto divide-y divide-slate-800">
+                        <button
+                          v-for="g in activityAttachableGames"
+                          :key="'pick_' + g.id"
+                          type="button"
+                          @click="attachGameToActivityPost(g)"
+                          class="w-full px-2.5 py-2 flex items-center justify-between gap-2 text-left hover:bg-slate-900 transition-colors cursor-pointer"
+                        >
+                          <div class="flex items-center gap-2 min-w-0">
+                            <img
+                              v-if="g.coverUrl && g.coverUrl.startsWith('http')"
+                              :src="g.coverUrl"
+                              alt=""
+                              class="w-6 h-8 rounded object-cover bg-slate-900 flex-shrink-0"
+                              loading="lazy"
+                            />
+                            <span class="text-xs font-semibold text-white truncate">{{ g.title }}</span>
+                          </div>
+                          <span class="text-[10px] text-slate-400 font-mono flex-shrink-0">{{ g.status }}</span>
+                        </button>
+                      </div>
+                      <p v-else class="text-[11px] text-slate-400 text-center py-2">Nenhum jogo encontrado na sua biblioteca.</p>
+                    </div>
+
+                    <!-- Barra Inferior do Composer -->
+                    <div class="flex items-center justify-between gap-2 flex-wrap pt-1">
+                      <button
+                        type="button"
+                        @click="isActivityGamePickerOpen = !isActivityGamePickerOpen"
+                        class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                        title="Vincular um jogo da sua biblioteca ao post"
+                      >
+                        <i data-lucide="gamepad-2" class="w-3.5 h-3.5 text-cyan-400"></i>
+                        <span>{{ activityAttachedGame ? 'Trocar Jogo' : 'Vincular Jogo' }}</span>
+                      </button>
+
+                      <div class="flex items-center gap-3">
+                        <span
+                          class="text-[11px] font-mono font-bold"
+                          :class="activityCharsRemaining <= 50 ? 'text-rose-400' : (activityCharsRemaining <= 150 ? 'text-amber-400' : 'text-slate-400')"
+                        >
+                          {{ activityCharCount }} / {{ ACTIVITY_MAX_CHARS }}
+                        </span>
+                        <button
+                          type="button"
+                          @click="publishManualActivityPost"
+                          :disabled="isActivityPosting || (!activityComposerText.trim() && !activityAttachedGame)"
+                          class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-extrabold shadow-md flex items-center gap-1.5 cursor-pointer disabled:opacity-40 active:scale-95 transition-all"
+                        >
+                          <svg v-if="isActivityPosting" class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
+                          <i v-else data-lucide="send" class="w-3.5 h-3.5"></i>
+                          <span>{{ isActivityPosting ? 'Publicando...' : 'Publicar' }}</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </template>
+
+              <!-- Convite para Entrar na Nuvem (quando deslogado) -->
+              <div v-else class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="space-y-0.5">
+                  <strong class="text-sm text-white block">Entre na sua conta para participar da Atividade</strong>
+                  <p class="text-xs text-slate-400">Publique posts de até 1000 caracteres, dê Nota 11 nas conquistas e siga outros jogadores.</p>
+                </div>
+                <button
+                  type="button"
+                  @click="openCloudModal()"
+                  class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-md cursor-pointer flex-shrink-0"
+                >
+                  <i data-lucide="log-in" class="w-3.5 h-3.5"></i>
+                  <span>Entrar / Criar Conta</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Estado de Carregamento Inicial -->
+            <div v-if="isActivityLoading && visibleActivityPosts.length === 0" class="activity-panel-card p-10 text-center space-y-3">
+              <div class="w-9 h-9 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin mx-auto"></div>
+              <p class="text-xs text-slate-400 font-semibold">Carregando timeline de Atividade...</p>
+            </div>
+
+            <!-- Lista de Posts da Timeline -->
+            <div v-else-if="visibleActivityPosts.length > 0" class="space-y-3.5">
+              <article
+                v-for="post in visibleActivityPosts"
+                :key="post.id"
+                class="activity-post-card p-4 sm:p-5 space-y-3.5"
+              >
+                <!-- Header do Post: Autor + Evento + Timestamp + Seguir/Ações -->
+                <div class="flex items-start justify-between gap-3">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <button
+                      type="button"
+                      @click="openAuthorPublicProfile(post.user_id)"
+                      class="w-10 h-10 rounded-xl overflow-hidden bg-slate-800 border border-slate-700 flex items-center justify-center flex-shrink-0 cursor-pointer"
+                      :title="'Abrir perfil público de ' + (post.author?.display_name || 'Jogador')"
+                    >
+                      <img v-if="post.author && post.author.avatar_url" :src="post.author.avatar_url" :alt="post.author.display_name" class="w-full h-full object-cover" loading="lazy" />
+                      <span v-else class="text-sm font-black text-amber-400">{{ ((post.author && post.author.display_name) || 'J').charAt(0).toUpperCase() }}</span>
+                    </button>
+
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <button
+                          type="button"
+                          @click="openAuthorPublicProfile(post.user_id)"
+                          class="text-sm font-extrabold text-white hover:text-amber-300 transition-colors truncate cursor-pointer"
+                        >
+                          {{ (post.author && post.author.display_name) || 'Jogador' }}
+                        </button>
+                        <span v-if="post.author && post.author.handle" class="text-xs font-mono text-slate-400 truncate">
+                          @{{ post.author.handle }}
+                        </span>
+                        <span class="text-slate-600 text-xs">•</span>
+                        <time class="text-[11px] text-slate-400 whitespace-nowrap" :title="post.created_at">
+                          {{ formatRelativeTime(post.created_at) }}
+                        </time>
+                      </div>
+
+                      <!-- Badge do Evento Automático -->
+                      <div v-if="post.type !== 'post'" class="mt-1">
+                        <span
+                          class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full"
+                          :class="{
+                            'activity-event-finished': post.type === 'finished',
+                            'activity-event-playing': post.type === 'playing',
+                            'activity-event-backlog': post.type === 'backlog'
+                          }"
+                        >
+                          <i v-if="post.type === 'finished'" data-lucide="trophy" class="w-3 h-3"></i>
+                          <i v-else-if="post.type === 'playing'" data-lucide="play" class="w-3 h-3"></i>
+                          <i v-else data-lucide="bookmark" class="w-3 h-3"></i>
+                          <span>{{ getActivityEventLabel(post.type) }}</span>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Botão Seguir (outros usuários) ou Apagar (próprio post) -->
+                  <div class="flex items-center gap-1.5 flex-shrink-0">
+                    <button
+                      v-if="!cloudUser || post.user_id !== cloudUser.id"
+                      type="button"
+                      @click="toggleFollowUser(post.user_id, post.author?.display_name)"
+                      :disabled="Boolean(followBusyMap[post.user_id])"
+                      class="activity-follow-btn"
+                      :class="{ 'is-following': isFollowingUser(post.user_id) }"
+                    >
+                      <span>{{ isFollowingUser(post.user_id) ? '✓ Seguindo' : '+ Seguir' }}</span>
+                    </button>
+
+                    <button
+                      v-if="cloudUser && post.user_id === cloudUser.id"
+                      type="button"
+                      @click="deleteActivityPost(post)"
+                      class="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-rose-400 cursor-pointer"
+                      title="Apagar este post"
+                    >
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <button
+                      v-else
+                      type="button"
+                      @click="muteActivityUser(post.user_id, post.author?.display_name)"
+                      class="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-500 hover:text-slate-200 cursor-pointer"
+                      title="Silenciar este usuário na sua timeline"
+                    >
+                      <i data-lucide="eye-off" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Texto do Post (escapado com segurança pelo Vue, até 1000 chars) -->
+                <p v-if="post.content" class="text-sm text-slate-100 leading-relaxed whitespace-pre-wrap break-words">
+                  {{ post.content }}
+                </p>
+
+                <!-- Card do Jogo Vinculado / Evento -->
+                <div
+                  v-if="post.game_meta && post.game_meta.title"
+                  class="activity-game-card p-3 flex items-center gap-3.5"
+                  :class="{ 'is-nota-11': Number(post.game_meta.rating) === 11 }"
+                >
+                  <div class="activity-game-cover">
+                    <img
+                      v-if="post.game_meta.coverUrl"
+                      :src="post.game_meta.coverUrl"
+                      :alt="post.game_meta.title"
+                      class="w-full h-full object-cover"
+                      loading="lazy"
+                    />
+                    <i v-else data-lucide="gamepad-2" class="w-5 h-5 text-slate-500"></i>
+                  </div>
+
+                  <div class="flex-1 min-w-0 space-y-1">
+                    <div class="flex items-start justify-between gap-2">
+                      <h3 class="font-heading font-extrabold text-sm sm:text-base text-white leading-snug line-clamp-2">
+                        {{ post.game_meta.title }}
+                      </h3>
+                      <!-- Nota se existir -->
+                      <div
+                        v-if="Number(post.game_meta.rating) === 11"
+                        class="badge-nota-11 px-2 py-0.5 rounded-lg flex items-center gap-1 flex-shrink-0 text-xs"
+                        title="Nota 11 - Obra-Prima"
+                      >
+                        <span>★</span>
+                        <span>11</span>
+                      </div>
+                      <span
+                        v-else-if="post.game_meta.rating != null"
+                        class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-amber-300 font-mono font-extrabold text-xs flex-shrink-0"
+                      >
+                        {{ post.game_meta.rating }}/10
+                      </span>
+                    </div>
+
+                    <div class="flex items-center gap-2 flex-wrap text-[11px] text-slate-400">
+                      <span v-if="post.game_meta.platform" class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-200 font-medium">
+                        {{ post.game_meta.platform }}
+                      </span>
+                      <span v-if="post.game_meta.playtime && post.game_meta.playtime !== '00:00:00'" class="font-mono text-cyan-300">
+                        ⏱ {{ post.game_meta.playtime }}
+                      </span>
+                      <span v-if="post.game_meta.isPlatinum" class="px-1.5 py-0.5 rounded-md bg-amber-950 text-amber-300 font-bold">
+                        🏆 Platinado
+                      </span>
+                      <span v-if="post.game_meta.isReplay" class="px-1.5 py-0.5 rounded-md bg-indigo-950 text-indigo-300 font-bold">
+                        ↻ Replay
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Rodapé do Post: Botão Curtir "Nota 11" (Estrelinha Preta + 11) -->
+                <div class="flex items-center justify-between pt-2 border-t border-slate-800/70">
+                  <button
+                    type="button"
+                    @click="toggleNota11Like(post)"
+                    :disabled="Boolean(likeBusyMap[post.id])"
+                    class="nota11-like-btn"
+                    :class="{ 'is-liked': post.likedByMe }"
+                    :title="post.likedByMe ? 'Remover Nota 11' : 'Dar Nota 11 neste post'"
+                    :aria-pressed="post.likedByMe ? 'true' : 'false'"
+                  >
+                    <span class="nota11-like-emblem">
+                      <span>★</span>
+                      <span>11</span>
+                    </span>
+                    <span class="nota11-like-count">{{ post.likesCount || 0 }}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    @click="openAuthorPublicProfile(post.user_id)"
+                    class="text-[11px] text-slate-400 hover:text-indigo-300 font-semibold flex items-center gap-1 cursor-pointer"
+                  >
+                    <span>Ver perfil</span>
+                    <i data-lucide="external-link" class="w-3 h-3"></i>
+                  </button>
+                </div>
+              </article>
+
+              <!-- Paginação: Carregar mais -->
+              <div v-if="activityHasMore" class="pt-1 flex justify-center">
+                <button
+                  type="button"
+                  @click="loadActivityFeed(false)"
+                  :disabled="isActivityLoadingMore"
+                  class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  <svg v-if="isActivityLoadingMore" class="w-4 h-4 animate-spin text-indigo-400" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
+                  <span>{{ isActivityLoadingMore ? 'Carregando...' : 'Carregar mais atividades' }}</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Estado Vazio da Timeline -->
+            <div v-else class="activity-panel-card p-10 text-center space-y-3">
+              <div class="w-12 h-12 rounded-2xl bg-slate-900 border border-slate-800 text-indigo-400 mx-auto flex items-center justify-center">
+                <i data-lucide="activity" class="w-6 h-6"></i>
+              </div>
+              <div class="space-y-1">
+                <h3 class="text-base font-extrabold text-white">
+                  {{ activitySubTab === 'following' ? 'Nenhuma atividade de quem você segue ainda' : 'Ainda não há atividades publicadas' }}
+                </h3>
+                <p class="text-xs text-slate-400 max-w-md mx-auto">
+                  <template v-if="activitySubTab === 'following'">
+                    Siga outros jogadores na aba <strong>Global</strong> ou pela busca ao lado para acompanhar o que eles estão zerando e jogando!
+                  </template>
+                  <template v-else>
+                    Publique o primeiro post acima ou adicione/zere um jogo na sua Biblioteca para inaugurar o feed da comunidade!
+                  </template>
+                </p>
+              </div>
+              <button
+                v-if="activitySubTab === 'following'"
+                type="button"
+                @click="setActivitySubTab('global')"
+                class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold cursor-pointer"
+              >
+                Explorar Atividade Global
+              </button>
+            </div>
+          </div>
+
+          <!-- COLUNA LATERAL: RESUMO SOCIAL & DESCOBRIR JOGADORES -->
+          <aside class="space-y-4">
+            <!-- Resumo Social do Usuário Logado -->
+            <div v-if="cloudUser && !isPublicViewMode" class="activity-panel-card p-4 space-y-3.5">
+              <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-xl overflow-hidden bg-slate-800 border border-slate-700 flex items-center justify-center flex-shrink-0">
+                  <img v-if="userProfile.avatarUrl" :src="userProfile.avatarUrl" alt="" class="w-full h-full object-cover" />
+                  <span v-else class="text-base font-black text-amber-400">{{ (userProfile.name || userProfile.nickname || 'J').charAt(0).toUpperCase() }}</span>
+                </div>
+                <div class="min-w-0">
+                  <div class="text-sm font-extrabold text-white truncate">{{ userProfile.name || 'Jogador' }}</div>
+                  <div v-if="userProfile.nickname" class="text-xs font-mono text-indigo-300 truncate">@{{ userProfile.nickname }}</div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2 text-center">
+                <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+                  <div class="text-lg font-mono font-black text-white">{{ followingCount }}</div>
+                  <div class="text-[10px] uppercase font-bold text-slate-400">Seguindo</div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+                  <div class="text-lg font-mono font-black text-amber-300">{{ followersCount }}</div>
+                  <div class="text-[10px] uppercase font-bold text-slate-400">Seguidores</div>
+                </div>
+              </div>
+
+              <div class="pt-2 border-t border-slate-800 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <span class="text-[11px] font-bold text-slate-200 block">Auto-publicar jogos</span>
+                  <span class="text-[10px] text-slate-400 block">Zerado, Jogando e Backlog</span>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  :aria-checked="isAutoShareActivityEnabled ? 'true' : 'false'"
+                  @click="toggleAutoShareActivityDirect"
+                  class="activity-toggle-track"
+                  :class="{ 'is-on': isAutoShareActivityEnabled }"
+                >
+                  <span class="activity-toggle-thumb"></span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Descobrir & Seguir Jogadores -->
+            <div class="activity-panel-card p-4 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <h2 class="font-heading font-extrabold text-sm text-white flex items-center gap-1.5">
+                  <i data-lucide="user-plus" class="w-4 h-4 text-indigo-400"></i>
+                  <span>Jogadores</span>
+                </h2>
+                <span class="text-[10px] font-mono text-slate-400">Seguir</span>
+              </div>
+
+              <div class="relative">
+                <input
+                  v-model="activityUserSearch"
+                  @input="searchActivityUsers(false)"
+                  @keyup.enter="searchActivityUsers(true)"
+                  type="text"
+                  placeholder="Buscar por nome ou @handle..."
+                  class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 focus:border-indigo-500 text-xs text-white placeholder-slate-500 focus:outline-none"
+                />
+              </div>
+
+              <div v-if="isActivitySearchingUsers" class="py-4 text-center text-xs text-slate-400">
+                Buscando jogadores...
+              </div>
+              <div v-else-if="activitySuggestedUsers.length > 0" class="space-y-2.5 max-h-96 overflow-y-auto pr-0.5">
+                <div
+                  v-for="u in activitySuggestedUsers"
+                  :key="'u_' + u.user_id"
+                  class="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-950 border border-slate-800"
+                >
+                  <button
+                    type="button"
+                    @click="openAuthorPublicProfile(u.user_id)"
+                    class="flex items-center gap-2.5 min-w-0 text-left cursor-pointer"
+                  >
+                    <div class="w-8 h-8 rounded-lg overflow-hidden bg-slate-800 border border-slate-700 flex items-center justify-center flex-shrink-0">
+                      <img v-if="u.avatar_url" :src="u.avatar_url" :alt="u.display_name" class="w-full h-full object-cover" loading="lazy" />
+                      <span v-else class="text-xs font-black text-amber-400">{{ (u.display_name || 'J').charAt(0).toUpperCase() }}</span>
+                    </div>
+                    <div class="min-w-0">
+                      <div class="text-xs font-bold text-white truncate">{{ u.display_name || 'Jogador' }}</div>
+                      <div v-if="u.handle" class="text-[10px] font-mono text-slate-400 truncate">@{{ u.handle }}</div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    @click="toggleFollowUser(u.user_id, u.display_name)"
+                    :disabled="Boolean(followBusyMap[u.user_id])"
+                    class="activity-follow-btn"
+                    :class="{ 'is-following': isFollowingUser(u.user_id) }"
+                  >
+                    <span>{{ isFollowingUser(u.user_id) ? 'Seguindo' : 'Seguir' }}</span>
+                  </button>
+                </div>
+              </div>
+              <p v-else class="text-[11px] text-slate-400 text-center py-3">
+                Nenhum outro jogador encontrado ainda.
+              </p>
+            </div>
+
+            <!-- Restaurar Usuários Silenciados -->
+            <div v-if="mutedUserIds.length > 0" class="activity-panel-card p-3.5 flex items-center justify-between gap-2 text-xs">
+              <span class="text-slate-400">{{ mutedUserIds.length }} silenciado(s)</span>
+              <button
+                type="button"
+                @click="unmuteAllActivityUsers"
+                class="text-indigo-400 hover:text-indigo-300 font-bold cursor-pointer"
+              >
+                Restaurar todos
+              </button>
+            </div>
+          </aside>
+        </div>
       </section>
     </main>
 
@@ -10485,6 +11108,24 @@
             </div>
             </div>
           </details>
+
+          <!-- Privacidade do Feed "Atividade" -->
+          <div class="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <strong class="text-xs font-bold text-white block">Compartilhar na Atividade por padrão</strong>
+              <span class="text-[11px] text-slate-400">Publica automaticamente quando você zera, começa a jogar ou adiciona ao backlog (não inclui Coleção).</span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              :aria-checked="editProfileForm.autoShareActivity !== false ? 'true' : 'false'"
+              @click="editProfileForm.autoShareActivity = !(editProfileForm.autoShareActivity !== false)"
+              class="activity-toggle-track"
+              :class="{ 'is-on': editProfileForm.autoShareActivity !== false }"
+            >
+              <span class="activity-toggle-thumb"></span>
+            </button>
+          </div>
 
           <!-- Zona de Perigo separada do rodapé principal -->
           <div class="p-3.5 rounded-2xl bg-red-950/20 border border-red-900/40 flex items-center justify-between gap-3">
@@ -15096,8 +15737,9 @@
   <script src="js/services/igdbService.js?v=1.6.0"></script>
   <script src="js/services/hltbService.js?v=1.3.0"></script>
   <script src="js/services/supabaseService.js?v=1.3.9"></script>
-  <script src="js/services/storageService.js?v=1.4.0"></script>
+  <script src="js/services/feedService.js?v=1.0.0"></script>
+  <script src="js/services/storageService.js?v=1.4.1"></script>
   <script src="js/services/storeImportService.js?v=1.0.1"></script>
-  <script src="js/app.js?v=1.5.20"></script>
+  <script src="js/app.js?v=1.5.21"></script>
 </body>
 </html>

@@ -50,7 +50,8 @@ const DEFAULT_PROFILE = {
   socialSteam: '',
   socialTwitch: '',
   socialDiscord: '',
-  socialYoutube: ''
+  socialYoutube: '',
+  autoShareActivity: true
 };
 
 const DEFAULT_SETTINGS = {

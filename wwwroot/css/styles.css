@@ -3861,6 +3861,255 @@ html.is-dragging-card * {
   background-color: #a855f7;
 }
 
+/* ==========================================================================
+   FEED "ATIVIDADE" (SOCIAL: GLOBAL / SEGUINDO, POSTS 1000 CHARS, NOTA 11)
+   ========================================================================== */
+.activity-layout-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .activity-layout-grid {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+}
+
+.activity-panel-card {
+  background: rgba(18, 20, 28, 0.94);
+  border: 1px solid rgba(51, 65, 85, 0.7);
+  border-radius: 1.5rem;
+}
+
+.activity-post-card {
+  background: rgba(18, 20, 28, 0.94);
+  border: 1px solid rgba(51, 65, 85, 0.65);
+  border-radius: 1.25rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.activity-post-card:hover {
+  border-color: rgba(99, 102, 241, 0.4);
+  box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.65);
+}
+
+.activity-tab-pill {
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(51, 65, 85, 0.75);
+  border-radius: 1rem;
+  padding: 0.25rem;
+}
+
+.activity-tab-btn {
+  color: #94a3b8;
+  transition: all 0.18s ease;
+}
+
+.activity-tab-btn:hover {
+  color: #f8fafc;
+}
+
+.activity-tab-btn.is-active {
+  background: #4f46e5;
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 2px 10px rgba(79, 70, 229, 0.35);
+}
+
+/* Badges de tipo de evento no Feed */
+.activity-event-finished {
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  color: #fcd34d;
+}
+
+.activity-event-playing {
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  color: #6ee7b7;
+}
+
+.activity-event-backlog {
+  background: rgba(99, 102, 241, 0.16);
+  border: 1px solid rgba(99, 102, 241, 0.42);
+  color: #a5b4fc;
+}
+
+/* Card de jogo anexado ao post */
+.activity-game-card {
+  background: rgba(11, 14, 22, 0.9);
+  border: 1px solid rgba(51, 65, 85, 0.65);
+  border-radius: 1rem;
+}
+
+.activity-game-card.is-nota-11 {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.1) 0%, rgba(11, 14, 22, 0.95) 65%);
+}
+
+.activity-game-cover {
+  width: 56px;
+  height: 74px;
+  border-radius: 0.75rem;
+  overflow: hidden;
+  background: #0f172a;
+  border: 1px solid rgba(51, 65, 85, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.activity-attach-cover {
+  width: 36px;
+  height: 48px;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  background: #0f172a;
+  border: 1px solid rgba(51, 65, 85, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Botão de Curtir "Nota 11" (Estrelinha Preta + 11 estilo poster zerado) */
+.nota11-like-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.32rem 0.72rem 0.32rem 0.42rem;
+  border-radius: 0.85rem;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(245, 158, 11, 0.32);
+  color: #cbd5e1;
+  font-size: 0.75rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+  user-select: none;
+}
+
+.nota11-like-btn:hover {
+  border-color: rgba(251, 191, 36, 0.75);
+  background: rgba(245, 158, 11, 0.14);
+  color: #fef3c7;
+}
+
+.nota11-like-btn:active {
+  transform: scale(0.94);
+}
+
+.nota11-like-emblem {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.14rem 0.42rem;
+  border-radius: 0.55rem;
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.82) 0%, rgba(245, 158, 11, 0.78) 55%, rgba(217, 119, 6, 0.78) 100%);
+  color: #0f172a;
+  font-weight: 900;
+  font-size: 0.72rem;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  opacity: 0.78;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.nota11-like-btn:hover .nota11-like-emblem {
+  opacity: 1;
+}
+
+.nota11-like-btn.is-liked {
+  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 50%, #d97706 100%);
+  border-color: rgba(254, 240, 138, 0.85);
+  color: #0f172a;
+  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.38);
+}
+
+.nota11-like-btn.is-liked .nota11-like-emblem {
+  background: rgba(15, 23, 42, 0.14);
+  color: #0f172a;
+  opacity: 1;
+  transform: scale(1.04);
+}
+
+.nota11-like-count {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+/* Botões de Seguir / Seguindo */
+.activity-follow-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.32rem 0.75rem;
+  border-radius: 0.7rem;
+  background: #4f46e5;
+  border: 1px solid rgba(129, 140, 248, 0.55);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  white-space: nowrap;
+}
+
+.activity-follow-btn:hover {
+  background: #6366f1;
+}
+
+.activity-follow-btn.is-following {
+  background: rgba(16, 185, 129, 0.15);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #6ee7b7;
+}
+
+.activity-follow-btn.is-following:hover {
+  background: rgba(244, 63, 94, 0.16);
+  border-color: rgba(244, 63, 94, 0.5);
+  color: #fda4af;
+}
+
+/* Switch de Privacidade da Atividade no Perfil */
+.activity-toggle-track {
+  position: relative;
+  width: 2.75rem;
+  height: 1.55rem;
+  border-radius: 9999px;
+  background: #334155;
+  border: 1px solid rgba(100, 116, 139, 0.55);
+  transition: background 0.2s ease, border-color 0.2s ease;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.activity-toggle-track.is-on {
+  background: #10b981;
+  border-color: rgba(110, 231, 183, 0.65);
+}
+
+.activity-toggle-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 9999px;
+  background: #ffffff;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+  transition: transform 0.2s ease;
+}
+
+.activity-toggle-track.is-on .activity-toggle-thumb {
+  transform: translateX(1.18rem);
+}
+
 
 
 
