@@ -4110,6 +4110,243 @@ html.is-dragging-card * {
   transform: translateX(1.18rem);
 }
 
+/* ==========================================================================
+   LANDING PAGE / LOGIN INICIAL ESTILO ANILIST (OPÇÃO 3 HÍBRIDA)
+   ========================================================================== */
+.landing-hero-surface {
+  position: relative;
+  overflow: hidden;
+  border-radius: 2rem;
+  background:
+    radial-gradient(ellipse 70% 60% at 15% 15%, rgba(79, 70, 229, 0.28) 0%, transparent 62%),
+    radial-gradient(ellipse 55% 55% at 88% 85%, rgba(245, 158, 11, 0.16) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 45% at 55% 0%, rgba(6, 182, 212, 0.12) 0%, transparent 55%),
+    #0d111d;
+  border: 1px solid rgba(99, 102, 241, 0.26);
+  box-shadow: 0 28px 70px -22px rgba(0, 0, 0, 0.85);
+}
+
+.landing-hero-grid-pattern {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px);
+  background-size: 26px 26px;
+  mask-image: radial-gradient(ellipse 80% 75% at 30% 35%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 75% at 30% 35%, #000 35%, transparent 100%);
+  pointer-events: none;
+}
+
+.landing-split-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+  align-items: center;
+}
+
+@media (min-width: 1024px) {
+  .landing-split-grid {
+    grid-template-columns: minmax(0, 1.15fr) minmax(350px, 415px);
+    gap: 2.75rem;
+  }
+}
+
+.landing-auth-card {
+  background: rgba(11, 14, 24, 0.94);
+  border: 1px solid rgba(99, 102, 241, 0.34);
+  border-radius: 1.5rem;
+  box-shadow: 0 24px 55px -16px rgba(0, 0, 0, 0.82), 0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+}
+
+.landing-auth-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 0.9rem;
+  background: rgba(15, 23, 42, 0.95);
+  border: 1px solid rgba(51, 65, 85, 0.8);
+}
+
+.landing-auth-tab {
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.68rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #94a3b8;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  text-align: center;
+}
+
+.landing-auth-tab:hover {
+  color: #ffffff;
+}
+
+.landing-auth-tab.is-active {
+  background: #4f46e5;
+  color: #ffffff;
+  box-shadow: 0 2px 10px rgba(79, 70, 229, 0.4);
+}
+
+.landing-auth-input {
+  width: 100%;
+  padding: 0.72rem 0.95rem;
+  border-radius: 0.85rem;
+  background: #070910;
+  border: 1px solid rgba(51, 65, 85, 0.9);
+  color: #ffffff;
+  font-size: 0.84rem;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.landing-auth-input::placeholder {
+  color: #64748b;
+}
+
+.landing-auth-input:focus {
+  outline: none;
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.18);
+}
+
+.landing-auth-submit {
+  width: 100%;
+  padding: 0.78rem 1rem;
+  border-radius: 0.9rem;
+  background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+  color: #ffffff;
+  font-size: 0.84rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  box-shadow: 0 10px 24px -8px rgba(79, 70, 229, 0.65);
+  transition: transform 0.16s ease, filter 0.18s ease, box-shadow 0.18s ease;
+  cursor: pointer;
+}
+
+.landing-auth-submit:hover:not(:disabled) {
+  filter: brightness(1.08);
+  box-shadow: 0 14px 28px -8px rgba(99, 102, 241, 0.75);
+}
+
+.landing-auth-submit:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.landing-auth-submit:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.landing-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 9999px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(71, 85, 105, 0.55);
+  color: #cbd5e1;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+/* Grade de 4 Pilares Estilo AniList */
+.landing-pillars-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.1rem;
+}
+
+@media (min-width: 768px) {
+  .landing-pillars-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+}
+
+.landing-pillar-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1.4rem;
+  border-radius: 1.35rem;
+  background: rgba(16, 19, 29, 0.92);
+  border: 1px solid rgba(51, 65, 85, 0.65);
+  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.landing-pillar-card:hover {
+  border-color: rgba(99, 102, 241, 0.45);
+  transform: translateY(-2px);
+  box-shadow: 0 14px 32px -14px rgba(0, 0, 0, 0.7);
+}
+
+.landing-pillar-icon {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.landing-pillar-icon.is-amber {
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.38);
+  color: #fbbf24;
+}
+
+.landing-pillar-icon.is-indigo {
+  background: rgba(99, 102, 241, 0.15);
+  border: 1px solid rgba(99, 102, 241, 0.4);
+  color: #818cf8;
+}
+
+.landing-pillar-icon.is-cyan {
+  background: rgba(6, 182, 212, 0.14);
+  border: 1px solid rgba(6, 182, 212, 0.38);
+  color: #22d3ee;
+}
+
+.landing-pillar-icon.is-purple {
+  background: rgba(168, 85, 247, 0.15);
+  border: 1px solid rgba(168, 85, 247, 0.4);
+  color: #c084fc;
+}
+
+/* Header Limpo para Visitante (Botão Criar Conta em Destaque) */
+.guest-cta-btn {
+  padding: 0.45rem 0.85rem;
+  border-radius: 0.8rem;
+  background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 800;
+  box-shadow: 0 6px 18px -6px rgba(79, 70, 229, 0.7);
+  transition: filter 0.18s ease, transform 0.15s ease;
+  cursor: pointer;
+}
+
+@media (min-width: 640px) {
+  .guest-cta-btn {
+    padding: 0.5rem 1rem;
+    font-size: 0.8rem;
+  }
+}
+
+.guest-cta-btn:hover {
+  filter: brightness(1.08);
+}
+
+.guest-cta-btn:active {
+  transform: scale(0.96);
+}
+
 
 
 

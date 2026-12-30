@@ -317,6 +317,8 @@ function initApp() {
       // Estado de Nuvem, Autenticação e Sincronização Supabase (GitHub Pages + Nuvem)
       const isCloudModalOpen = ref(false);
       const cloudModalTab = ref('login'); // 'login' | 'register' | 'forgot' | 'reset_password' | 'account' | 'config'
+      const landingAuthTab = ref('login'); // 'login' | 'register' | 'forgot'
+      const hasEnteredLocalGuestMode = ref(false);
       const cloudUser = ref(null);
       const isCloudLoading = ref(false);
       const isCloudSyncing = ref(false);
@@ -9551,7 +9553,49 @@ Headset / Áudio: `;
 
       const continueWithoutLogin = () => {
         isCloudModalOpen.value = false;
+        hasEnteredLocalGuestMode.value = true;
         showToast('Continuando sem login. Seus jogos permanecem salvos no navegador!', 'info');
+      };
+
+      const isGuestHeaderMode = computed(() => {
+        return !cloudUser.value
+          && !isPublicViewMode.value
+          && !hasEnteredLocalGuestMode.value
+          && (!games.value || games.value.length === 0)
+          && (!collectionGames.value || collectionGames.value.length === 0);
+      });
+
+      const isLandingScreen = computed(() => {
+        return isGuestHeaderMode.value && activePage.value === 'library';
+      });
+
+      const setLandingAuthTab = (tab) => {
+        landingAuthTab.value = tab;
+        cloudErrorMessage.value = '';
+        cloudSuccessMessage.value = '';
+      };
+
+      const focusLandingAuth = (tab = 'login') => {
+        setLandingAuthTab(tab);
+        if (activePage.value !== 'library') {
+          activePage.value = 'library';
+        }
+        nextTick(() => {
+          const el = document.getElementById('landing-auth-card');
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            const emailInput = el.querySelector('input[type="email"]');
+            if (emailInput) emailInput.focus();
+          }
+          refreshLucideIcons();
+        });
+      };
+
+      const enterLocalGuestMode = () => {
+        hasEnteredLocalGuestMode.value = true;
+        activePage.value = 'library';
+        showToast('Modo local ativado! Você pode entrar ou criar sua conta na nuvem a qualquer momento.', 'info');
+        nextTick(() => refreshLucideIcons());
       };
 
       // -----------------------------------------------------------------------
@@ -10638,6 +10682,13 @@ Headset / Áudio: `;
         // Nuvem & Supabase (Autenticação, Sincronização e Recuperação)
         isCloudModalOpen,
         cloudModalTab,
+        landingAuthTab,
+        hasEnteredLocalGuestMode,
+        isGuestHeaderMode,
+        isLandingScreen,
+        setLandingAuthTab,
+        focusLandingAuth,
+        enterLocalGuestMode,
         cloudUser,
         isCloudLoading,
         isCloudSyncing,

@@ -41,7 +41,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='25' fill='%2312141c'/><rect x='3' y='3' width='94' height='94' rx='22' fill='none' stroke='%23f59e0b' stroke-width='6'/><text x='50%' y='69%' font-family='system-ui, -apple-system, sans-serif' font-weight='900' font-size='56' fill='%23f59e0b' text-anchor='middle'>11</text></svg>">
 
   <!-- Estilos Customizados & Modo Mobile Adaptativo -->
-  <link rel="stylesheet" href="css/styles.css?v=1.4.6">
+  <link rel="stylesheet" href="css/styles.css?v=1.4.7">
   <link rel="stylesheet" href="css/mobile.css?v=1.0.2">
 </head>
 <body class="bg-[#090a0f] text-slate-200 min-h-screen antialiased selection:bg-purple-600 selection:text-white">
@@ -129,11 +129,11 @@
             </button>
 
             <!-- Divisor Vertical Sutil -->
-            <div class="hidden md:block h-7 w-px bg-slate-800"></div>
+            <div v-if="!isGuestHeaderMode" class="hidden md:block h-7 w-px bg-slate-800"></div>
 
             <!-- Perfil do Jogador (Ponto único de acesso ao Perfil no Desktop) -->
             <button 
-              v-if="!isMobileMode"
+              v-if="!isMobileMode && !isGuestHeaderMode"
               @click="setActivePage('profile')" 
               title="Ver Página de Perfil do Jogador"
               class="flex items-center gap-2 p-1 sm:p-1.5 sm:pr-2.5 rounded-2xl bg-slate-900/90 hover:bg-slate-850 text-white border border-slate-800 hover:border-slate-700 transition-all shadow-sm group select-none flex-shrink-0 cursor-pointer"
@@ -156,7 +156,7 @@
           </div>
 
           <!-- Bloco Centro: Navegação Principal entre Telas (Desktop; Mobile na barra inferior) -->
-          <nav v-if="!isMobileMode" class="hidden md:flex items-center gap-1 bg-slate-900/90 p-1 rounded-2xl border border-slate-800/80 flex-shrink-0" aria-label="Navegação principal">
+          <nav v-if="!isMobileMode && !isGuestHeaderMode" class="hidden md:flex items-center gap-1 bg-slate-900/90 p-1 rounded-2xl border border-slate-800/80 flex-shrink-0" aria-label="Navegação principal">
             <button 
               @click="setActivePage('library')"
               :class="activePage === 'library' ? 'bg-indigo-600 text-white shadow-sm font-semibold' : 'text-slate-400 hover:text-white hover:bg-slate-800/60 font-medium'"
@@ -189,8 +189,35 @@
             </button>
           </nav>
 
-          <!-- Bloco Direita: Ações Principais -->
-          <div class="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+          <!-- Bloco Direita (Modo Visitante Limpo estilo AniList) -->
+          <div v-if="isGuestHeaderMode" class="flex items-center gap-1.5 sm:gap-3 flex-shrink-0">
+            <button
+              type="button"
+              @click="setActivePage(activePage === 'activity' ? 'library' : 'activity')"
+              :class="activePage === 'activity' ? 'bg-slate-800 text-white border-indigo-500/60' : 'text-slate-300 hover:text-white border-transparent hover:bg-slate-800/60'"
+              class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap"
+            >
+              <svg class="w-4 h-4 text-indigo-400 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              <span>Atividade</span>
+            </button>
+            <button
+              type="button"
+              @click="focusLandingAuth('login')"
+              class="hidden sm:inline-flex px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-200 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              Entrar
+            </button>
+            <button
+              type="button"
+              @click="focusLandingAuth('register')"
+              class="guest-cta-btn whitespace-nowrap"
+            >
+              Criar Conta
+            </button>
+          </div>
+
+          <!-- Bloco Direita: Ações Principais (Usuário Logado / Biblioteca Ativa) -->
+          <div v-else class="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
             
             <!-- Indicador de Salvamento em Tempo Real (lg+) -->
             <div 
@@ -387,28 +414,348 @@
         </section>
 
         <!-- ==================================================================
-             TELA INICIAL: COMEÇAR DO ZERO (PADRÃO NA PRIMEIRA EXECUÇÃO / LISTA VAZIA)
+             TELA INICIAL 1: LANDING + LOGIN EMBUTIDO ESTILO ANILIST (VISITANTE)
              ================================================================== -->
-        <section v-else-if="games.length === 0 && collectionGames.length === 0 && !isPublicViewMode" class="py-6 sm:py-12 max-w-5xl mx-auto space-y-10 animate-in fade-in duration-200">
-        
-        <!-- Hero Boas-vindas -->
-        <div class="text-center space-y-3">
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-slate-400 text-xs font-semibold tracking-wide uppercase">
-            <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
-            <span>Game Tracker • Vencer o Backlog</span>
+        <section v-else-if="isLandingScreen" class="py-4 sm:py-8 max-w-6xl mx-auto space-y-10 animate-in fade-in duration-200">
+
+          <!-- HERO SPLIT-SCREEN: PROPOSTA DE VALOR + CARD DE LOGIN/CADASTRO -->
+          <div class="landing-hero-surface p-5 sm:p-10 lg:p-12">
+            <div class="landing-hero-grid-pattern"></div>
+
+            <div class="relative z-10 landing-split-grid">
+              <!-- Esquerda: Mensagem Editorial + Destaques -->
+              <div class="space-y-6">
+                <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200">
+                  <span class="badge-nota-11 px-1.5 py-0.5 rounded-md text-[10px]">★ 11</span>
+                  <span>Game Tracker Social • Nuvem & Comunidade</span>
+                </div>
+
+                <div class="space-y-3">
+                  <h1 class="font-heading font-black text-3xl sm:text-5xl text-white tracking-tight leading-tight">
+                    A plataforma definitiva para acompanhar <span class="text-amber-400">seus jogos.</span>
+                  </h1>
+                  <p class="text-slate-300 text-sm sm:text-base max-w-xl leading-relaxed">
+                    Organize o que você está jogando, vença o backlog, avalie suas obras-primas com <strong class="text-amber-300">Nota 11</strong>, compartilhe conquistas na <strong class="text-white">Atividade</strong> e gere sua Retrospectiva anual.
+                  </p>
+                </div>
+
+                <!-- Chips de Recursos -->
+                <div class="flex flex-wrap gap-2">
+                  <span class="landing-chip">
+                    <span class="text-amber-400">★</span>
+                    <span>Notas de 1 a 11 & Platinas</span>
+                  </span>
+                  <span class="landing-chip">
+                    <span class="text-indigo-400">⚡</span>
+                    <span>Atividade & Seguidores</span>
+                  </span>
+                  <span class="landing-chip">
+                    <span class="text-cyan-400">☁</span>
+                    <span>Sincronização PC & Mobile</span>
+                  </span>
+                  <span class="landing-chip">
+                    <span class="text-purple-400">✨</span>
+                    <span>Retrospectiva Stories</span>
+                  </span>
+                </div>
+
+                <!-- Atalho para explorar a Atividade da comunidade -->
+                <div class="pt-1 flex items-center gap-3 flex-wrap">
+                  <button
+                    type="button"
+                    @click="setActivePage('activity')"
+                    class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 hover:text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-all cursor-pointer"
+                  >
+                    <svg class="w-4 h-4 text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                    <span>Explorar Atividade da Comunidade</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Direita: Card de Login / Criar Conta Embutido -->
+              <div id="landing-auth-card" class="landing-auth-card p-5 sm:p-7 space-y-5">
+                <!-- Abas Entrar / Criar Conta -->
+                <div v-if="landingAuthTab !== 'forgot'" class="landing-auth-tabs">
+                  <button
+                    type="button"
+                    @click="setLandingAuthTab('login')"
+                    class="landing-auth-tab"
+                    :class="{ 'is-active': landingAuthTab === 'login' }"
+                  >
+                    Entrar
+                  </button>
+                  <button
+                    type="button"
+                    @click="setLandingAuthTab('register')"
+                    class="landing-auth-tab"
+                    :class="{ 'is-active': landingAuthTab === 'register' }"
+                  >
+                    Criar Conta
+                  </button>
+                </div>
+
+                <div v-else class="flex items-center justify-between gap-2">
+                  <h2 class="font-heading font-extrabold text-base text-white">Recuperar Senha</h2>
+                  <button
+                    type="button"
+                    @click="setLandingAuthTab('login')"
+                    class="text-xs font-semibold text-indigo-400 hover:text-indigo-300 cursor-pointer"
+                  >
+                    ← Voltar
+                  </button>
+                </div>
+
+                <!-- Alertas de Erro / Sucesso da Autenticação -->
+                <div v-if="cloudErrorMessage" class="store-alert-error p-3 rounded-xl text-xs font-semibold">
+                  {{ cloudErrorMessage }}
+                </div>
+                <div v-if="cloudSuccessMessage" class="store-alert-success p-3 rounded-xl text-xs font-semibold">
+                  {{ cloudSuccessMessage }}
+                </div>
+
+                <!-- FORMULÁRIO 1: ENTRAR -->
+                <form v-if="landingAuthTab === 'login'" @submit.prevent="loginCloudUser" class="space-y-3.5">
+                  <div class="space-y-1.5">
+                    <label for="landing-login-email" class="text-xs font-bold text-slate-300 block">E-mail</label>
+                    <input
+                      id="landing-login-email"
+                      v-model="cloudAuthForm.email"
+                      type="email"
+                      required
+                      autocomplete="email"
+                      placeholder="voce@exemplo.com"
+                      class="landing-auth-input"
+                    />
+                  </div>
+
+                  <div class="space-y-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                      <label for="landing-login-pass" class="text-xs font-bold text-slate-300">Senha</label>
+                      <button
+                        type="button"
+                        @click="setLandingAuthTab('forgot')"
+                        class="text-[11px] font-semibold text-indigo-400 hover:text-indigo-300 cursor-pointer"
+                      >
+                        Esqueci minha senha
+                      </button>
+                    </div>
+                    <div class="relative">
+                      <input
+                        id="landing-login-pass"
+                        v-model="cloudAuthForm.password"
+                        :type="cloudAuthForm.showPassword ? 'text' : 'password'"
+                        required
+                        autocomplete="current-password"
+                        placeholder="Sua senha"
+                        class="landing-auth-input pr-10"
+                      />
+                      <button
+                        type="button"
+                        @click="cloudAuthForm.showPassword = !cloudAuthForm.showPassword"
+                        class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-white cursor-pointer"
+                        :title="cloudAuthForm.showPassword ? 'Ocultar senha' : 'Mostrar senha'"
+                      >
+                        <svg v-if="cloudAuthForm.showPassword" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                        <svg v-else class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                      </button>
+                    </div>
+                  </div>
+
+                  <button type="submit" :disabled="isCloudLoading" class="landing-auth-submit">
+                    <svg v-if="isCloudLoading" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
+                    <span>{{ isCloudLoading ? 'Entrando...' : 'Entrar no Nota 11' }}</span>
+                  </button>
+                </form>
+
+                <!-- FORMULÁRIO 2: CRIAR CONTA -->
+                <form v-else-if="landingAuthTab === 'register'" @submit.prevent="registerCloudUser" class="space-y-3.5">
+                  <div class="space-y-1.5">
+                    <label for="landing-reg-email" class="text-xs font-bold text-slate-300 block">E-mail</label>
+                    <input
+                      id="landing-reg-email"
+                      v-model="cloudAuthForm.email"
+                      type="email"
+                      required
+                      autocomplete="email"
+                      placeholder="voce@exemplo.com"
+                      class="landing-auth-input"
+                    />
+                  </div>
+
+                  <div class="space-y-1.5">
+                    <label for="landing-reg-pass" class="text-xs font-bold text-slate-300 block">Senha (mínimo 6 caracteres)</label>
+                    <input
+                      id="landing-reg-pass"
+                      v-model="cloudAuthForm.password"
+                      :type="cloudAuthForm.showPassword ? 'text' : 'password'"
+                      required
+                      minlength="6"
+                      autocomplete="new-password"
+                      placeholder="Crie uma senha segura"
+                      class="landing-auth-input"
+                    />
+                  </div>
+
+                  <div class="space-y-1.5">
+                    <label for="landing-reg-pass2" class="text-xs font-bold text-slate-300 block">Confirmar Senha</label>
+                    <input
+                      id="landing-reg-pass2"
+                      v-model="cloudAuthForm.confirmPassword"
+                      :type="cloudAuthForm.showPassword ? 'text' : 'password'"
+                      required
+                      minlength="6"
+                      autocomplete="new-password"
+                      placeholder="Repita a senha"
+                      class="landing-auth-input"
+                    />
+                  </div>
+
+                  <button type="submit" :disabled="isCloudLoading" class="landing-auth-submit">
+                    <svg v-if="isCloudLoading" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
+                    <span>{{ isCloudLoading ? 'Criando conta...' : 'Criar Conta Grátis' }}</span>
+                  </button>
+                </form>
+
+                <!-- FORMULÁRIO 3: RECUPERAR SENHA -->
+                <form v-else @submit.prevent="requestPasswordReset" class="space-y-3.5">
+                  <p class="text-xs text-slate-400 leading-relaxed">
+                    Informe o e-mail da sua conta para receber um link seguro de redefinição de senha.
+                  </p>
+                  <div class="space-y-1.5">
+                    <label for="landing-forgot-email" class="text-xs font-bold text-slate-300 block">E-mail cadastrado</label>
+                    <input
+                      id="landing-forgot-email"
+                      v-model="cloudAuthForm.email"
+                      type="email"
+                      required
+                      autocomplete="email"
+                      placeholder="voce@exemplo.com"
+                      class="landing-auth-input"
+                    />
+                  </div>
+                  <button type="submit" :disabled="isCloudLoading" class="landing-auth-submit">
+                    <svg v-if="isCloudLoading" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
+                    <span>{{ isCloudLoading ? 'Enviando...' : 'Enviar Link de Recuperação' }}</span>
+                  </button>
+                </form>
+
+                <!-- Link Discreto para Testar Sem Conta -->
+                <div class="pt-3 border-t border-slate-800/80 text-center space-y-1.5">
+                  <p class="text-[11px] text-slate-400">
+                    Prefere conhecer antes de criar conta?
+                  </p>
+                  <div class="flex items-center justify-center gap-3 text-[11px]">
+                    <button
+                      type="button"
+                      @click="enterLocalGuestMode"
+                      class="text-slate-300 hover:text-white underline font-semibold cursor-pointer"
+                    >
+                      Continuar sem conta (local)
+                    </button>
+                    <span class="text-slate-600">•</span>
+                    <button
+                      type="button"
+                      @click="restoreSampleData"
+                      class="text-amber-300 hover:text-amber-200 underline font-semibold cursor-pointer"
+                    >
+                      Testar com exemplos
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
-          <h1 class="font-heading font-extrabold text-3xl sm:text-4xl text-white tracking-tight leading-tight">
-            O Tracker que te ajuda a <span class="text-amber-400">Zerar Mais Jogos</span>
+
+          <!-- 4 PILARES DO NOTA 11 (GRADE 2x2 ESTILO ANILIST) -->
+          <div class="space-y-4">
+            <div class="text-center space-y-1">
+              <h2 class="font-heading font-extrabold text-xl sm:text-2xl text-white tracking-tight">
+                Tudo o que você precisa para sua jornada gamer
+              </h2>
+              <p class="text-xs sm:text-sm text-slate-400">
+                Sincronizado na nuvem, feito para quem leva o backlog e as obras-primas a sério.
+              </p>
+            </div>
+
+            <div class="landing-pillars-grid">
+              <!-- Pilar 1: Biblioteca & Nota 11 -->
+              <div class="landing-pillar-card">
+                <div class="landing-pillar-icon is-amber">
+                  <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                </div>
+                <div class="space-y-1 min-w-0">
+                  <h3 class="font-heading font-extrabold text-base text-white">Biblioteca &amp; Obras-Primas Nota 11</h3>
+                  <p class="text-xs text-slate-400 leading-relaxed">
+                    Organize <strong>Jogando Agora</strong>, <strong>Backlog</strong> e <strong>Zerados</strong> por ano, com tempo exato (<span class="font-mono text-slate-300">xx:xx:xx</span>), platinas, capas da IGDB e destaque dourado para seus jogos Nota 11.
+                  </p>
+                </div>
+              </div>
+
+              <!-- Pilar 2: Atividade Social -->
+              <div class="landing-pillar-card">
+                <div class="landing-pillar-icon is-indigo">
+                  <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                </div>
+                <div class="space-y-1 min-w-0">
+                  <h3 class="font-heading font-extrabold text-base text-white">Feed de Atividade Social</h3>
+                  <p class="text-xs text-slate-400 leading-relaxed">
+                    Siga outros jogadores, acompanhe o que estão zerando ou começando em <strong>Global</strong> e <strong>Seguindo</strong>, escreva posts de até 1000 caracteres vinculados a jogos e curta com a estrela Nota 11.
+                  </p>
+                </div>
+              </div>
+
+              <!-- Pilar 3: Estatísticas & Retrospectiva -->
+              <div class="landing-pillar-card">
+                <div class="landing-pillar-icon is-cyan">
+                  <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                </div>
+                <div class="space-y-1 min-w-0">
+                  <h3 class="font-heading font-extrabold text-base text-white">Estatísticas &amp; Retrospectiva Anual</h3>
+                  <p class="text-xs text-slate-400 leading-relaxed">
+                    Veja gráficos de notas, plataformas, evolução anual, estimativas de conclusão com <strong>HowLongToBeat</strong> e gere sua <strong>Retrospectiva</strong> pronta para Instagram Stories.
+                  </p>
+                </div>
+              </div>
+
+              <!-- Pilar 4: Coleção & Roleta -->
+              <div class="landing-pillar-card">
+                <div class="landing-pillar-icon is-purple">
+                  <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M16 8h.01"/><path d="M8 8h.01"/><path d="M8 16h.01"/><path d="M16 16h.01"/><path d="M12 12h.01"/></svg>
+                </div>
+                <div class="space-y-1 min-w-0">
+                  <h3 class="font-heading font-extrabold text-base text-white">Coleção &amp; Roleta de Jogos</h3>
+                  <p class="text-xs text-slate-400 leading-relaxed">
+                    Importe sua biblioteca da <strong>Steam, SteamDB, GOG ou Epic</strong> sem precisar de API Key, visualize tudo em grade ou lista e gire a <strong>Roleta</strong> quando estiver em dúvida do que jogar.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================================================================
+             TELA INICIAL 2: PRIMEIROS PASSOS (CONTA RECÉM-CRIADA OU MODO LOCAL)
+             ================================================================== -->
+        <section v-else-if="games.length === 0 && collectionGames.length === 0 && !isPublicViewMode" class="py-6 sm:py-10 max-w-5xl mx-auto space-y-8 animate-in fade-in duration-200">
+        
+        <!-- Hero Primeiros Passos -->
+        <div class="text-center space-y-3">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-slate-300 text-xs font-semibold">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span>{{ cloudUser ? ('Conta conectada • ' + (userProfile.name || cloudUser.email)) : 'Modo Local Ativo' }}</span>
+          </div>
+          <h1 class="font-heading font-extrabold text-2xl sm:text-4xl text-white tracking-tight leading-tight">
+            Sua biblioteca está pronta para <span class="text-amber-400">começar!</span>
           </h1>
           <p class="text-slate-400 text-xs sm:text-sm max-w-xl mx-auto leading-relaxed">
-            Organize seu foco, gerencie prioridades do que está jogando, estime tempos com HowLongToBeat e registre cada vitória na sua biblioteca pessoal.
+            Cadastre seu primeiro jogo, importe sua coleção da Steam/GOG ou suba sua planilha CSV para começar a acompanhar seu progresso.
           </p>
         </div>
 
-        <!-- 3 Opções de Início -->
+        <!-- 3 Opções de Início Rápido -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
           
-          <!-- Opção 1: Começar do Zero (Adicionar Primeiro Jogo) -->
+          <!-- Opção 1: Cadastrar Primeiro Jogo -->
           <div class="bg-[#12141c] p-6 rounded-2xl border border-slate-800 hover:border-slate-700 shadow-sm flex flex-col justify-between space-y-6 transition-all group">
             <div class="space-y-2">
               <div class="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
@@ -422,14 +769,14 @@
             <div class="space-y-2 pt-2">
               <button 
                 @click="openAddGame('Jogando')" 
-                class="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition-all active:scale-95"
+                class="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition-all active:scale-95 cursor-pointer"
               >
                 <i data-lucide="play" class="w-3.5 h-3.5"></i>
                 <span>Adicionar "Jogando Agora"</span>
               </button>
               <button 
                 @click="openAddGame('Zerado')" 
-                class="w-full flex items-center justify-center gap-2 py-2 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs border border-slate-700 transition-all active:scale-95"
+                class="w-full flex items-center justify-center gap-2 py-2 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs border border-slate-700 transition-all active:scale-95 cursor-pointer"
               >
                 <i data-lucide="award" class="w-3.5 h-3.5 text-emerald-400"></i>
                 <span>Adicionar "Já Zerado"</span>
@@ -437,22 +784,27 @@
             </div>
           </div>
 
-          <!-- Opção 2: Importar CSV Existente -->
+          <!-- Opção 2: Importar Steam / GOG / CSV -->
           <div class="bg-[#12141c] p-6 rounded-2xl border border-slate-800 hover:border-slate-700 shadow-sm flex flex-col justify-between space-y-6 transition-all group">
             <div class="space-y-2">
               <div class="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
-                <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+                <i data-lucide="cloud-download" class="w-5 h-5"></i>
               </div>
-              <h2 class="font-heading font-bold text-lg text-white">Importar CSV</h2>
+              <h2 class="font-heading font-bold text-lg text-white">Importar Biblioteca</h2>
               <p class="text-xs text-slate-400 leading-relaxed">
-                Importe sua planilha existente no formato padrão com 8 colunas e tempo em <strong class="text-cyan-300 font-mono">xx:xx:xx</strong>.
+                Traga sua coleção da <strong>Steam, GOG ou Epic</strong>, ou importe sua planilha CSV existente.
               </p>
-              <div class="p-2 rounded-lg bg-slate-900/80 border border-slate-800 text-[10px] text-cyan-300 font-mono truncate" title="Jogos Zerados,Plataforma,Gênero,Data,Ano,Tempo de Jogo,Nota,Condição de Zerar">
-                Jogos Zerados,Plataforma,Gênero,Data,Ano,Tempo de Jogo,Nota,Condição de Zerar
-              </div>
             </div>
-            <div>
-              <label class="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 font-semibold text-xs cursor-pointer transition-all active:scale-95">
+            <div class="space-y-2 pt-2">
+              <button
+                type="button"
+                @click="setHeroTab('collection'); openCollectionImportModal()"
+                class="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl store-btn-cyan font-semibold text-xs transition-all active:scale-95 cursor-pointer"
+              >
+                <i data-lucide="library" class="w-4 h-4"></i>
+                <span>Importar Steam / GOG / Epic</span>
+              </button>
+              <label class="w-full flex items-center justify-center gap-2 py-2 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 font-semibold text-xs cursor-pointer transition-all active:scale-95">
                 <i data-lucide="upload" class="w-4 h-4"></i>
                 <span>Carregar Arquivo CSV</span>
                 <input type="file" accept=".csv,text/csv" class="hidden" @change="handleCsvUpload" />
@@ -460,21 +812,29 @@
             </div>
           </div>
 
-          <!-- Opção 3: Carregar Dados de Demonstração -->
+          <!-- Opção 3: Carregar Exemplos ou Ver Atividade -->
           <div class="bg-[#12141c] p-6 rounded-2xl border border-slate-800 hover:border-slate-700 shadow-sm flex flex-col justify-between space-y-6 transition-all group">
             <div class="space-y-2">
               <div class="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
-                <i data-lucide="layers" class="w-5 h-5"></i>
+                <i data-lucide="sparkles" class="w-5 h-5"></i>
               </div>
-              <h2 class="font-heading font-bold text-lg text-white">Carregar Exemplos</h2>
+              <h2 class="font-heading font-bold text-lg text-white">Explorar Agora</h2>
               <p class="text-xs text-slate-400 leading-relaxed">
-                Preencha com uma coleção de exemplo para testar todas as telas, gráficos e filtros.
+                Veja o que outros jogadores estão zerando ou carregue uma lista de demonstração para testar os gráficos.
               </p>
             </div>
-            <div>
+            <div class="space-y-2 pt-2">
+              <button
+                type="button"
+                @click="setActivePage('activity')"
+                class="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700 font-semibold text-xs transition-all active:scale-95 cursor-pointer"
+              >
+                <i data-lucide="activity" class="w-4 h-4"></i>
+                <span>Ver Feed de Atividade</span>
+              </button>
               <button 
                 @click="restoreSampleData" 
-                class="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 font-semibold text-xs transition-all active:scale-95"
+                class="w-full flex items-center justify-center gap-2 py-2 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 font-semibold text-xs transition-all active:scale-95 cursor-pointer"
               >
                 <i data-lucide="download" class="w-4 h-4"></i>
                 <span>Carregar Exemplos</span>
@@ -483,30 +843,6 @@
           </div>
 
         </div>
-
-        <!-- Recursos em Destaque -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-          <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800 text-center space-y-0.5">
-            <strong class="text-amber-400 text-xs font-semibold block">★ Nota 11 & Platinas</strong>
-            <span class="text-[11px] text-slate-400 block">Destaque de obras-primas</span>
-          </div>
-
-          <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800 text-center space-y-0.5">
-            <strong class="text-indigo-300 text-xs font-semibold block">Tempo xx:xx:xx</strong>
-            <span class="text-[11px] text-slate-400 block">Horas e minutos precisos</span>
-          </div>
-
-          <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800 text-center space-y-0.5">
-            <strong class="text-cyan-300 text-xs font-semibold block">Capas IGDB & Busca</strong>
-            <span class="text-[11px] text-slate-400 block">Pesquisa rápida de capas</span>
-          </div>
-
-          <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800 text-center space-y-0.5">
-            <strong class="text-emerald-300 text-xs font-semibold block">100% Local & Privado</strong>
-            <span class="text-[11px] text-slate-400 block">Salvo no seu navegador</span>
-          </div>
-        </div>
-
       </section>
 
       <!-- ==================================================================
@@ -15630,7 +15966,7 @@
     <!-- ====================================================================
          BARRA DE NAVEGAÇÃO INFERIOR MOBILE ERGONÔMICA (5 ITENS, >= 48px)
          ==================================================================== -->
-    <nav v-if="isMobileMode" class="mobile-bottom-nav flex items-center justify-around gap-1 select-none" aria-label="Navegação principal mobile">
+    <nav v-if="isMobileMode && !isGuestHeaderMode" class="mobile-bottom-nav flex items-center justify-around gap-1 select-none" aria-label="Navegação principal mobile">
       <!-- 1. Biblioteca -->
       <button 
         type="button"
@@ -15740,6 +16076,6 @@
   <script src="js/services/feedService.js?v=1.0.0"></script>
   <script src="js/services/storageService.js?v=1.4.2"></script>
   <script src="js/services/storeImportService.js?v=1.0.1"></script>
-  <script src="js/app.js?v=1.5.21"></script>
+  <script src="js/app.js?v=1.5.22"></script>
 </body>
 </html>
