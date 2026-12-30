@@ -17,6 +17,24 @@
     return window.SupabaseService.getClient();
   }
 
+  async function requireAuthenticatedUserId(client, fallbackUserId = null) {
+    if (!client) throw new Error('Supabase não conectado.');
+    const { data } = await client.auth.getSession();
+    const session = data && data.session ? data.session : null;
+    if (!session || !session.access_token || !session.user || !session.user.id) {
+      throw new Error('Sessão não autenticada. Confirme o e-mail da sua conta (se acabou de criar) e faça login novamente.');
+    }
+    return session.user.id || fallbackUserId;
+  }
+
+  function formatFeedWriteError(error, fallbackMsg) {
+    const msg = String((error && error.message) || '');
+    if (msg.toLowerCase().includes('row-level security')) {
+      return 'Sessão não confirmada ou expirada. Confirme o e-mail da sua conta e faça login novamente.';
+    }
+    return msg || fallbackMsg;
+  }
+
   function isSchemaMissingError(err) {
     if (!err) return false;
     const code = String(err.code || '').toUpperCase();
@@ -253,26 +271,27 @@
     static async setFollow(followerId, targetUserId, shouldFollow) {
       const client = getClient();
       if (!client) throw new Error('Supabase não conectado.');
-      if (!followerId || !targetUserId) throw new Error('Usuário inválido.');
-      if (followerId === targetUserId) throw new Error('Você não pode seguir a si mesmo.');
+      const authUid = await requireAuthenticatedUserId(client, followerId);
+      if (!authUid || !targetUserId) throw new Error('Usuário inválido.');
+      if (authUid === targetUserId) throw new Error('Você não pode seguir a si mesmo.');
 
       if (shouldFollow) {
         const { error } = await client
           .from('user_follows')
-          .upsert({ follower_id: followerId, following_id: targetUserId }, { onConflict: 'follower_id,following_id' });
+          .upsert({ follower_id: authUid, following_id: targetUserId }, { onConflict: 'follower_id,following_id' });
         if (error) {
           if (isSchemaMissingError(error)) throw Object.assign(new Error('Tabelas do Feed ainda não criadas no Supabase.'), { schemaMissing: true });
-          throw new Error(error.message || 'Falha ao seguir usuário.');
+          throw new Error(formatFeedWriteError(error, 'Falha ao seguir usuário.'));
         }
       } else {
         const { error } = await client
           .from('user_follows')
           .delete()
-          .eq('follower_id', followerId)
+          .eq('follower_id', authUid)
           .eq('following_id', targetUserId);
         if (error) {
           if (isSchemaMissingError(error)) throw Object.assign(new Error('Tabelas do Feed ainda não criadas no Supabase.'), { schemaMissing: true });
-          throw new Error(error.message || 'Falha ao deixar de seguir.');
+          throw new Error(formatFeedWriteError(error, 'Falha ao deixar de seguir.'));
         }
       }
 
@@ -434,7 +453,7 @@
     static async createPost({ userId, type = 'post', content = '', game = null }) {
       const client = getClient();
       if (!client) throw new Error('Supabase não conectado.');
-      if (!userId) throw new Error('Faça login na nuvem para publicar na Atividade.');
+      const authUid = await requireAuthenticatedUserId(client, userId);
 
       const validTypes = ['post', 'finished', 'playing', 'backlog'];
       const cleanType = validTypes.includes(type) ? type : 'post';
@@ -448,7 +467,7 @@
       const { data, error } = await client
         .from('feed_posts')
         .insert({
-          user_id: userId,
+          user_id: authUid,
           type: cleanType,
           content: cleanContent,
           game_meta: gameMeta
@@ -460,7 +479,7 @@
         if (isSchemaMissingError(error)) {
           throw Object.assign(new Error('As tabelas do Feed ainda não foram criadas no Supabase.'), { schemaMissing: true });
         }
-        throw new Error(error.message || 'Falha ao publicar post.');
+        throw new Error(formatFeedWriteError(error, 'Falha ao publicar post.'));
       }
 
       return data;
@@ -472,16 +491,17 @@
     static async deletePost(postId, userId) {
       const client = getClient();
       if (!client) throw new Error('Supabase não conectado.');
-      if (!postId || !userId) throw new Error('Post inválido.');
+      const authUid = await requireAuthenticatedUserId(client, userId);
+      if (!postId || !authUid) throw new Error('Post inválido.');
 
       const { error } = await client
         .from('feed_posts')
         .delete()
         .eq('id', postId)
-        .eq('user_id', userId);
+        .eq('user_id', authUid);
 
       if (error) {
-        throw new Error(error.message || 'Não foi possível apagar o post.');
+        throw new Error(formatFeedWriteError(error, 'Não foi possível apagar o post.'));
       }
       return { success: true };
     }
@@ -492,26 +512,27 @@
     static async setLike(postId, userId, shouldLike) {
       const client = getClient();
       if (!client) throw new Error('Supabase não conectado.');
-      if (!postId || !userId) throw new Error('Faça login na nuvem para dar Nota 11!');
+      const authUid = await requireAuthenticatedUserId(client, userId);
+      if (!postId || !authUid) throw new Error('Faça login na nuvem para dar Nota 11!');
 
       if (shouldLike) {
         const { error } = await client
           .from('feed_likes')
-          .upsert({ post_id: postId, user_id: userId }, { onConflict: 'post_id,user_id' });
+          .upsert({ post_id: postId, user_id: authUid }, { onConflict: 'post_id,user_id' });
         if (error) {
           if (isSchemaMissingError(error)) {
             throw Object.assign(new Error('Tabela feed_likes ainda não criada no Supabase.'), { schemaMissing: true });
           }
-          throw new Error(error.message || 'Erro ao curtir post.');
+          throw new Error(formatFeedWriteError(error, 'Erro ao curtir post.'));
         }
       } else {
         const { error } = await client
           .from('feed_likes')
           .delete()
           .eq('post_id', postId)
-          .eq('user_id', userId);
+          .eq('user_id', authUid);
         if (error) {
-          throw new Error(error.message || 'Erro ao remover curtida.');
+          throw new Error(formatFeedWriteError(error, 'Erro ao remover curtida.'));
         }
       }
       return { success: true };

@@ -9967,10 +9967,11 @@ Headset / Áudio: `;
         isCloudLoading.value = true;
         try {
           const data = await window.SupabaseService.signUp(email, password);
-          if (data && data.user) {
+          cloudAuthForm.value.password = '';
+          cloudAuthForm.value.confirmPassword = '';
+
+          if (data && data.user && data.session) {
             cloudUser.value = data.user;
-            cloudAuthForm.value.password = '';
-            cloudAuthForm.value.confirmPassword = '';
             // Faz upload imediato dos dados locais atuais para o banco
             await syncToCloud(false);
             syncSocialProfileQuietly();
@@ -9978,7 +9979,10 @@ Headset / Áudio: `;
             cloudModalTab.value = 'account';
             showToast('Conta criada com sucesso! Seus jogos foram sincronizados.', 'success');
           } else {
-            cloudSuccessMessage.value = 'Conta criada com sucesso! Verifique seu e-mail para ativar.';
+            // Supabase exigiu confirmação de e-mail: ainda não existe sessão JWT ativa
+            cloudUser.value = null;
+            cloudSuccessMessage.value = `Conta criada! Enviamos um link de confirmação para "${email}". Confirme seu e-mail (confira também a caixa de spam) e depois entre na sua conta para postar, seguir e dar Nota 11.`;
+            showToast('Conta criada! Confirme seu e-mail antes de entrar.', 'info');
           }
         } catch (err) {
           cloudErrorMessage.value = err.message || 'Erro ao criar conta.';

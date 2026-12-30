@@ -206,7 +206,9 @@
         throw new Error('A senha deve ter no mínimo 6 caracteres.');
       }
 
-      const options = {};
+      const options = {
+        emailRedirectTo: window.location.origin + window.location.pathname
+      };
       if (displayName && displayName.trim()) {
         options.data = { display_name: displayName.trim() };
       }
