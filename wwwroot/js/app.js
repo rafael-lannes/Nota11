@@ -1205,7 +1205,11 @@ function initApp() {
 
             // Conecta listener de alterações locais para auto-sync com Supabase
             StorageService.onDataChanged = () => {
-              if (cloudUser.value && cloudAutoSyncEnabled.value && !isCloudSyncing.value && games.value && games.value.length > 0) {
+              const hasAnyLocalData = Boolean(
+                (games.value && games.value.length > 0) ||
+                (collectionGames.value && collectionGames.value.length > 0)
+              );
+              if (cloudUser.value && cloudAutoSyncEnabled.value && !isCloudSyncing.value && hasAnyLocalData) {
                 debouncedCloudSync();
               }
             };
@@ -3911,7 +3915,11 @@ function initApp() {
         const backupData = StorageService.exportBackup(games.value, settings.value, userProfile.value, playingCategories.value, collectionGames.value);
         const today = new Date().toISOString().split('T')[0];
         StorageService.triggerDownload(backupData, `backup_nota11_completo_${today}.json`, 'application/json');
-        showToast('Backup JSON completo exportado com sucesso!', 'success');
+        const colCount = (collectionGames.value || []).length;
+        const summary = colCount > 0
+          ? `${games.value.length} jogos + ${colCount} na Coleção`
+          : `${games.value.length} jogos`;
+        showToast(`Backup JSON completo exportado (${summary})!`, 'success');
       };
 
       const handleJsonUpload = (event) => {
@@ -3976,7 +3984,11 @@ function initApp() {
 
               StorageService.saveGames(games.value);
               refreshStorageInfo();
-              showToast(`Backup restaurado! ${games.value.length} jogos e perfil carregados.`, 'success');
+              const restoredColCount = Array.isArray(parsed.collection) ? parsed.collection.length : 0;
+              const restoredSummary = restoredColCount > 0
+                ? `${games.value.length} jogos, ${restoredColCount} na Coleção e perfil`
+                : `${games.value.length} jogos e perfil`;
+              showToast(`Backup restaurado! ${restoredSummary} carregados.`, 'success');
               isBackupOpen.value = false;
               event.target.value = '';
               refreshLucideIcons();
@@ -9786,25 +9798,36 @@ Headset / Áudio: `;
       // SINCRONIZAÇÃO EM NUVEM (SUPABASE) - INTELIGENTE & BIDIRECIONAL
       // -----------------------------------------------------------------------
 
+      const formatCloudCountsSummary = (gamesCount = 0, colCount = 0) => {
+        const gLabel = `${gamesCount} ${gamesCount === 1 ? 'jogo' : 'jogos'}`;
+        if (colCount > 0) {
+          return `${gLabel} + ${colCount} na Coleção`;
+        }
+        return gLabel;
+      };
+
       const syncToCloud = async (isManual = false) => {
         if (!cloudUser.value || !window.SupabaseService) {
           if (isManual) showToast('Faça login para sincronizar com a nuvem.', 'warning');
           return { success: false, error: 'Não autenticado' };
         }
 
-        // SEGURANÇA CRÍTICA: Previne que o auto-sync em segundo plano envie lista vazia e apague o banco na nuvem
-        if (!isManual && (!games.value || games.value.length === 0)) {
-          console.warn('[Supabase] Auto-sync evitado: lista local vazia para proteger os dados na nuvem.');
+        const localGamesCount = (games.value || []).length;
+        const localColCount = (collectionGames.value || []).length;
+        const localTotal = localGamesCount + localColCount;
+
+        // SEGURANÇA CRÍTICA: Previne que o auto-sync em segundo plano envie biblioteca+coleção vazias e apague o banco na nuvem
+        if (!isManual && localTotal === 0) {
+          console.warn('[Supabase] Auto-sync evitado: biblioteca e coleção locais vazias para proteger os dados na nuvem.');
           return { success: false, error: 'Lista vazia' };
         }
 
         if (isManual) {
-          const localCount = (games.value || []).length;
-          if (localCount === 0) {
-            const confirmEmpty = confirm('Sua biblioteca local está vazia (0 jogos). Tem certeza que deseja sobrescrever a nuvem com uma lista vazia?');
+          if (localTotal === 0) {
+            const confirmEmpty = confirm('Sua biblioteca e coleção locais estão vazias (0 jogos). Tem certeza que deseja sobrescrever a nuvem com uma lista vazia?');
             if (!confirmEmpty) return { success: false, error: 'Cancelado' };
           } else {
-            const confirmPush = confirm(`Enviar sua biblioteca local (${localCount} ${localCount === 1 ? 'jogo' : 'jogos'}) para a nuvem? A versão anterior salva na nuvem será substituída.`);
+            const confirmPush = confirm(`Enviar seus dados locais (${formatCloudCountsSummary(localGamesCount, localColCount)}) para a nuvem? A versão anterior salva na nuvem será substituída.`);
             if (!confirmPush) return { success: false, error: 'Cancelado' };
           }
         }
@@ -9854,12 +9877,15 @@ Headset / Áudio: `;
         try {
           const cloudData = customCloudData || await window.SupabaseService.loadUserData(cloudUser.value.id);
           if (cloudData) {
-            if (isManual && games.value.length > 0 && !customCloudData) {
-              const localCount = games.value.length;
-              const cloudCount = Array.isArray(cloudData.games) ? cloudData.games.length : 0;
+            const localGamesCount = (games.value || []).length;
+            const localColCount = (collectionGames.value || []).length;
+            const cloudGamesCount = Array.isArray(cloudData.games) ? cloudData.games.length : 0;
+            const cloudColCount = Array.isArray(cloudData.collection) ? cloudData.collection.length : 0;
+
+            if (isManual && (localGamesCount + localColCount) > 0 && !customCloudData) {
               const cloudDate = cloudData.updatedAt ? new Date(cloudData.updatedAt).toLocaleString('pt-BR') : 'data desconhecida';
               const confirmLoad = confirm(
-                `Substituir sua biblioteca local (${localCount} ${localCount === 1 ? 'jogo' : 'jogos'}) pela versão da nuvem (${cloudCount} ${cloudCount === 1 ? 'jogo' : 'jogos'}, salva em ${cloudDate})?`
+                `Substituir seus dados locais (${formatCloudCountsSummary(localGamesCount, localColCount)}) pela versão da nuvem (${formatCloudCountsSummary(cloudGamesCount, cloudColCount)}, salva em ${cloudDate})?`
               );
               if (!confirmLoad) {
                 return { success: false, error: 'Cancelado' };
@@ -9870,6 +9896,7 @@ Headset / Áudio: `;
               loadActiveProfileData();
             } else {
               if (Array.isArray(cloudData.games)) games.value = cloudData.games;
+              if (Array.isArray(cloudData.collection)) collectionGames.value = cloudData.collection;
               if (cloudData.profile) userProfile.value = cloudData.profile;
               if (cloudData.settings) settings.value = { ...settings.value, ...cloudData.settings };
               if (Array.isArray(cloudData.playingCategories)) playingCategories.value = cloudData.playingCategories;
@@ -9924,37 +9951,43 @@ Headset / Áudio: `;
           const lastSyncTime = lastSyncStr ? new Date(lastSyncStr).getTime() : 0;
 
           const localCount = games.value ? games.value.length : 0;
+          const localColCount = collectionGames.value ? collectionGames.value.length : 0;
+          const localTotal = localCount + localColCount;
           const cloudCount = (cloudData && Array.isArray(cloudData.games)) ? cloudData.games.length : 0;
+          const cloudColCount = (cloudData && Array.isArray(cloudData.collection)) ? cloudData.collection.length : 0;
+          const cloudTotal = cloudCount + cloudColCount;
 
           console.log('[CloudSync] Checagem de sincronização:', {
             cloudUpdatedAt: cloudData?.updatedAt,
             cloudCount,
+            cloudColCount,
             localUpdatedAt: localUpdatedAtStr,
             localCount,
+            localColCount,
             lastSync: lastSyncStr,
             localHasPending,
             isManual
           });
 
-          // Cenário 1: Nuvem vazia e Navegador local tem jogos -> Faz upload inicial para a nuvem
-          if ((!cloudData || cloudCount === 0) && localCount > 0) {
+          // Cenário 1: Nuvem vazia e Navegador local tem jogos ou coleção -> Faz upload inicial para a nuvem
+          if ((!cloudData || cloudTotal === 0) && localTotal > 0) {
             isCloudSyncing.value = false;
             await syncToCloud(isManual);
             return;
           }
 
-          // Cenário 2: Navegador local vazio e Nuvem tem jogos -> Baixa da nuvem
-          if (localCount === 0 && cloudCount > 0) {
+          // Cenário 2: Navegador local vazio e Nuvem tem jogos ou coleção -> Baixa da nuvem
+          if (localTotal === 0 && cloudTotal > 0) {
             isCloudSyncing.value = false;
             await syncFromCloud(false, cloudData);
             if (!silent) {
-              showToast(`Sua biblioteca foi restaurada da nuvem (${cloudCount} jogos)!`, 'success');
+              showToast(`Seus dados foram restaurados da nuvem (${formatCloudCountsSummary(cloudCount, cloudColCount)})!`, 'success');
             }
             return;
           }
 
           // Cenário 3: Versão na nuvem possui atualizações (enviadas por outro dispositivo, ex: PC)
-          const cloudHasUpdates = Boolean(cloudData && cloudCount > 0 && (
+          const cloudHasUpdates = Boolean(cloudData && cloudTotal > 0 && (
             (lastSyncTime > 0 && cloudTime > (lastSyncTime + 1000)) ||
             (cloudTime > (localTime + 1000)) ||
             (lastSyncTime === 0)
@@ -9968,14 +10001,14 @@ Headset / Áudio: `;
               isCloudSyncing.value = false;
               await syncFromCloud(false, cloudData);
               if (!silent) {
-                showToast(`Sua biblioteca foi sincronizada com a versão mais recente da nuvem (${cloudCount} jogos)!`, 'success');
+                showToast(`Biblioteca sincronizada com a nuvem (${formatCloudCountsSummary(cloudCount, cloudColCount)})!`, 'success');
               }
               return;
             }
           }
 
           // Cenário 4: Versão local é MAIS RECENTE e possui alterações pendentes feitas pelo usuário
-          if (localHasPending && (localTime > (cloudTime + 1000) || cloudCount === 0)) {
+          if (localHasPending && (localTime > (cloudTime + 1000) || cloudTotal === 0)) {
             console.log(`[CloudSync] Versão local (${localUpdatedAtStr}) possui alterações pendentes. Enviando para a nuvem...`);
             isCloudSyncing.value = false;
             await syncToCloud(isManual);
@@ -10001,7 +10034,11 @@ Headset / Áudio: `;
       let _cloudSyncDebounceTimer = null;
       const debouncedCloudSync = () => {
         if (!cloudUser.value || !cloudAutoSyncEnabled.value) return;
-        if (!games.value || games.value.length === 0) return;
+        const hasAnyLocalData = Boolean(
+          (games.value && games.value.length > 0) ||
+          (collectionGames.value && collectionGames.value.length > 0)
+        );
+        if (!hasAnyLocalData) return;
         if (_cloudSyncDebounceTimer) clearTimeout(_cloudSyncDebounceTimer);
         _cloudSyncDebounceTimer = setTimeout(() => {
           checkAndSyncCloud({ isManual: false, silent: true });
@@ -10104,9 +10141,13 @@ Headset / Áudio: `;
           // 1. Carrega imediatamente os dados da nuvem do usuário
           const cloudData = await window.SupabaseService.loadUserData(data.user.id);
           const localCount = games.value ? games.value.length : 0;
+          const localColCount = collectionGames.value ? collectionGames.value.length : 0;
+          const localTotal = localCount + localColCount;
           const cloudCount = (cloudData && Array.isArray(cloudData.games)) ? cloudData.games.length : 0;
+          const cloudColCount = (cloudData && Array.isArray(cloudData.collection)) ? cloudData.collection.length : 0;
+          const cloudTotal = cloudCount + cloudColCount;
 
-          if (cloudData && cloudCount > 0) {
+          if (cloudData && cloudTotal > 0) {
             // Nuvem tem dados -> aplica diretamente na biblioteca local
             isApplyingCloudSync = true;
             try {
@@ -10115,6 +10156,7 @@ Headset / Áudio: `;
                 loadActiveProfileData();
               } else {
                 if (Array.isArray(cloudData.games)) games.value = cloudData.games;
+                if (Array.isArray(cloudData.collection)) collectionGames.value = cloudData.collection;
                 if (cloudData.profile) userProfile.value = cloudData.profile;
                 if (cloudData.settings) settings.value = { ...settings.value, ...cloudData.settings };
                 if (Array.isArray(cloudData.playingCategories)) playingCategories.value = cloudData.playingCategories;
@@ -10122,16 +10164,16 @@ Headset / Áudio: `;
               refreshStorageInfo();
               const syncTime = cloudData.updatedAt || new Date().toISOString();
               lastCloudSync.value = syncTime;
-              showToast(`Bem-vindo, ${email}! Sua biblioteca foi sincronizada da nuvem (${cloudCount} jogos).`, 'success');
+              showToast(`Bem-vindo, ${email}! Dados sincronizados da nuvem (${formatCloudCountsSummary(cloudCount, cloudColCount)}).`, 'success');
             } finally {
               setTimeout(() => {
                 isApplyingCloudSync = false;
               }, 400);
             }
-          } else if (localCount > 0 && (!cloudData || cloudCount === 0)) {
-            // Nuvem vazia e dispositivo local possui jogos -> primeiro backup
+          } else if (localTotal > 0 && (!cloudData || cloudTotal === 0)) {
+            // Nuvem vazia e dispositivo local possui jogos ou coleção -> primeiro backup
             await syncToCloud(false);
-            showToast(`Bem-vindo, ${email}! Sua biblioteca local foi enviada para a nuvem.`, 'success');
+            showToast(`Bem-vindo, ${email}! Seus dados locais (${formatCloudCountsSummary(localCount, localColCount)}) foram enviados para a nuvem.`, 'success');
           } else {
             showToast(`Bem-vindo, ${email}! Conectado ao Supabase.`, 'success');
           }

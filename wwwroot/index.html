@@ -9691,9 +9691,15 @@
 
         <!-- Conteúdo da Aba 2: JSON -->
         <div v-if="activeBackupTab === 'json'" class="space-y-4">
-          <p class="text-xs text-slate-300">
-            O backup completo em JSON salva todos os jogos (Jogando e Zerados), capas, gêneros, status de platina e preferências da sua coleção.
-          </p>
+          <div class="space-y-2">
+            <p class="text-xs text-slate-300 leading-relaxed">
+              O backup completo em JSON salva sua <strong>Biblioteca</strong> (Jogando, Zerados e Backlog), sua <strong>Coleção</strong> (Steam/GOG/Epic/Manual), perfil, capas, gêneros, prateleiras e configurações.
+            </p>
+            <div class="flex items-center gap-2 flex-wrap text-[11px] font-mono">
+              <span class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-indigo-300 font-bold">{{ games.length }} na Biblioteca</span>
+              <span class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-cyan-300 font-bold">{{ collectionGames.length }} na Coleção</span>
+            </div>
+          </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button 
@@ -16197,6 +16203,6 @@
   <script src="js/services/feedService.js?v=1.1.0"></script>
   <script src="js/services/storageService.js?v=1.4.2"></script>
   <script src="js/services/storeImportService.js?v=1.0.1"></script>
-  <script src="js/app.js?v=1.5.27"></script>
+  <script src="js/app.js?v=1.5.28"></script>
 </body>
 </html>
