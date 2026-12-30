@@ -7474,8 +7474,8 @@
               class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               title="Atualizar feed de Atividade"
             >
-              <svg v-if="isActivityLoading" class="w-3.5 h-3.5 animate-spin text-indigo-400" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
-              <i v-else data-lucide="refresh-cw" class="w-3.5 h-3.5 text-indigo-400"></i>
+              <svg v-if="isActivityLoading" key="act-spin" class="w-3.5 h-3.5 animate-spin text-indigo-400" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
+              <svg v-else key="act-refresh" class="w-3.5 h-3.5 text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
               <span>Atualizar</span>
             </button>
           </div>
@@ -7530,7 +7530,7 @@
                             :alt="activityAttachedGame.title"
                             class="w-full h-full object-cover"
                           />
-                          <i v-else data-lucide="gamepad-2" class="w-4 h-4 text-slate-400"></i>
+                          <svg v-else class="w-4 h-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" x2="10" y1="12" y2="12"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="15" x2="15.01" y1="13" y2="13"/><line x1="18" x2="18.01" y1="11" y2="11"/><rect width="20" height="12" x="2" y="6" rx="2"/></svg>
                         </div>
                         <div class="min-w-0">
                           <div class="text-xs font-bold text-white truncate">{{ activityAttachedGame.title }}</div>
@@ -7616,8 +7616,8 @@
                           :disabled="isActivityPosting || (!activityComposerText.trim() && !activityAttachedGame)"
                           class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-extrabold shadow-md flex items-center gap-1.5 cursor-pointer disabled:opacity-40 active:scale-95 transition-all"
                         >
-                          <svg v-if="isActivityPosting" class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
-                          <i v-else data-lucide="send" class="w-3.5 h-3.5"></i>
+                          <svg v-if="isActivityPosting" key="act-post-spin" class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
+                          <svg v-else key="act-post-send" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
                           <span>{{ isActivityPosting ? 'Publicando...' : 'Publicar' }}</span>
                         </button>
                       </div>
@@ -7697,9 +7697,9 @@
                             'activity-event-backlog': post.type === 'backlog'
                           }"
                         >
-                          <i v-if="post.type === 'finished'" data-lucide="trophy" class="w-3 h-3"></i>
-                          <i v-else-if="post.type === 'playing'" data-lucide="play" class="w-3 h-3"></i>
-                          <i v-else data-lucide="bookmark" class="w-3 h-3"></i>
+                          <svg v-if="post.type === 'finished'" class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+                          <svg v-else-if="post.type === 'playing'" class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+                          <svg v-else class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>
                           <span>{{ getActivityEventLabel(post.type) }}</span>
                         </span>
                       </div>
@@ -7759,7 +7759,7 @@
                       class="w-full h-full object-cover"
                       loading="lazy"
                     />
-                    <i v-else data-lucide="gamepad-2" class="w-5 h-5 text-slate-500"></i>
+                    <svg v-else class="w-5 h-5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" x2="10" y1="12" y2="12"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="15" x2="15.01" y1="13" y2="13"/><line x1="18" x2="18.01" y1="11" y2="11"/><rect width="20" height="12" x="2" y="6" rx="2"/></svg>
                   </div>
 
                   <div class="flex-1 min-w-0 space-y-1">
@@ -14948,7 +14948,7 @@
                 title="Buscar capa automaticamente no IGDB"
               >
                 <svg v-if="collectionCoverSearchLoading" class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
-                <i v-else data-lucide="search" class="w-3.5 h-3.5"></i>
+                <svg v-else class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                 <span>Capa IGDB</span>
               </button>
             </div>
@@ -15180,7 +15180,7 @@
                   class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50 flex-shrink-0"
                 >
                   <svg v-if="isStoreSyncLoading" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
-                  <i v-else data-lucide="search" class="w-3.5 h-3.5"></i>
+                  <svg v-else class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                   <span>{{ isStoreSyncLoading ? 'Buscando...' : 'Buscar por Link' }}</span>
                 </button>
               </div>
@@ -15243,7 +15243,7 @@
                   class="px-4 py-2 rounded-xl store-btn-purple text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50 flex-shrink-0"
                 >
                   <svg v-if="isStoreSyncLoading" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
-                  <i v-else data-lucide="search" class="w-3.5 h-3.5"></i>
+                  <svg v-else class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                   <span>{{ isStoreSyncLoading ? 'Buscando...' : 'Buscar por Link' }}</span>
                 </button>
               </div>
@@ -15738,7 +15738,7 @@
   <script src="js/services/hltbService.js?v=1.3.0"></script>
   <script src="js/services/supabaseService.js?v=1.3.9"></script>
   <script src="js/services/feedService.js?v=1.0.0"></script>
-  <script src="js/services/storageService.js?v=1.4.1"></script>
+  <script src="js/services/storageService.js?v=1.4.2"></script>
   <script src="js/services/storeImportService.js?v=1.0.1"></script>
   <script src="js/app.js?v=1.5.21"></script>
 </body>

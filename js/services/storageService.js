@@ -1446,7 +1446,7 @@ class StorageService {
     try {
       const sanitized = (Array.isArray(collectionList) ? collectionList : []).map(item => this.sanitizeCollectionItem(item));
       localStorage.setItem(STORAGE_KEYS.COLLECTION, JSON.stringify(sanitized));
-      this.markLocalModified();
+      this.markLocalUpdated();
       this.syncNativeDatabase();
       return true;
     } catch (e) {
