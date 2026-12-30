@@ -329,6 +329,7 @@ function initApp() {
       const cloudErrorMessage = ref('');
       const cloudSuccessMessage = ref('');
       const cloudAuthForm = ref({
+        displayName: '',
         email: '',
         password: '',
         confirmPassword: '',
@@ -9936,6 +9937,29 @@ Headset / Áudio: `;
         }, 1500);
       };
 
+      const applyAuthDisplayNameIfDefault = (authUser) => {
+        if (!authUser || !authUser.user_metadata) return;
+        const metaName = String(authUser.user_metadata.display_name || '').trim().slice(0, 40);
+        if (!metaName) return;
+
+        let changed = false;
+        const curName = String((userProfile.value && userProfile.value.name) || '').trim();
+        const curNick = String((userProfile.value && userProfile.value.nickname) || '').trim();
+
+        if (!curName || curName === 'Jogador') {
+          userProfile.value = { ...userProfile.value, name: metaName };
+          changed = true;
+        }
+        if (!curNick || curNick === 'Gamer Master') {
+          userProfile.value = { ...userProfile.value, nickname: metaName };
+          changed = true;
+        }
+
+        if (changed && StorageService) {
+          StorageService.saveUserProfile(userProfile.value);
+        }
+      };
+
       const initSupabaseAuth = async () => {
         if (!window.SupabaseService) return;
         try {
@@ -9946,6 +9970,7 @@ Headset / Áudio: `;
 
             // Sincronização inteligente bidirecional: verifica qual versão é mais recente
             await checkAndSyncCloud({ isManual: false, silent: true });
+            applyAuthDisplayNameIfDefault(user);
             syncSocialProfileQuietly();
             loadActivityFollowSummary();
             checkAndAutoPublishCurrentRelease();
@@ -9964,6 +9989,7 @@ Headset / Áudio: `;
               lastCloudSync.value = window.SupabaseService.getLastSyncTime();
               if (cloudUser.value && !isCloudSyncing.value) {
                 await checkAndSyncCloud({ isManual: false, silent: true });
+                applyAuthDisplayNameIfDefault(cloudUser.value);
                 syncSocialProfileQuietly();
                 loadActivityFollowSummary();
               }
@@ -10039,9 +10065,11 @@ Headset / Áudio: `;
             showToast(`Bem-vindo, ${email}! Conectado ao Supabase.`, 'success');
           }
 
+          applyAuthDisplayNameIfDefault(data.user);
           cloudModalTab.value = 'account';
           syncSocialProfileQuietly();
           loadActivityFollowSummary();
+          checkAndAutoPublishCurrentRelease();
         } catch (err) {
           cloudErrorMessage.value = err.message || 'Erro ao realizar login.';
         } finally {
@@ -10053,9 +10081,15 @@ Headset / Áudio: `;
       const registerCloudUser = async () => {
         cloudErrorMessage.value = '';
         cloudSuccessMessage.value = '';
+        const displayName = (cloudAuthForm.value.displayName || '').trim().slice(0, 40);
         const email = (cloudAuthForm.value.email || '').trim();
         const password = cloudAuthForm.value.password || '';
         const confirmPassword = cloudAuthForm.value.confirmPassword || '';
+
+        if (!displayName || displayName.length < 2) {
+          cloudErrorMessage.value = 'Por favor, informe seu nome de usuário (mínimo 2 caracteres).';
+          return;
+        }
 
         if (!email || !password) {
           cloudErrorMessage.value = 'Por favor, informe e-mail e senha.';
@@ -10079,9 +10113,22 @@ Headset / Áudio: `;
 
         isCloudLoading.value = true;
         try {
-          const data = await window.SupabaseService.signUp(email, password);
+          const data = await window.SupabaseService.signUp(email, password, displayName);
           cloudAuthForm.value.password = '';
           cloudAuthForm.value.confirmPassword = '';
+          cloudAuthForm.value.displayName = '';
+
+          // Aplica o nome escolhido ao perfil local (se ainda estiver com valores padrão)
+          const curName = String((userProfile.value && userProfile.value.name) || '').trim();
+          const curNick = String((userProfile.value && userProfile.value.nickname) || '').trim();
+          userProfile.value = {
+            ...userProfile.value,
+            name: (!curName || curName === 'Jogador') ? displayName : curName,
+            nickname: (!curNick || curNick === 'Gamer Master') ? displayName : curNick
+          };
+          if (StorageService) {
+            StorageService.saveUserProfile(userProfile.value);
+          }
 
           if (data && data.user && data.session) {
             cloudUser.value = data.user;
@@ -10090,11 +10137,11 @@ Headset / Áudio: `;
             syncSocialProfileQuietly();
             loadActivityFollowSummary();
             cloudModalTab.value = 'account';
-            showToast('Conta criada com sucesso! Seus jogos foram sincronizados.', 'success');
+            showToast(`Bem-vindo, ${displayName}! Sua conta foi criada com sucesso.`, 'success');
           } else {
             // Supabase exigiu confirmação de e-mail: ainda não existe sessão JWT ativa
             cloudUser.value = null;
-            cloudSuccessMessage.value = `Conta criada! Enviamos um link de confirmação para "${email}". Confirme seu e-mail (confira também a caixa de spam) e depois entre na sua conta para postar, seguir e dar Nota 11.`;
+            cloudSuccessMessage.value = `Conta criada para ${displayName}! Enviamos um link de confirmação para "${email}". Confirme seu e-mail (confira também a caixa de spam) e depois entre na sua conta para postar, seguir e dar Nota 11.`;
             showToast('Conta criada! Confirme seu e-mail antes de entrar.', 'info');
           }
         } catch (err) {
