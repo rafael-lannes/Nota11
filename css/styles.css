@@ -4413,6 +4413,27 @@ html.is-dragging-card * {
   color: #fde68a;
 }
 
+/* Botões de Ação Direta na Aba Coleção (Zerado / Jogando / Backlog) */
+.col-btn-zerado {
+  background: rgba(79, 70, 229, 0.18);
+  border: 1px solid rgba(129, 140, 248, 0.42);
+  color: #c7d2fe;
+}
+.col-btn-zerado:hover {
+  background: #4f46e5;
+  border-color: #6366f1;
+  color: #ffffff;
+}
+.col-btn-zerado.is-done {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.35);
+  color: #6ee7b7;
+}
+.col-btn-zerado.is-done:hover {
+  background: rgba(16, 185, 129, 0.2);
+  color: #a7f3d0;
+}
+
 .guest-cta-btn:hover {
   filter: brightness(1.08);
 }

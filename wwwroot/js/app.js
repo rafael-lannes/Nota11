@@ -2844,9 +2844,12 @@ function initApp() {
         refreshLucideIcons();
       };
 
+      let stayOnCollectionAfterSave = false;
+
       // 2. NOVO JOGO / EDITAR JOGO
       const openAddGame = (status = 'Zerado') => {
         if (isPublicViewMode.value) return;
+        stayOnCollectionAfterSave = false;
         isEditMode.value = false;
         const today = new Date().toISOString().split('T')[0];
         const currentYear = new Date().getFullYear();
@@ -3113,16 +3116,21 @@ function initApp() {
           publishAutoGameActivity(autoActivityEvent.type, autoActivityEvent.game);
         }
 
-        if (gameForm.value.status === 'Zerado') {
-          setHeroTab('finished');
-        } else if (gameForm.value.status === 'Jogando') {
-          setHeroTab('nowPlaying');
-        } else if (gameForm.value.status === 'Backlog') {
-          setHeroTab('backlog');
+        const shouldStayInCollection = stayOnCollectionAfterSave && heroTab.value === 'collection';
+        stayOnCollectionAfterSave = false;
+
+        if (!shouldStayInCollection) {
+          if (gameForm.value.status === 'Zerado') {
+            setHeroTab('finished');
+          } else if (gameForm.value.status === 'Jogando') {
+            setHeroTab('nowPlaying');
+          } else if (gameForm.value.status === 'Backlog') {
+            setHeroTab('backlog');
+          }
         }
 
         isAddEditOpen.value = false;
-        if (justFinishedGame) {
+        if (justFinishedGame && !shouldStayInCollection) {
           openFinishSharePrompt(justFinishedGame);
         }
         refreshLucideIcons();
@@ -6004,12 +6012,70 @@ Headset / Áudio: `;
         nextTick(() => refreshLucideIcons());
       };
 
-      // --- Enviar Jogo da Coleção direto para "Jogando" ou "Backlog" ---
+      // --- Enviar Jogo da Coleção direto para "Zerado", "Jogando" ou "Backlog" ---
       const sendCollectionGameToLibrary = (colItem, targetStatus = 'Backlog', closeRouletteAfter = false) => {
         if (isPublicViewMode.value || !colItem) return;
-        const target = targetStatus === 'Jogando' ? 'Jogando' : 'Backlog';
+        const target = targetStatus === 'Zerado' ? 'Zerado' : (targetStatus === 'Jogando' ? 'Jogando' : 'Backlog');
         const key = normalizeCollectionTitleKey(colItem.title);
         const existingIdx = (games.value || []).findIndex(g => normalizeCollectionTitleKey(g.title) === key);
+
+        const rawPlat = String(colItem.platform || 'PC').trim();
+        const normalizedPlat = rawPlat.toLowerCase() === 'pc' ? 'PC - Computador' : rawPlat;
+
+        // Fluxo direto para "Zerado": abre formulário já preenchido (capa, nome, plataforma)
+        // para informar nota (1-11), ano/data e tempo sem sair da aba Coleção!
+        if (target === 'Zerado') {
+          if (closeRouletteAfter) closeRouletteModal();
+          if (existingIdx !== -1) {
+            const existing = games.value[existingIdx];
+            if (existing.status === 'Zerado') {
+              showToast(`"${colItem.title}" já está registrado em Jogos Zerados!`, 'info');
+              return;
+            }
+            if (!existing.coverUrl && colItem.coverUrl) {
+              existing.coverUrl = colItem.coverUrl;
+            }
+            openQuickFinish(existing);
+            return;
+          }
+
+          const today = new Date().toISOString().split('T')[0];
+          const currentYear = new Date().getFullYear();
+          const coverFinal = colItem.coverUrl && colItem.coverUrl.trim() ? colItem.coverUrl.trim() : '';
+
+          isEditMode.value = false;
+          hasSavedDraft.value = false;
+          stayOnCollectionAfterSave = true;
+          gameForm.value = {
+            id: null,
+            title: colItem.title,
+            platform: normalizedPlat,
+            genre: '',
+            status: 'Zerado',
+            rating: 10,
+            dateMode: 'exact',
+            completionDate: today,
+            completionYear: currentYear,
+            isReleaseDateOnly: false,
+            releaseYear: null,
+            playtime: '00:00:00',
+            playtimeHours: 0,
+            completionCondition: 'Condição Padrão',
+            isHandheld: normalizedPlat === 'PC - Steam Deck' || normalizedPlat === 'PC - Rog Ally',
+            isEarlyAccess: false,
+            isRecomp: false,
+            isPlatinum: false,
+            isReplay: false,
+            isNowPlaying: false,
+            priority: '',
+            playingCategory: null,
+            coverUrl: coverFinal,
+            igdbId: ''
+          };
+          isAddEditOpen.value = true;
+          nextTick(() => refreshLucideIcons());
+          return;
+        }
 
         if (existingIdx !== -1) {
           const existing = games.value[existingIdx];
@@ -6053,17 +6119,22 @@ Headset / Áudio: `;
               if (closeRouletteAfter) closeRouletteModal();
               return;
             }
+            if (existing.status === 'Zerado') {
+              showToast(`"${colItem.title}" já está registrado em Jogos Zerados!`, 'info');
+              if (closeRouletteAfter) closeRouletteModal();
+              return;
+            }
           }
         }
 
         const coverFinal = colItem.coverUrl && colItem.coverUrl.trim()
           ? colItem.coverUrl.trim()
-          : (window.PlaceholderGenerator ? window.PlaceholderGenerator.generate(colItem.title, colItem.platform || 'PC') : '');
+          : (window.PlaceholderGenerator ? window.PlaceholderGenerator.generate(colItem.title, normalizedPlat) : '');
 
         const newGame = {
           id: `game_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
           title: colItem.title,
-          platform: colItem.platform || 'PC',
+          platform: normalizedPlat,
           genre: '',
           status: target,
           rating: null,
