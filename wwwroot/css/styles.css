@@ -4434,6 +4434,106 @@ html.is-dragging-card * {
   color: #a7f3d0;
 }
 
+/* ==========================================================================
+   PAINEL DE MODERAÇÃO (ADMIN) & DENÚNCIA DE POSTS
+   ========================================================================== */
+.mod-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: 0.8rem;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  color: #6ee7b7;
+  font-size: 0.75rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.mod-trigger-btn:hover {
+  background: rgba(16, 185, 129, 0.24);
+  color: #a7f3d0;
+}
+
+.mod-pending-pill {
+  padding: 0.08rem 0.42rem;
+  border-radius: 9999px;
+  background: #e11d48;
+  color: #ffffff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.65rem;
+  font-weight: 900;
+}
+
+.mod-status-pending {
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(245, 158, 11, 0.48);
+  color: #fde68a;
+}
+
+.mod-status-resolved {
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  color: #6ee7b7;
+}
+
+.mod-status-dismissed {
+  background: rgba(100, 116, 139, 0.18);
+  border: 1px solid rgba(100, 116, 139, 0.45);
+  color: #cbd5e1;
+}
+
+.mod-status-banned {
+  background: rgba(244, 63, 94, 0.18);
+  border: 1px solid rgba(244, 63, 94, 0.5);
+  color: #fda4af;
+}
+
+.mod-danger-btn {
+  background: rgba(225, 29, 72, 0.18);
+  border: 1px solid rgba(244, 63, 94, 0.48);
+  color: #fda4af;
+}
+.mod-danger-btn:hover {
+  background: #e11d48;
+  border-color: #f43f5e;
+  color: #ffffff;
+}
+
+.mod-warn-btn {
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fcd34d;
+}
+.mod-warn-btn:hover {
+  background: #d97706;
+  color: #ffffff;
+}
+
+.report-reason-pill {
+  width: 100%;
+  text-align: left;
+  padding: 0.62rem 0.85rem;
+  border-radius: 0.85rem;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(51, 65, 85, 0.85);
+  color: #cbd5e1;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.report-reason-pill:hover {
+  border-color: rgba(244, 63, 94, 0.5);
+  color: #ffffff;
+}
+.report-reason-pill.is-selected {
+  background: rgba(225, 29, 72, 0.2);
+  border-color: rgba(244, 63, 94, 0.75);
+  color: #ffe4e6;
+}
+
 .guest-cta-btn:hover {
   filter: brightness(1.08);
 }

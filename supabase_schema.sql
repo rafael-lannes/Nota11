@@ -119,6 +119,50 @@ CREATE TRIGGER trigger_social_profiles_updated_at
     EXECUTE FUNCTION public.handle_updated_at();
 
 -- ============================================================================
+-- 2B. MODERAÇÃO & BANIMENTO (FUNÇÕES AUXILIARES + TABELA banned_users)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.banned_users (
+    user_id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+    reason TEXT NOT NULL DEFAULT '' CHECK (char_length(reason) <= 300),
+    banned_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+    banned_at TIMESTAMPTZ DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL
+);
+
+ALTER TABLE public.banned_users ENABLE ROW LEVEL SECURITY;
+
+CREATE OR REPLACE FUNCTION public.is_nota11_admin()
+RETURNS BOOLEAN AS $$
+BEGIN
+    RETURN auth.uid() = '207d8727-edf3-4f4c-9893-760ae480a2d0'::uuid;
+END;
+$$ LANGUAGE plpgsql STABLE;
+
+CREATE OR REPLACE FUNCTION public.is_user_banned(target_uid UUID)
+RETURNS BOOLEAN AS $$
+BEGIN
+    IF target_uid IS NULL THEN
+        RETURN false;
+    END IF;
+    RETURN EXISTS (
+        SELECT 1 FROM public.banned_users WHERE user_id = target_uid
+    );
+END;
+$$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public;
+
+DROP POLICY IF EXISTS "Admin ou próprio usuário consulta banimento" ON public.banned_users;
+CREATE POLICY "Admin ou próprio usuário consulta banimento"
+    ON public.banned_users
+    FOR SELECT
+    USING (auth.uid() = user_id OR public.is_nota11_admin());
+
+DROP POLICY IF EXISTS "Somente admin gerencia banimentos" ON public.banned_users;
+CREATE POLICY "Somente admin gerencia banimentos"
+    ON public.banned_users
+    FOR ALL
+    USING (public.is_nota11_admin())
+    WITH CHECK (public.is_nota11_admin());
+
+-- ============================================================================
 -- 3. FEED "ATIVIDADE" - POSTS, EVENTOS AUTOMÁTICOS E ATUALIZAÇÕES (feed_posts)
 -- Tipos: 'post' (até 1000 chars), 'finished', 'playing', 'backlog',
 --        'release' (atualização oficial do dev, até 2500 chars, única por versão)
@@ -191,9 +235,10 @@ CREATE POLICY "Usuário cria apenas próprios posts"
     FOR INSERT
     WITH CHECK (
         auth.uid() = user_id
+        AND NOT public.is_user_banned(auth.uid())
         AND (
             type <> 'release'
-            OR auth.uid() = '207d8727-edf3-4f4c-9893-760ae480a2d0'::uuid
+            OR public.is_nota11_admin()
         )
     );
 
@@ -201,7 +246,7 @@ DROP POLICY IF EXISTS "Usuário apaga apenas próprios posts" ON public.feed_pos
 CREATE POLICY "Usuário apaga apenas próprios posts"
     ON public.feed_posts
     FOR DELETE
-    USING (auth.uid() = user_id);
+    USING (auth.uid() = user_id OR public.is_nota11_admin());
 
 -- ============================================================================
 -- 4. FEED "ATIVIDADE" - SEGUIR USUÁRIOS (user_follows)
@@ -232,13 +277,16 @@ DROP POLICY IF EXISTS "Usuário segue apenas em seu próprio nome" ON public.use
 CREATE POLICY "Usuário segue apenas em seu próprio nome"
     ON public.user_follows
     FOR INSERT
-    WITH CHECK (auth.uid() = follower_id);
+    WITH CHECK (
+        auth.uid() = follower_id
+        AND NOT public.is_user_banned(auth.uid())
+    );
 
 DROP POLICY IF EXISTS "Usuário deixa de seguir apenas em seu próprio nome" ON public.user_follows;
 CREATE POLICY "Usuário deixa de seguir apenas em seu próprio nome"
     ON public.user_follows
     FOR DELETE
-    USING (auth.uid() = follower_id);
+    USING (auth.uid() = follower_id OR public.is_nota11_admin());
 
 -- ============================================================================
 -- 5. FEED "ATIVIDADE" - CURTIDAS "NOTA 11" (feed_likes)
@@ -265,15 +313,159 @@ DROP POLICY IF EXISTS "Usuário curte apenas em seu próprio nome" ON public.fee
 CREATE POLICY "Usuário curte apenas em seu próprio nome"
     ON public.feed_likes
     FOR INSERT
-    WITH CHECK (auth.uid() = user_id);
+    WITH CHECK (
+        auth.uid() = user_id
+        AND NOT public.is_user_banned(auth.uid())
+    );
 
 DROP POLICY IF EXISTS "Usuário remove curtida apenas em seu próprio nome" ON public.feed_likes;
 CREATE POLICY "Usuário remove curtida apenas em seu próprio nome"
     ON public.feed_likes
     FOR DELETE
-    USING (auth.uid() = user_id);
+    USING (auth.uid() = user_id OR public.is_nota11_admin());
+
+-- ============================================================================
+-- 6. MODERAÇÃO - DENÚNCIAS DE POSTS (post_reports) & FUNÇÕES ADMIN (RPC)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.post_reports (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    post_id UUID REFERENCES public.feed_posts(id) ON DELETE SET NULL,
+    post_author_id UUID,
+    post_excerpt TEXT NOT NULL DEFAULT '' CHECK (char_length(post_excerpt) <= 300),
+    reporter_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    reason TEXT NOT NULL CHECK (char_length(reason) <= 80),
+    details TEXT NOT NULL DEFAULT '' CHECK (char_length(details) <= 300),
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'resolved', 'dismissed')),
+    created_at TIMESTAMPTZ DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_post_reports_unique_per_user
+    ON public.post_reports (post_id, reporter_id)
+    WHERE post_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_post_reports_status_created
+    ON public.post_reports (status, created_at DESC);
+
+ALTER TABLE public.post_reports ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Admin vê todas as denúncias e autor vê as suas" ON public.post_reports;
+CREATE POLICY "Admin vê todas as denúncias e autor vê as suas"
+    ON public.post_reports
+    FOR SELECT
+    USING (public.is_nota11_admin() OR auth.uid() = reporter_id);
+
+DROP POLICY IF EXISTS "Usuário autenticado pode denunciar post" ON public.post_reports;
+CREATE POLICY "Usuário autenticado pode denunciar post"
+    ON public.post_reports
+    FOR INSERT
+    WITH CHECK (
+        auth.uid() = reporter_id
+        AND NOT public.is_user_banned(auth.uid())
+    );
+
+DROP POLICY IF EXISTS "Somente admin atualiza denúncias" ON public.post_reports;
+CREATE POLICY "Somente admin atualiza denúncias"
+    ON public.post_reports
+    FOR UPDATE
+    USING (public.is_nota11_admin())
+    WITH CHECK (public.is_nota11_admin());
+
+DROP POLICY IF EXISTS "Somente admin remove denúncias" ON public.post_reports;
+CREATE POLICY "Somente admin remove denúncias"
+    ON public.post_reports
+    FOR DELETE
+    USING (public.is_nota11_admin());
+
+-- RPC 1: Banir usuário (opcionalmente removendo todos os posts dele)
+CREATE OR REPLACE FUNCTION public.admin_ban_user(
+    target_user_id UUID,
+    ban_reason TEXT DEFAULT '',
+    delete_posts BOOLEAN DEFAULT false
+)
+RETURNS JSONB AS $$
+DECLARE
+    deleted_posts_count INTEGER := 0;
+BEGIN
+    IF NOT public.is_nota11_admin() THEN
+        RAISE EXCEPTION 'Acesso negado: apenas o administrador oficial pode banir usuários.';
+    END IF;
+    IF target_user_id IS NULL OR target_user_id = auth.uid() THEN
+        RAISE EXCEPTION 'Usuário alvo inválido ou igual ao administrador.';
+    END IF;
+
+    INSERT INTO public.banned_users (user_id, reason, banned_by, banned_at)
+    VALUES (target_user_id, LEFT(COALESCE(ban_reason, ''), 300), auth.uid(), TIMEZONE('utc'::text, NOW()))
+    ON CONFLICT (user_id) DO UPDATE
+        SET reason = EXCLUDED.reason,
+            banned_by = EXCLUDED.banned_by,
+            banned_at = EXCLUDED.banned_at;
+
+    IF delete_posts THEN
+        DELETE FROM public.feed_posts WHERE user_id = target_user_id;
+        GET DIAGNOSTICS deleted_posts_count = ROW_COUNT;
+    END IF;
+
+    UPDATE public.post_reports
+    SET status = 'resolved'
+    WHERE post_author_id = target_user_id AND status = 'pending';
+
+    RETURN jsonb_build_object(
+        'success', true,
+        'deleted_posts', deleted_posts_count
+    );
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+-- RPC 2: Desbanir usuário
+CREATE OR REPLACE FUNCTION public.admin_unban_user(target_user_id UUID)
+RETURNS JSONB AS $$
+BEGIN
+    IF NOT public.is_nota11_admin() THEN
+        RAISE EXCEPTION 'Acesso negado: apenas o administrador oficial pode desbanir usuários.';
+    END IF;
+
+    DELETE FROM public.banned_users WHERE user_id = target_user_id;
+    RETURN jsonb_build_object('success', true);
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+-- RPC 3: Banir & Limpar completamente todos os dados da conta no Nota 11
+CREATE OR REPLACE FUNCTION public.admin_purge_user_data(
+    target_user_id UUID,
+    ban_reason TEXT DEFAULT 'Conta removida pela moderação'
+)
+RETURNS JSONB AS $$
+BEGIN
+    IF NOT public.is_nota11_admin() THEN
+        RAISE EXCEPTION 'Acesso negado: apenas o administrador oficial pode limpar contas.';
+    END IF;
+    IF target_user_id IS NULL OR target_user_id = auth.uid() THEN
+        RAISE EXCEPTION 'Usuário alvo inválido ou igual ao administrador.';
+    END IF;
+
+    DELETE FROM public.feed_likes WHERE user_id = target_user_id;
+    DELETE FROM public.user_follows WHERE follower_id = target_user_id OR following_id = target_user_id;
+    DELETE FROM public.feed_posts WHERE user_id = target_user_id;
+    DELETE FROM public.social_profiles WHERE user_id = target_user_id;
+    DELETE FROM public.user_data WHERE user_id = target_user_id;
+
+    UPDATE public.post_reports
+    SET status = 'resolved'
+    WHERE (post_author_id = target_user_id OR reporter_id = target_user_id) AND status = 'pending';
+
+    INSERT INTO public.banned_users (user_id, reason, banned_by, banned_at)
+    VALUES (target_user_id, LEFT(COALESCE(ban_reason, 'Conta removida pela moderação'), 300), auth.uid(), TIMEZONE('utc'::text, NOW()))
+    ON CONFLICT (user_id) DO UPDATE
+        SET reason = EXCLUDED.reason,
+            banned_by = EXCLUDED.banned_by,
+            banned_at = EXCLUDED.banned_at;
+
+    RETURN jsonb_build_object('success', true);
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
 -- ============================================================================
 -- SUCESSO: Tabelas user_data (+ collection), social_profiles, feed_posts,
--- user_follows e feed_likes prontas com proteção RLS!
+-- user_follows, feed_likes, banned_users, post_reports e RPCs de moderação
+-- prontas com proteção RLS!
 -- ============================================================================

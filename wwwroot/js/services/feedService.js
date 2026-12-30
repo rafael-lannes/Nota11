@@ -186,6 +186,15 @@
       return OFFICIAL_DEV_USER_ID;
     }
 
+    static get REPORT_REASONS() {
+      return [
+        'Spam ou propaganda',
+        'Ofensa ou assédio',
+        'Conteúdo impróprio',
+        'Outro'
+      ];
+    }
+
     static get CURRENT_RELEASE() {
       return { ...CURRENT_RELEASE };
     }
@@ -588,7 +597,7 @@
     }
 
     /**
-     * Apaga um post do próprio usuário
+     * Apaga um post (do próprio usuário ou de qualquer usuário se for o admin/developer)
      */
     static async deletePost(postId, userId) {
       const client = getClient();
@@ -596,16 +605,290 @@
       const authUid = await requireAuthenticatedUserId(client, userId);
       if (!postId || !authUid) throw new Error('Post inválido.');
 
-      const { error } = await client
+      let req = client
         .from('feed_posts')
         .delete()
-        .eq('id', postId)
-        .eq('user_id', authUid);
+        .eq('id', postId);
 
+      // Usuários comuns só apagam próprios posts; admin pode moderar qualquer post (validado pelo RLS)
+      if (!this.isDeveloperAccount(authUid)) {
+        req = req.eq('user_id', authUid);
+      }
+
+      const { error } = await req;
       if (error) {
         throw new Error(formatFeedWriteError(error, 'Não foi possível apagar o post.'));
       }
       return { success: true };
+    }
+
+    /**
+     * Verifica se o usuário logado está suspenso/banido na comunidade
+     */
+    static async getMyBanStatus(userId) {
+      const client = getClient();
+      if (!client || !userId) return { banned: false, reason: '', bannedAt: null };
+      try {
+        const { data, error } = await client
+          .from('banned_users')
+          .select('user_id, reason, banned_at')
+          .eq('user_id', userId)
+          .maybeSingle();
+
+        if (error) return { banned: false, reason: '', bannedAt: null };
+        if (data && data.user_id) {
+          return { banned: true, reason: data.reason || '', bannedAt: data.banned_at || null };
+        }
+        return { banned: false, reason: '', bannedAt: null };
+      } catch (e) {
+        return { banned: false, reason: '', bannedAt: null };
+      }
+    }
+
+    /**
+     * Envia uma denúncia de post para a fila de moderação
+     */
+    static async reportPost({ post, reason, details = '' }) {
+      const client = getClient();
+      if (!client) throw new Error('Supabase não conectado.');
+      const authUid = await requireAuthenticatedUserId(client);
+      if (!post || !post.id) throw new Error('Post inválido para denúncia.');
+      if (post.user_id === authUid) throw new Error('Você não pode denunciar o próprio post.');
+
+      const cleanReason = String(reason || '').trim().slice(0, 80);
+      if (!cleanReason) throw new Error('Selecione o motivo da denúncia.');
+
+      const cleanDetails = String(details || '').trim().slice(0, 300);
+      const excerptRaw = post.content || (post.game_meta && post.game_meta.title ? `[Jogo: ${post.game_meta.title}]` : '[Atividade]');
+      const excerpt = String(excerptRaw).trim().slice(0, 280);
+
+      const { error } = await client
+        .from('post_reports')
+        .insert({
+          post_id: post.id,
+          post_author_id: post.user_id || null,
+          post_excerpt: excerpt,
+          reporter_id: authUid,
+          reason: cleanReason,
+          details: cleanDetails
+        });
+
+      if (error) {
+        if (String(error.code) === '23505') {
+          throw new Error('Você já denunciou este post. Nossa moderação irá analisar.');
+        }
+        if (isSchemaMissingError(error) || String(error.message || '').toLowerCase().includes('post_reports')) {
+          throw Object.assign(new Error('Sistema de denúncias ainda não habilitado no banco (execute o supabase_schema.sql).'), { needsModerationMigration: true });
+        }
+        throw new Error(formatFeedWriteError(error, 'Falha ao enviar denúncia.'));
+      }
+
+      return { success: true };
+    }
+
+    /**
+     * Retorna apenas a contagem rápida de denúncias pendentes (para badge do admin)
+     */
+    static async getPendingReportsCount() {
+      const client = getClient();
+      if (!client) return 0;
+      try {
+        const { count, error } = await client
+          .from('post_reports')
+          .select('id', { count: 'exact', head: true })
+          .eq('status', 'pending');
+        if (error) return 0;
+        return typeof count === 'number' ? count : 0;
+      } catch (e) {
+        return 0;
+      }
+    }
+
+    /**
+     * Carrega todos os dados do Painel de Moderação (somente admin)
+     */
+    static async fetchModerationDashboard() {
+      const client = getClient();
+      if (!client) throw new Error('Supabase não conectado.');
+      const authUid = await requireAuthenticatedUserId(client);
+      if (!this.isDeveloperAccount(authUid)) {
+        throw new Error('Acesso restrito ao administrador.');
+      }
+
+      const [reportsRes, bannedRes, usersRes, postsRes] = await Promise.all([
+        client
+          .from('post_reports')
+          .select('id, post_id, post_author_id, post_excerpt, reporter_id, reason, details, status, created_at')
+          .order('created_at', { ascending: false })
+          .limit(100),
+        client
+          .from('banned_users')
+          .select('user_id, reason, banned_at')
+          .order('banned_at', { ascending: false })
+          .limit(200),
+        client
+          .from('social_profiles')
+          .select('user_id, handle, display_name, avatar_url, bio, updated_at')
+          .order('updated_at', { ascending: false })
+          .limit(150),
+        client
+          .from('feed_posts')
+          .select('id, user_id, type, content, game_meta, created_at')
+          .order('created_at', { ascending: false })
+          .limit(60)
+      ]);
+
+      const missingModTables =
+        (reportsRes.error && (isSchemaMissingError(reportsRes.error) || String(reportsRes.error.message || '').toLowerCase().includes('post_reports'))) ||
+        (bannedRes.error && (isSchemaMissingError(bannedRes.error) || String(bannedRes.error.message || '').toLowerCase().includes('banned_users')));
+
+      if (missingModTables) {
+        return {
+          needsModerationMigration: true,
+          reports: [],
+          bannedUsers: [],
+          users: Array.isArray(usersRes.data) ? usersRes.data : [],
+          posts: Array.isArray(postsRes.data) ? postsRes.data : []
+        };
+      }
+
+      const users = Array.isArray(usersRes.data) ? usersRes.data : [];
+      const profileMap = new Map();
+      users.forEach(u => profileMap.set(u.user_id, u));
+
+      const bannedList = Array.isArray(bannedRes.data) ? bannedRes.data : [];
+      const bannedMap = new Map();
+      bannedList.forEach(b => bannedMap.set(b.user_id, b));
+
+      const enrichedUsers = users.map(u => ({
+        ...u,
+        isBanned: bannedMap.has(u.user_id),
+        banInfo: bannedMap.get(u.user_id) || null
+      }));
+
+      const enrichedBanned = bannedList.map(b => ({
+        ...b,
+        profile: profileMap.get(b.user_id) || {
+          user_id: b.user_id,
+          display_name: 'Conta removida / sem perfil',
+          handle: String(b.user_id || '').slice(0, 8),
+          avatar_url: ''
+        }
+      }));
+
+      const enrichedPosts = (Array.isArray(postsRes.data) ? postsRes.data : []).map(p => ({
+        ...p,
+        author: profileMap.get(p.user_id) || {
+          user_id: p.user_id,
+          display_name: 'Jogador',
+          handle: String(p.user_id || '').slice(0, 8),
+          avatar_url: ''
+        }
+      }));
+
+      const enrichedReports = (Array.isArray(reportsRes.data) ? reportsRes.data : []).map(r => ({
+        ...r,
+        author: profileMap.get(r.post_author_id) || {
+          user_id: r.post_author_id,
+          display_name: 'Jogador',
+          handle: r.post_author_id ? String(r.post_author_id).slice(0, 8) : ''
+        },
+        reporter: profileMap.get(r.reporter_id) || {
+          user_id: r.reporter_id,
+          display_name: 'Usuário',
+          handle: r.reporter_id ? String(r.reporter_id).slice(0, 8) : ''
+        }
+      }));
+
+      return {
+        needsModerationMigration: false,
+        reports: enrichedReports,
+        bannedUsers: enrichedBanned,
+        users: enrichedUsers,
+        posts: enrichedPosts
+      };
+    }
+
+    /**
+     * Atualiza status de uma denúncia ('resolved' | 'dismissed')
+     */
+    static async updateReportStatus(reportId, status = 'resolved') {
+      const client = getClient();
+      if (!client) throw new Error('Supabase não conectado.');
+      const authUid = await requireAuthenticatedUserId(client);
+      if (!this.isDeveloperAccount(authUid)) throw new Error('Acesso restrito ao administrador.');
+
+      const { error } = await client
+        .from('post_reports')
+        .update({ status })
+        .eq('id', reportId);
+
+      if (error) throw new Error(error.message || 'Erro ao atualizar denúncia.');
+      return { success: true };
+    }
+
+    /**
+     * Admin RPC: Banir usuário (opcionalmente removendo seus posts)
+     */
+    static async adminBanUser(targetUserId, reason = '', deletePosts = true) {
+      const client = getClient();
+      if (!client) throw new Error('Supabase não conectado.');
+      const authUid = await requireAuthenticatedUserId(client);
+      if (!this.isDeveloperAccount(authUid)) throw new Error('Acesso restrito ao administrador.');
+
+      const { data, error } = await client.rpc('admin_ban_user', {
+        target_user_id: targetUserId,
+        ban_reason: String(reason || '').trim().slice(0, 300),
+        delete_posts: Boolean(deletePosts)
+      });
+
+      if (error) {
+        if (String(error.message || '').toLowerCase().includes('admin_ban_user')) {
+          throw new Error('Execute o supabase_schema.sql atualizado no Supabase para criar as funções de moderação.');
+        }
+        throw new Error(error.message || 'Falha ao banir usuário.');
+      }
+      return data || { success: true };
+    }
+
+    /**
+     * Admin RPC: Desbanir usuário
+     */
+    static async adminUnbanUser(targetUserId) {
+      const client = getClient();
+      if (!client) throw new Error('Supabase não conectado.');
+      const authUid = await requireAuthenticatedUserId(client);
+      if (!this.isDeveloperAccount(authUid)) throw new Error('Acesso restrito ao administrador.');
+
+      const { data, error } = await client.rpc('admin_unban_user', {
+        target_user_id: targetUserId
+      });
+
+      if (error) throw new Error(error.message || 'Falha ao desbanir usuário.');
+      return data || { success: true };
+    }
+
+    /**
+     * Admin RPC: Limpar todos os dados da conta e bloquear usuário permanentemente
+     */
+    static async adminPurgeUserData(targetUserId, reason = 'Conta removida pela moderação') {
+      const client = getClient();
+      if (!client) throw new Error('Supabase não conectado.');
+      const authUid = await requireAuthenticatedUserId(client);
+      if (!this.isDeveloperAccount(authUid)) throw new Error('Acesso restrito ao administrador.');
+
+      const { data, error } = await client.rpc('admin_purge_user_data', {
+        target_user_id: targetUserId,
+        ban_reason: String(reason || 'Conta removida pela moderação').trim().slice(0, 300)
+      });
+
+      if (error) {
+        if (String(error.message || '').toLowerCase().includes('admin_purge_user_data')) {
+          throw new Error('Execute o supabase_schema.sql atualizado no Supabase para criar as funções de moderação.');
+        }
+        throw new Error(error.message || 'Falha ao limpar dados da conta.');
+      }
+      return data || { success: true };
     }
 
     /**

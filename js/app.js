@@ -8222,7 +8222,9 @@ Headset / Áudio: `;
         if (cloudUser.value) {
           await syncSocialProfileQuietly();
           await loadActivityFollowSummary();
+          await checkMyBanStatus();
           await checkAndAutoPublishCurrentRelease();
+          refreshPendingReportsBadge();
         }
         await Promise.all([
           loadActivityFeed(true),
@@ -8471,14 +8473,303 @@ Headset / Áudio: `;
       };
 
       const deleteActivityPost = async (post) => {
-        if (!post || !post.id || !cloudUser.value || post.user_id !== cloudUser.value.id) return;
+        if (!post || !post.id || !cloudUser.value) return;
+        const isOwn = post.user_id === cloudUser.value.id;
+        if (!isOwn && !isCurrentUserDeveloper.value) return;
         if (!window.FeedService) return;
+
+        if (!isOwn && isCurrentUserDeveloper.value) {
+          const authorName = (post.author && post.author.display_name) || 'este usuário';
+          const ok = confirm(`Moderação: apagar o post de ${authorName} da Atividade?`);
+          if (!ok) return;
+        }
+
         try {
           await window.FeedService.deletePost(post.id, cloudUser.value.id);
           activityPosts.value = activityPosts.value.filter(p => p.id !== post.id);
-          showToast('Post removido da Atividade.', 'info');
+          moderationPosts.value = moderationPosts.value.filter(p => p.id !== post.id);
+          showToast(isOwn ? 'Post removido da Atividade.' : 'Post removido pela moderação.', 'info');
         } catch (err) {
           showToast(err.message || 'Erro ao apagar post.', 'error');
+        }
+      };
+
+      // =======================================================================
+      // MODERAÇÃO ADMIN & DENÚNCIA DE POSTS (OPÇÃO A - 100% SQL/RLS)
+      // =======================================================================
+      const REPORT_REASONS = (window.FeedService && window.FeedService.REPORT_REASONS) || [
+        'Spam ou propaganda',
+        'Ofensa ou assédio',
+        'Conteúdo impróprio',
+        'Outro'
+      ];
+
+      const myBanStatus = ref({ banned: false, reason: '', bannedAt: null });
+
+      // Modal Denunciar Post (Usuários)
+      const isReportPostModalOpen = ref(false);
+      const reportTargetPost = ref(null);
+      const reportReason = ref(REPORT_REASONS[0]);
+      const reportDetails = ref('');
+      const isSubmittingReport = ref(false);
+
+      // Painel de Moderação (Somente Admin / Developer)
+      const isModerationPanelOpen = ref(false);
+      const moderationTab = ref('reports'); // 'reports' | 'posts' | 'users' | 'banned'
+      const isModerationLoading = ref(false);
+      const moderationNeedsMigration = ref(false);
+      const moderationPendingCount = ref(0);
+      const moderationReports = ref([]);
+      const moderationPosts = ref([]);
+      const moderationUsers = ref([]);
+      const moderationBanned = ref([]);
+      const moderationSearch = ref('');
+      const moderationBusyId = ref('');
+
+      const checkMyBanStatus = async () => {
+        if (!cloudUser.value || !window.FeedService || typeof window.FeedService.getMyBanStatus !== 'function') {
+          myBanStatus.value = { banned: false, reason: '', bannedAt: null };
+          return;
+        }
+        try {
+          myBanStatus.value = await window.FeedService.getMyBanStatus(cloudUser.value.id);
+        } catch (e) {
+          myBanStatus.value = { banned: false, reason: '', bannedAt: null };
+        }
+      };
+
+      const refreshPendingReportsBadge = async () => {
+        if (!isCurrentUserDeveloper.value || !window.FeedService || typeof window.FeedService.getPendingReportsCount !== 'function') {
+          moderationPendingCount.value = 0;
+          return;
+        }
+        try {
+          moderationPendingCount.value = await window.FeedService.getPendingReportsCount();
+        } catch (e) {
+          moderationPendingCount.value = 0;
+        }
+      };
+
+      const openReportPostModal = (post) => {
+        if (!post || !post.id) return;
+        if (!cloudUser.value) {
+          showToast('Entre na sua conta para denunciar um post.', 'warning');
+          openCloudModal();
+          return;
+        }
+        if (post.user_id === cloudUser.value.id) return;
+        reportTargetPost.value = post;
+        reportReason.value = REPORT_REASONS[0];
+        reportDetails.value = '';
+        isReportPostModalOpen.value = true;
+        nextTick(() => refreshLucideIcons());
+      };
+
+      const closeReportPostModal = () => {
+        isReportPostModalOpen.value = false;
+        reportTargetPost.value = null;
+        reportDetails.value = '';
+      };
+
+      const submitPostReport = async () => {
+        if (!reportTargetPost.value || !window.FeedService || isSubmittingReport.value) return;
+        isSubmittingReport.value = true;
+        try {
+          await window.FeedService.reportPost({
+            post: reportTargetPost.value,
+            reason: reportReason.value,
+            details: reportDetails.value
+          });
+          showToast('Denúncia enviada! Obrigado por ajudar a manter a comunidade segura.', 'success');
+          closeReportPostModal();
+        } catch (err) {
+          showToast(err.message || 'Erro ao enviar denúncia.', 'error');
+        } finally {
+          isSubmittingReport.value = false;
+        }
+      };
+
+      const filteredModerationReports = computed(() => {
+        const q = (moderationSearch.value || '').trim().toLowerCase();
+        const list = [...(moderationReports.value || [])].sort((a, b) => {
+          if (a.status === 'pending' && b.status !== 'pending') return -1;
+          if (a.status !== 'pending' && b.status === 'pending') return 1;
+          return new Date(b.created_at) - new Date(a.created_at);
+        });
+        if (!q) return list;
+        return list.filter(r =>
+          String(r.reason || '').toLowerCase().includes(q) ||
+          String(r.details || '').toLowerCase().includes(q) ||
+          String(r.post_excerpt || '').toLowerCase().includes(q) ||
+          String((r.author && r.author.display_name) || '').toLowerCase().includes(q) ||
+          String((r.reporter && r.reporter.display_name) || '').toLowerCase().includes(q)
+        );
+      });
+
+      const filteredModerationPosts = computed(() => {
+        const q = (moderationSearch.value || '').trim().toLowerCase();
+        const list = moderationPosts.value || [];
+        if (!q) return list;
+        return list.filter(p =>
+          String(p.content || '').toLowerCase().includes(q) ||
+          String((p.author && p.author.display_name) || '').toLowerCase().includes(q) ||
+          String((p.author && p.author.handle) || '').toLowerCase().includes(q) ||
+          String((p.game_meta && p.game_meta.title) || '').toLowerCase().includes(q)
+        );
+      });
+
+      const filteredModerationUsers = computed(() => {
+        const q = (moderationSearch.value || '').trim().toLowerCase();
+        const list = moderationUsers.value || [];
+        if (!q) return list;
+        return list.filter(u =>
+          String(u.display_name || '').toLowerCase().includes(q) ||
+          String(u.handle || '').toLowerCase().includes(q) ||
+          String(u.user_id || '').toLowerCase().includes(q)
+        );
+      });
+
+      const loadModerationDashboard = async () => {
+        if (!isCurrentUserDeveloper.value || !window.FeedService) return;
+        isModerationLoading.value = true;
+        try {
+          const res = await window.FeedService.fetchModerationDashboard();
+          moderationNeedsMigration.value = Boolean(res.needsModerationMigration);
+          moderationReports.value = res.reports || [];
+          moderationBanned.value = res.bannedUsers || [];
+          moderationUsers.value = res.users || [];
+          moderationPosts.value = res.posts || [];
+          moderationPendingCount.value = moderationReports.value.filter(r => r.status === 'pending').length;
+        } catch (err) {
+          showToast(err.message || 'Erro ao carregar Painel de Moderação.', 'error');
+        } finally {
+          isModerationLoading.value = false;
+          nextTick(() => refreshLucideIcons());
+        }
+      };
+
+      const openModerationPanel = async (tab = 'reports') => {
+        if (!isCurrentUserDeveloper.value) return;
+        closeToolsMenu();
+        moderationTab.value = tab || 'reports';
+        moderationSearch.value = '';
+        isModerationPanelOpen.value = true;
+        await loadModerationDashboard();
+      };
+
+      const closeModerationPanel = () => {
+        isModerationPanelOpen.value = false;
+      };
+
+      const modDeletePost = async (postId, reportId = null) => {
+        if (!isCurrentUserDeveloper.value || !postId || !window.FeedService) return;
+        const ok = confirm('Remover este post permanentemente da Atividade?');
+        if (!ok) return;
+        moderationBusyId.value = reportId || postId;
+        try {
+          await window.FeedService.deletePost(postId, cloudUser.value.id);
+          if (reportId) {
+            await window.FeedService.updateReportStatus(reportId, 'resolved');
+          }
+          activityPosts.value = activityPosts.value.filter(p => p.id !== postId);
+          moderationPosts.value = moderationPosts.value.filter(p => p.id !== postId);
+          if (reportId) {
+            moderationReports.value = moderationReports.value.map(r => r.id === reportId ? { ...r, status: 'resolved', post_id: null } : r);
+          }
+          moderationPendingCount.value = moderationReports.value.filter(r => r.status === 'pending').length;
+          showToast('Post removido pela moderação.', 'success');
+        } catch (err) {
+          showToast(err.message || 'Erro ao remover post.', 'error');
+        } finally {
+          moderationBusyId.value = '';
+        }
+      };
+
+      const modDismissReport = async (report) => {
+        if (!isCurrentUserDeveloper.value || !report || !report.id || !window.FeedService) return;
+        moderationBusyId.value = report.id;
+        try {
+          await window.FeedService.updateReportStatus(report.id, 'dismissed');
+          moderationReports.value = moderationReports.value.map(r => r.id === report.id ? { ...r, status: 'dismissed' } : r);
+          moderationPendingCount.value = moderationReports.value.filter(r => r.status === 'pending').length;
+          showToast('Denúncia descartada.', 'info');
+        } catch (err) {
+          showToast(err.message || 'Erro ao descartar denúncia.', 'error');
+        } finally {
+          moderationBusyId.value = '';
+        }
+      };
+
+      const modBanUser = async (targetUserId, displayName = '', deletePosts = true) => {
+        if (!isCurrentUserDeveloper.value || !targetUserId || !window.FeedService) return;
+        if (targetUserId === cloudUser.value.id) {
+          showToast('Você não pode banir sua própria conta de desenvolvedor.', 'warning');
+          return;
+        }
+        const reasonInput = prompt(
+          `Motivo do banimento para "${displayName || targetUserId}" (opcional):`,
+          'Violação das regras da comunidade'
+        );
+        if (reasonInput === null) return;
+
+        moderationBusyId.value = targetUserId;
+        try {
+          const res = await window.FeedService.adminBanUser(targetUserId, reasonInput, deletePosts);
+          if (deletePosts) {
+            activityPosts.value = activityPosts.value.filter(p => p.user_id !== targetUserId);
+          }
+          const extra = res && res.deleted_posts ? ` (${res.deleted_posts} post(s) removido(s))` : '';
+          showToast(`Usuário "${displayName || 'selecionado'}" banido${extra}.`, 'success');
+          await loadModerationDashboard();
+        } catch (err) {
+          showToast(err.message || 'Erro ao banir usuário.', 'error');
+        } finally {
+          moderationBusyId.value = '';
+        }
+      };
+
+      const modUnbanUser = async (targetUserId, displayName = '') => {
+        if (!isCurrentUserDeveloper.value || !targetUserId || !window.FeedService) return;
+        const ok = confirm(`Desbanir "${displayName || targetUserId}" e restaurar acesso à Atividade?`);
+        if (!ok) return;
+
+        moderationBusyId.value = targetUserId;
+        try {
+          await window.FeedService.adminUnbanUser(targetUserId);
+          showToast(`Usuário "${displayName || 'selecionado'}" desbanido!`, 'success');
+          await loadModerationDashboard();
+        } catch (err) {
+          showToast(err.message || 'Erro ao desbanir usuário.', 'error');
+        } finally {
+          moderationBusyId.value = '';
+        }
+      };
+
+      const modPurgeUser = async (targetUserId, displayName = '') => {
+        if (!isCurrentUserDeveloper.value || !targetUserId || !window.FeedService) return;
+        if (targetUserId === cloudUser.value.id) {
+          showToast('Você não pode limpar sua própria conta de desenvolvedor.', 'warning');
+          return;
+        }
+        const ok = confirm(
+          `ATENÇÃO: Isso vai APAGAR PERMANENTEMENTE todos os dados de "${displayName || targetUserId}" no Nota 11 (posts, curtidas, seguidores, perfil social e biblioteca na nuvem) e bloquear o usuário.\n\nDeseja continuar?`
+        );
+        if (!ok) return;
+
+        const reasonInput = prompt('Motivo da remoção da conta:', 'Conta removida pela moderação');
+        if (reasonInput === null) return;
+
+        moderationBusyId.value = targetUserId;
+        try {
+          await window.FeedService.adminPurgeUserData(targetUserId, reasonInput);
+          activityPosts.value = activityPosts.value.filter(p => p.user_id !== targetUserId);
+          activitySuggestedUsers.value = activitySuggestedUsers.value.filter(u => u.user_id !== targetUserId);
+          showToast(`Dados da conta "${displayName || targetUserId}" removidos e conta bloqueada.`, 'success');
+          await loadModerationDashboard();
+        } catch (err) {
+          showToast(err.message || 'Erro ao limpar conta.', 'error');
+        } finally {
+          moderationBusyId.value = '';
         }
       };
 
@@ -10081,7 +10372,9 @@ Headset / Áudio: `;
             applyAuthDisplayNameIfDefault(user);
             syncSocialProfileQuietly();
             loadActivityFollowSummary();
+            checkMyBanStatus();
             checkAndAutoPublishCurrentRelease();
+            refreshPendingReportsBadge();
           }
 
           window.SupabaseService.onAuthStateChange(async (event, session) => {
@@ -10107,6 +10400,9 @@ Headset / Áudio: `;
               followingUserIds.value = [];
               followersCount.value = 0;
               followingCount.value = 0;
+              myBanStatus.value = { banned: false, reason: '', bannedAt: null };
+              moderationPendingCount.value = 0;
+              isModerationPanelOpen.value = false;
               refreshLucideIcons();
             }
           });
@@ -11058,6 +11354,40 @@ Headset / Áudio: `;
         openAuthorPublicProfile,
         formatRelativeTime,
         getActivityEventLabel,
+
+        // Moderação Admin & Denúncia de Posts
+        REPORT_REASONS,
+        myBanStatus,
+        isReportPostModalOpen,
+        reportTargetPost,
+        reportReason,
+        reportDetails,
+        isSubmittingReport,
+        openReportPostModal,
+        closeReportPostModal,
+        submitPostReport,
+        isModerationPanelOpen,
+        moderationTab,
+        isModerationLoading,
+        moderationNeedsMigration,
+        moderationPendingCount,
+        moderationReports,
+        moderationPosts,
+        moderationUsers,
+        moderationBanned,
+        moderationSearch,
+        moderationBusyId,
+        filteredModerationReports,
+        filteredModerationPosts,
+        filteredModerationUsers,
+        openModerationPanel,
+        closeModerationPanel,
+        loadModerationDashboard,
+        modDeletePost,
+        modDismissReport,
+        modBanUser,
+        modUnbanUser,
+        modPurgeUser,
 
         // Edição Massiva
         isBatchEditMode,

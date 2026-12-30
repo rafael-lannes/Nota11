@@ -41,7 +41,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='25' fill='%2312141c'/><rect x='3' y='3' width='94' height='94' rx='22' fill='none' stroke='%23f59e0b' stroke-width='6'/><text x='50%' y='69%' font-family='system-ui, -apple-system, sans-serif' font-weight='900' font-size='56' fill='%23f59e0b' text-anchor='middle'>11</text></svg>">
 
   <!-- Estilos Customizados & Modo Mobile Adaptativo -->
-  <link rel="stylesheet" href="css/styles.css?v=1.4.10">
+  <link rel="stylesheet" href="css/styles.css?v=1.4.11">
   <link rel="stylesheet" href="css/mobile.css?v=1.0.2">
 </head>
 <body class="bg-[#090a0f] text-slate-200 min-h-screen antialiased selection:bg-purple-600 selection:text-white">
@@ -7844,6 +7844,18 @@
             </div>
 
             <button
+              v-if="isCurrentUserDeveloper"
+              type="button"
+              @click="openModerationPanel('reports')"
+              class="mod-trigger-btn"
+              title="Abrir Painel de Moderação (Admin)"
+            >
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              <span>Moderação</span>
+              <span v-if="moderationPendingCount > 0" class="mod-pending-pill">{{ moderationPendingCount }}</span>
+            </button>
+
+            <button
               type="button"
               @click="loadActivityFeed(true)"
               :disabled="isActivityLoading"
@@ -7873,6 +7885,18 @@
         <div v-else-if="activityError" class="store-alert-error p-3.5 rounded-2xl text-xs font-semibold flex items-center gap-2">
           <i data-lucide="alert-circle" class="w-4 h-4 flex-shrink-0"></i>
           <span>{{ activityError }}</span>
+        </div>
+
+        <!-- Aviso de Conta Suspensa (quando o usuário logado estiver banido) -->
+        <div v-if="myBanStatus && myBanStatus.banned" class="store-alert-error p-4 rounded-2xl text-xs space-y-1">
+          <div class="font-extrabold text-sm flex items-center gap-2">
+            <svg class="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+            <span>Sua conta está suspensa na Atividade</span>
+          </div>
+          <p class="leading-relaxed">
+            Você ainda pode visualizar o feed, mas publicações, curtidas Nota 11, seguidores e denúncias foram bloqueados pela moderação.
+            <span v-if="myBanStatus.reason"> Motivo: <strong>{{ myBanStatus.reason }}</strong></span>
+          </p>
         </div>
 
         <!-- Banner Exclusivo do Desenvolvedor: Atualização Oficial Pendente -->
@@ -8129,7 +8153,7 @@
                     </div>
                   </div>
 
-                  <!-- Botão Seguir (outros usuários) ou Apagar (próprio post) -->
+                  <!-- Botão Seguir (outros usuários), Denunciar, Silenciar ou Apagar (próprio post / moderação) -->
                   <div class="flex items-center gap-1.5 flex-shrink-0">
                     <button
                       v-if="!cloudUser || post.user_id !== cloudUser.id"
@@ -8142,23 +8166,40 @@
                       <span>{{ isFollowingUser(post.user_id) ? '✓ Seguindo' : '+ Seguir' }}</span>
                     </button>
 
+                    <!-- Botão Denunciar Post (para posts de outros usuários que não sejam atualização oficial) -->
                     <button
-                      v-if="cloudUser && post.user_id === cloudUser.id"
+                      v-if="post.type !== 'release' && (!cloudUser || post.user_id !== cloudUser.id)"
                       type="button"
-                      @click="deleteActivityPost(post)"
-                      class="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-rose-400 cursor-pointer"
-                      title="Apagar este post"
+                      @click="openReportPostModal(post)"
+                      class="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-500 hover:text-amber-300 cursor-pointer"
+                      title="Denunciar este post à moderação"
+                      aria-label="Denunciar post"
                     >
-                      <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>
                     </button>
+
+                    <!-- Botão Silenciar (para posts de outros usuários) -->
                     <button
-                      v-else
+                      v-if="!cloudUser || post.user_id !== cloudUser.id"
                       type="button"
                       @click="muteActivityUser(post.user_id, post.author?.display_name)"
                       class="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-500 hover:text-slate-200 cursor-pointer"
                       title="Silenciar este usuário na sua timeline"
+                      aria-label="Silenciar usuário"
                     >
-                      <i data-lucide="eye-off" class="w-3.5 h-3.5"></i>
+                      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+                    </button>
+
+                    <!-- Botão Apagar Post (próprio post OU Admin/Developer moderando qualquer post) -->
+                    <button
+                      v-if="cloudUser && (post.user_id === cloudUser.id || isCurrentUserDeveloper)"
+                      type="button"
+                      @click="deleteActivityPost(post)"
+                      class="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-rose-400 cursor-pointer"
+                      :title="post.user_id === cloudUser.id ? 'Apagar este post' : 'Moderação: apagar post deste usuário'"
+                      aria-label="Apagar post"
+                    >
+                      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
                     </button>
                   </div>
                 </div>
@@ -16091,6 +16132,404 @@
     </div>
 
     <!-- ====================================================================
+         MODAL 21: DENUNCIAR POST (COMUNIDADE)
+         ==================================================================== -->
+    <div
+      v-if="isReportPostModalOpen && reportTargetPost"
+      @mousedown.self="closeReportPostModal"
+      class="collection-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-150"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Denunciar post"
+    >
+      <div class="w-full max-w-md rounded-3xl bg-[#10131e] border border-amber-500/40 shadow-2xl overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-400 flex items-center justify-center flex-shrink-0">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>
+            </div>
+            <div>
+              <h3 class="font-heading font-extrabold text-base text-white">Denunciar Post</h3>
+              <p class="text-[11px] text-slate-400">Autor: {{ (reportTargetPost.author && reportTargetPost.author.display_name) || 'Jogador' }}</p>
+            </div>
+          </div>
+          <button type="button" @click="closeReportPostModal" class="w-8 h-8 rounded-xl bg-slate-800 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer" aria-label="Fechar">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <div class="p-5 space-y-4">
+          <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-300 line-clamp-3">
+            {{ reportTargetPost.content || (reportTargetPost.game_meta && reportTargetPost.game_meta.title ? ('Atividade sobre: ' + reportTargetPost.game_meta.title) : 'Post na Atividade') }}
+          </div>
+
+          <div class="space-y-2">
+            <label class="text-xs font-bold text-slate-200 block">Motivo da denúncia</label>
+            <div class="space-y-1.5">
+              <button
+                v-for="r in REPORT_REASONS"
+                :key="'rep_' + r"
+                type="button"
+                @click="reportReason = r"
+                class="report-reason-pill"
+                :class="{ 'is-selected': reportReason === r }"
+              >
+                {{ r }}
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <label class="text-xs font-bold text-slate-300 block">Detalhes adicionais (opcional)</label>
+            <textarea
+              v-model="reportDetails"
+              maxlength="300"
+              rows="2"
+              placeholder="Explique brevemente o problema (máx. 300 caracteres)..."
+              class="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 resize-none"
+            ></textarea>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+            <button type="button" @click="closeReportPostModal" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-200 text-xs font-bold cursor-pointer">
+              Cancelar
+            </button>
+            <button
+              type="button"
+              @click="submitPostReport"
+              :disabled="isSubmittingReport"
+              class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-black shadow-md cursor-pointer disabled:opacity-50"
+            >
+              {{ isSubmittingReport ? 'Enviando...' : 'Enviar Denúncia' }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====================================================================
+         MODAL 22: PAINEL DE MODERAÇÃO (EXCLUSIVO ADMIN / DEVELOPER)
+         ==================================================================== -->
+    <div
+      v-if="isModerationPanelOpen && isCurrentUserDeveloper"
+      @mousedown.self="closeModerationPanel"
+      class="collection-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-150"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Painel de Moderação"
+    >
+      <div class="w-full max-w-4xl max-h-[90vh] rounded-3xl bg-[#0e111a] border border-emerald-500/40 shadow-2xl flex flex-col overflow-hidden">
+        <!-- Cabeçalho -->
+        <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-3 flex-shrink-0 bg-[#121624]">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 flex items-center justify-center flex-shrink-0">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h3 class="font-heading font-black text-lg text-white leading-tight">Painel de Moderação</h3>
+                <span class="dev-badge">&lt;/&gt; developer</span>
+              </div>
+              <p class="text-[11px] text-slate-400">Gerencie denúncias, modere posts, bana/desbana e limpe contas.</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 flex-shrink-0">
+            <button
+              type="button"
+              @click="loadModerationDashboard"
+              :disabled="isModerationLoading"
+              class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <svg v-if="isModerationLoading" class="w-3.5 h-3.5 animate-spin text-emerald-400" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
+              <span>Atualizar</span>
+            </button>
+            <button type="button" @click="closeModerationPanel" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer" aria-label="Fechar">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Barra de Abas + Busca -->
+        <div class="px-5 py-3 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 flex-shrink-0 bg-[#0c0f17]">
+          <div class="flex items-center gap-1.5 flex-wrap flex-shrink-0">
+            <button
+              type="button"
+              @click="moderationTab = 'reports'"
+              :class="moderationTab === 'reports' ? 'bg-indigo-600 text-white font-bold' : 'bg-slate-900 text-slate-400 hover:text-white'"
+              class="px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <span>Denúncias</span>
+              <span v-if="moderationPendingCount > 0" class="mod-pending-pill">{{ moderationPendingCount }}</span>
+            </button>
+            <button
+              type="button"
+              @click="moderationTab = 'posts'"
+              :class="moderationTab === 'posts' ? 'bg-indigo-600 text-white font-bold' : 'bg-slate-900 text-slate-400 hover:text-white'"
+              class="px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <span>Posts</span>
+              <span class="text-[10px] font-mono opacity-80">({{ moderationPosts.length }})</span>
+            </button>
+            <button
+              type="button"
+              @click="moderationTab = 'users'"
+              :class="moderationTab === 'users' ? 'bg-indigo-600 text-white font-bold' : 'bg-slate-900 text-slate-400 hover:text-white'"
+              class="px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <span>Usuários</span>
+              <span class="text-[10px] font-mono opacity-80">({{ moderationUsers.length }})</span>
+            </button>
+            <button
+              type="button"
+              @click="moderationTab = 'banned'"
+              :class="moderationTab === 'banned' ? 'bg-indigo-600 text-white font-bold' : 'bg-slate-900 text-slate-400 hover:text-white'"
+              class="px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <span>Banidos</span>
+              <span class="text-[10px] font-mono opacity-80">({{ moderationBanned.length }})</span>
+            </button>
+          </div>
+
+          <input
+            v-if="moderationTab !== 'banned'"
+            v-model="moderationSearch"
+            type="text"
+            placeholder="Filtrar por usuário, texto ou motivo..."
+            class="w-full sm:max-w-xs px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+          />
+        </div>
+
+        <!-- Corpo Rolável -->
+        <div class="p-5 overflow-y-auto space-y-3 flex-1">
+          <!-- Aviso se SQL de moderação ainda não foi aplicado -->
+          <div v-if="moderationNeedsMigration" class="store-alert-warn p-4 rounded-2xl text-xs space-y-1.5">
+            <strong class="block text-sm">SQL de moderação pendente no Supabase</strong>
+            <p class="leading-relaxed">
+              Execute o arquivo <strong class="font-mono">supabase_schema.sql</strong> atualizado no <strong>SQL Editor</strong> do Supabase para criar as tabelas <code class="font-mono">banned_users</code>, <code class="font-mono">post_reports</code> e as funções RPC de moderação, e depois clique em <strong>Atualizar</strong>.
+            </p>
+          </div>
+
+          <!-- Loading -->
+          <div v-else-if="isModerationLoading" class="py-12 text-center space-y-2">
+            <div class="w-8 h-8 border-4 border-emerald-500/30 border-t-emerald-500 rounded-full animate-spin mx-auto"></div>
+            <p class="text-xs text-slate-400">Carregando dados de moderação...</p>
+          </div>
+
+          <!-- ABA 1: DENÚNCIAS -->
+          <template v-else-if="moderationTab === 'reports'">
+            <div v-if="filteredModerationReports.length === 0" class="py-10 text-center text-xs text-slate-400">
+              Nenhuma denúncia registrada até o momento. 🎉
+            </div>
+            <div
+              v-for="rep in filteredModerationReports"
+              :key="'mrep_' + rep.id"
+              class="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-2.5"
+            >
+              <div class="flex items-start justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-2 flex-wrap text-xs">
+                  <span
+                    class="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                    :class="rep.status === 'pending' ? 'mod-status-pending' : (rep.status === 'resolved' ? 'mod-status-resolved' : 'mod-status-dismissed')"
+                  >
+                    {{ rep.status === 'pending' ? '● Pendente' : (rep.status === 'resolved' ? '✓ Resolvida' : 'Descartada') }}
+                  </span>
+                  <strong class="text-white">{{ rep.reason }}</strong>
+                  <span class="text-slate-500">•</span>
+                  <span class="text-slate-400">{{ formatRelativeTime(rep.created_at) }}</span>
+                </div>
+                <span class="text-[11px] text-slate-400">
+                  Denunciado por <strong class="text-slate-200">{{ rep.reporter?.display_name || 'Usuário' }}</strong>
+                </span>
+              </div>
+
+              <div class="p-3 rounded-xl bg-slate-900 border border-slate-800 text-xs space-y-1">
+                <div class="text-[11px] text-slate-400">
+                  Autor do post: <strong class="text-white">{{ rep.author?.display_name || 'Jogador' }}</strong>
+                  <span v-if="rep.author && rep.author.handle" class="font-mono text-slate-500"> @{{ rep.author.handle }}</span>
+                </div>
+                <p class="text-slate-200 whitespace-pre-wrap break-words">{{ rep.post_excerpt || '(Sem texto)' }}</p>
+                <p v-if="rep.details" class="text-[11px] text-amber-300 pt-1 border-t border-slate-800">
+                  Nota do denunciante: "{{ rep.details }}"
+                </p>
+              </div>
+
+              <div class="flex items-center gap-2 flex-wrap pt-1">
+                <button
+                  v-if="rep.post_id"
+                  type="button"
+                  @click="modDeletePost(rep.post_id, rep.id)"
+                  :disabled="moderationBusyId === rep.id || moderationBusyId === rep.post_id"
+                  class="mod-danger-btn px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  Apagar Post &amp; Resolver
+                </button>
+                <button
+                  v-if="rep.post_author_id && !isDeveloperAccount(rep.post_author_id)"
+                  type="button"
+                  @click="modBanUser(rep.post_author_id, rep.author?.display_name, true)"
+                  :disabled="moderationBusyId === rep.post_author_id"
+                  class="mod-warn-btn px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  Banir Autor (+ apagar posts)
+                </button>
+                <button
+                  v-if="rep.status === 'pending'"
+                  type="button"
+                  @click="modDismissReport(rep)"
+                  :disabled="moderationBusyId === rep.id"
+                  class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  Descartar
+                </button>
+              </div>
+            </div>
+          </template>
+
+          <!-- ABA 2: POSTS RECENTES -->
+          <template v-else-if="moderationTab === 'posts'">
+            <div v-if="filteredModerationPosts.length === 0" class="py-10 text-center text-xs text-slate-400">
+              Nenhum post encontrado.
+            </div>
+            <div
+              v-for="mp in filteredModerationPosts"
+              :key="'mp_' + mp.id"
+              class="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 flex flex-col sm:flex-row sm:items-start justify-between gap-3"
+            >
+              <div class="min-w-0 space-y-1 flex-1">
+                <div class="flex items-center gap-2 flex-wrap text-xs">
+                  <strong class="text-white">{{ mp.author?.display_name || 'Jogador' }}</strong>
+                  <span v-if="mp.author && mp.author.handle" class="font-mono text-slate-400">@{{ mp.author.handle }}</span>
+                  <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] font-mono">{{ mp.type }}</span>
+                  <span class="text-[11px] text-slate-500">{{ formatRelativeTime(mp.created_at) }}</span>
+                </div>
+                <p class="text-xs text-slate-200 line-clamp-3 break-words">
+                  {{ mp.content || (mp.game_meta && mp.game_meta.title ? ('[Jogo] ' + mp.game_meta.title) : '(Sem conteúdo)') }}
+                </p>
+              </div>
+              <div class="flex items-center gap-1.5 flex-shrink-0">
+                <button
+                  type="button"
+                  @click="modDeletePost(mp.id)"
+                  :disabled="moderationBusyId === mp.id"
+                  class="mod-danger-btn px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  Apagar
+                </button>
+                <button
+                  v-if="!isDeveloperAccount(mp.user_id)"
+                  type="button"
+                  @click="modBanUser(mp.user_id, mp.author?.display_name, true)"
+                  :disabled="moderationBusyId === mp.user_id"
+                  class="mod-warn-btn px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  Banir
+                </button>
+              </div>
+            </div>
+          </template>
+
+          <!-- ABA 3: USUÁRIOS -->
+          <template v-else-if="moderationTab === 'users'">
+            <div v-if="filteredModerationUsers.length === 0" class="py-10 text-center text-xs text-slate-400">
+              Nenhum usuário encontrado.
+            </div>
+            <div
+              v-for="mu in filteredModerationUsers"
+              :key="'mu_' + mu.user_id"
+              class="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            >
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-9 h-9 rounded-xl overflow-hidden bg-slate-800 border border-slate-700 flex items-center justify-center flex-shrink-0">
+                  <img v-if="mu.avatar_url" :src="mu.avatar_url" alt="" class="w-full h-full object-cover" loading="lazy" />
+                  <span v-else class="text-xs font-black text-amber-400">{{ (mu.display_name || 'J').charAt(0).toUpperCase() }}</span>
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <strong class="text-xs sm:text-sm text-white truncate">{{ mu.display_name || 'Jogador' }}</strong>
+                    <span v-if="isDeveloperAccount(mu.user_id)" class="dev-badge">&lt;/&gt; developer</span>
+                    <span v-else-if="mu.isBanned" class="mod-status-banned px-2 py-0.5 rounded-full text-[10px] font-bold">Banido</span>
+                  </div>
+                  <div class="text-[11px] font-mono text-slate-400 truncate">
+                    @{{ mu.handle || 'sem_handle' }} • {{ String(mu.user_id).slice(0, 8) }}...
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1.5 flex-wrap flex-shrink-0">
+                <button
+                  type="button"
+                  @click="openAuthorPublicProfile(mu.user_id)"
+                  class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold cursor-pointer"
+                >
+                  Perfil
+                </button>
+                <template v-if="!isDeveloperAccount(mu.user_id)">
+                  <button
+                    v-if="!mu.isBanned"
+                    type="button"
+                    @click="modBanUser(mu.user_id, mu.display_name, true)"
+                    :disabled="moderationBusyId === mu.user_id"
+                    class="mod-warn-btn px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    Banir
+                  </button>
+                  <button
+                    v-else
+                    type="button"
+                    @click="modUnbanUser(mu.user_id, mu.display_name)"
+                    :disabled="moderationBusyId === mu.user_id"
+                    class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    Desbanir
+                  </button>
+                  <button
+                    type="button"
+                    @click="modPurgeUser(mu.user_id, mu.display_name)"
+                    :disabled="moderationBusyId === mu.user_id"
+                    class="mod-danger-btn px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50"
+                    title="Apaga todos os dados no Nota 11 e bloqueia a conta"
+                  >
+                    Limpar Conta
+                  </button>
+                </template>
+              </div>
+            </div>
+          </template>
+
+          <!-- ABA 4: BANIDOS -->
+          <template v-else-if="moderationTab === 'banned'">
+            <div v-if="moderationBanned.length === 0" class="py-10 text-center text-xs text-slate-400">
+              Nenhum usuário banido no momento.
+            </div>
+            <div
+              v-for="mb in moderationBanned"
+              :key="'mb_' + mb.user_id"
+              class="p-3.5 rounded-2xl bg-slate-950 border border-rose-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            >
+              <div class="min-w-0 space-y-0.5">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <strong class="text-xs sm:text-sm text-white">{{ mb.profile?.display_name || 'Conta removida' }}</strong>
+                  <span class="text-[11px] font-mono text-slate-400">{{ String(mb.user_id).slice(0, 12) }}...</span>
+                  <span class="text-[11px] text-slate-500">• {{ formatRelativeTime(mb.banned_at) }}</span>
+                </div>
+                <p class="text-xs text-rose-300">Motivo: {{ mb.reason || 'Não informado' }}</p>
+              </div>
+              <button
+                type="button"
+                @click="modUnbanUser(mb.user_id, mb.profile?.display_name)"
+                :disabled="moderationBusyId === mb.user_id"
+                class="px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer disabled:opacity-50 flex-shrink-0"
+              >
+                Desbanir
+              </button>
+            </div>
+          </template>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====================================================================
          BARRA DE NAVEGAÇÃO INFERIOR MOBILE ERGONÔMICA (5 ITENS, >= 48px)
          ==================================================================== -->
     <nav v-if="isMobileMode && !isGuestHeaderMode" class="mobile-bottom-nav flex items-center justify-around gap-1 select-none" aria-label="Navegação principal mobile">
@@ -16200,9 +16639,9 @@
   <script src="js/services/igdbService.js?v=1.6.0"></script>
   <script src="js/services/hltbService.js?v=1.3.0"></script>
   <script src="js/services/supabaseService.js?v=1.4.0"></script>
-  <script src="js/services/feedService.js?v=1.1.0"></script>
+  <script src="js/services/feedService.js?v=1.2.0"></script>
   <script src="js/services/storageService.js?v=1.4.2"></script>
   <script src="js/services/storeImportService.js?v=1.0.1"></script>
-  <script src="js/app.js?v=1.5.28"></script>
+  <script src="js/app.js?v=1.5.29"></script>
 </body>
 </html>
