@@ -306,8 +306,8 @@ function initApp() {
       const isSetupModalOpen = ref(false);
       const isResetProfileConfirmOpen = ref(false);
       const isAboutOpen = ref(false);
-      const appVersion = ref('beta Web 1.5');
-      const appVersionDisplay = ref('beta Web 1.5');
+      const appVersion = ref('Cecilia v1.0');
+      const appVersionDisplay = ref('Cecilia v1.0');
       const isToolsMenuOpen = ref(false);
       const isNowPlayingMenuOpen = ref(false);
       const isShareModalOpen = ref(false);
