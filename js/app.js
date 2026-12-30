@@ -7859,6 +7859,7 @@ Headset / Áudio: `;
       // FEED "ATIVIDADE" (SOCIAL: GLOBAL / SEGUINDO, POSTS 1000 CHARS, NOTA 11)
       // =======================================================================
       const ACTIVITY_MAX_CHARS = 1000;
+      const ACTIVITY_RELEASE_MAX_CHARS = 2500;
       const activitySubTab = ref('global'); // 'global' | 'following'
       const activityPosts = ref([]);
       const isActivityLoading = ref(false);
@@ -7868,10 +7869,16 @@ Headset / Áudio: `;
       const activityError = ref('');
 
       const activityComposerText = ref('');
+      const activityComposerIsRelease = ref(false);
       const activityAttachedGame = ref(null);
       const activityGameSearchQuery = ref('');
       const isActivityGamePickerOpen = ref(false);
       const isActivityPosting = ref(false);
+
+      const pendingReleaseNote = ref(null);
+      const releaseMigrationNeeded = ref(false);
+      const isPublishingRelease = ref(false);
+      let _releaseCheckInFlight = false;
 
       const followingUserIds = ref([]);
       const followersCount = ref(0);
@@ -7888,19 +7895,31 @@ Headset / Áudio: `;
       let _activitySearchTimer = null;
       const _recentAutoPosts = new Map(); // anti-flood: chave "type::titulo" -> timestamp
 
+      const isCurrentUserDeveloper = computed(() => {
+        return Boolean(cloudUser.value && window.FeedService && window.FeedService.isDeveloperAccount(cloudUser.value.id));
+      });
+
+      const isDeveloperAccount = (userId) => {
+        return Boolean(window.FeedService && window.FeedService.isDeveloperAccount(userId));
+      };
+
       const isAutoShareActivityEnabled = computed(() => {
         return !(userProfile.value && userProfile.value.autoShareActivity === false);
       });
 
+      const activityCurrentMaxChars = computed(() => {
+        return (isCurrentUserDeveloper.value && activityComposerIsRelease.value) ? ACTIVITY_RELEASE_MAX_CHARS : ACTIVITY_MAX_CHARS;
+      });
+
       const activityCharCount = computed(() => (activityComposerText.value || '').length);
-      const activityCharsRemaining = computed(() => ACTIVITY_MAX_CHARS - activityCharCount.value);
+      const activityCharsRemaining = computed(() => activityCurrentMaxChars.value - activityCharCount.value);
 
       const visibleActivityPosts = computed(() => {
         const mutedSet = new Set(mutedUserIds.value || []);
-        const list = (activityPosts.value || []).filter(p => !mutedSet.has(p.user_id));
+        const list = (activityPosts.value || []).filter(p => p.type === 'release' || !mutedSet.has(p.user_id));
         if (activitySubTab.value === 'following' && cloudUser.value) {
           const allowed = new Set([...(followingUserIds.value || []), cloudUser.value.id]);
-          return list.filter(p => allowed.has(p.user_id));
+          return list.filter(p => p.type === 'release' || allowed.has(p.user_id));
         }
         return list;
       });
@@ -8032,10 +8051,94 @@ Headset / Áudio: `;
         }
       };
 
+      const publishPendingReleaseNow = async (silentAuto = false) => {
+        if (!isCurrentUserDeveloper.value || !window.FeedService || isPublishingRelease.value) return;
+        const rel = pendingReleaseNote.value || window.FeedService.CURRENT_RELEASE;
+        if (!rel || !rel.tag) return;
+
+        isPublishingRelease.value = true;
+        try {
+          await syncSocialProfileQuietly();
+          const created = await window.FeedService.createPost({
+            userId: cloudUser.value.id,
+            type: 'release',
+            content: rel.content,
+            releaseTag: rel.tag,
+            releaseMeta: {
+              version: rel.version,
+              title: rel.title
+            }
+          });
+
+          pendingReleaseNote.value = null;
+          releaseMigrationNeeded.value = false;
+
+          if (created && !created.alreadyPublished) {
+            const authorSnapshot = {
+              user_id: cloudUser.value.id,
+              handle: window.FeedService.normalizeHandle(userProfile.value.nickname || userProfile.value.name || '') || 'ranesu',
+              display_name: userProfile.value.name || userProfile.value.nickname || 'Ranesu',
+              avatar_url: userProfile.value.avatarUrl || '',
+              bio: userProfile.value.bio || ''
+            };
+            const exists = activityPosts.value.some(p => p.id === created.id);
+            if (!exists) {
+              activityPosts.value = [
+                { ...created, author: authorSnapshot, likesCount: 0, likedByMe: false },
+                ...activityPosts.value
+              ];
+            }
+            showToast(`✨ Atualização oficial "${rel.version}" publicada na Atividade!`, 'gold');
+          } else if (!silentAuto) {
+            showToast(`A atualização "${rel.version}" já foi publicada anteriormente.`, 'info');
+          }
+          nextTick(() => refreshLucideIcons());
+        } catch (err) {
+          if (err && err.needsReleaseMigration) {
+            releaseMigrationNeeded.value = true;
+            pendingReleaseNote.value = rel;
+            if (!silentAuto) {
+              showToast(err.message, 'warning');
+            }
+          } else if (!silentAuto) {
+            showToast(err.message || 'Falha ao publicar atualização oficial.', 'error');
+          }
+        } finally {
+          isPublishingRelease.value = false;
+        }
+      };
+
+      const checkAndAutoPublishCurrentRelease = async () => {
+        if (!isCurrentUserDeveloper.value || !window.FeedService || _releaseCheckInFlight) return;
+        const rel = window.FeedService.CURRENT_RELEASE;
+        if (!rel || !rel.tag) return;
+
+        _releaseCheckInFlight = true;
+        try {
+          const check = await window.FeedService.hasReleaseBeenPublished(rel.tag);
+          if (check.published) {
+            pendingReleaseNote.value = null;
+            releaseMigrationNeeded.value = false;
+            return;
+          }
+          if (check.needsMigration) {
+            pendingReleaseNote.value = rel;
+            releaseMigrationNeeded.value = true;
+            return;
+          }
+          // Schema pronto e versão ainda não postada -> publica automaticamente 1 única vez!
+          pendingReleaseNote.value = rel;
+          await publishPendingReleaseNow(true);
+        } finally {
+          _releaseCheckInFlight = false;
+        }
+      };
+
       const onOpenActivityPage = async () => {
         if (cloudUser.value) {
           await syncSocialProfileQuietly();
           await loadActivityFollowSummary();
+          await checkAndAutoPublishCurrentRelease();
         }
         await Promise.all([
           loadActivityFeed(true),
@@ -8085,12 +8188,15 @@ Headset / Áudio: `;
           return;
         }
         const text = (activityComposerText.value || '').trim();
+        const isOfficialReleasePost = Boolean(isCurrentUserDeveloper.value && activityComposerIsRelease.value);
+        const maxAllowed = isOfficialReleasePost ? ACTIVITY_RELEASE_MAX_CHARS : ACTIVITY_MAX_CHARS;
+
         if (!text && !activityAttachedGame.value) {
           showToast('Escreva uma mensagem ou vincule um jogo para publicar.', 'warning');
           return;
         }
-        if (text.length > ACTIVITY_MAX_CHARS) {
-          showToast(`O post excede o limite de ${ACTIVITY_MAX_CHARS} caracteres.`, 'error');
+        if (text.length > maxAllowed) {
+          showToast(`O post excede o limite de ${maxAllowed} caracteres.`, 'error');
           return;
         }
 
@@ -8107,9 +8213,10 @@ Headset / Áudio: `;
           await syncSocialProfileQuietly();
           const created = await window.FeedService.createPost({
             userId: cloudUser.value.id,
-            type: 'post',
+            type: isOfficialReleasePost ? 'release' : 'post',
             content: text,
-            game: activityAttachedGame.value
+            game: isOfficialReleasePost ? null : activityAttachedGame.value,
+            releaseMeta: isOfficialReleasePost ? { version: appVersion.value, title: `Atualização ${appVersion.value}` } : null
           });
 
           _lastManualPostAt = Date.now();
@@ -8132,13 +8239,17 @@ Headset / Áudio: `;
           ];
 
           activityComposerText.value = '';
+          activityComposerIsRelease.value = false;
           activityAttachedGame.value = null;
           isActivityGamePickerOpen.value = false;
-          showToast('Post publicado na Atividade!', 'success');
+          showToast(isOfficialReleasePost ? '✨ Atualização oficial publicada na Atividade!' : 'Post publicado na Atividade!', isOfficialReleasePost ? 'gold' : 'success');
           nextTick(() => refreshLucideIcons());
         } catch (err) {
           if (err && err.schemaMissing) {
             activitySchemaMissing.value = true;
+          }
+          if (err && err.needsReleaseMigration) {
+            releaseMigrationNeeded.value = true;
           }
           showToast(err.message || 'Erro ao publicar post.', 'error');
         } finally {
@@ -8320,6 +8431,7 @@ Headset / Áudio: `;
       };
 
       const getActivityEventLabel = (type) => {
+        if (type === 'release') return 'Atualização Oficial';
         if (type === 'finished') return 'zerou um jogo';
         if (type === 'playing') return 'começou a jogar';
         if (type === 'backlog') return 'adicionou ao backlog';
@@ -9836,6 +9948,7 @@ Headset / Áudio: `;
             await checkAndSyncCloud({ isManual: false, silent: true });
             syncSocialProfileQuietly();
             loadActivityFollowSummary();
+            checkAndAutoPublishCurrentRelease();
           }
 
           window.SupabaseService.onAuthStateChange(async (event, session) => {
@@ -10734,6 +10847,7 @@ Headset / Áudio: `;
 
         // Feed "Atividade" (Social: Global / Seguindo, Posts 1000 chars, Curtida Nota 11)
         ACTIVITY_MAX_CHARS,
+        ACTIVITY_RELEASE_MAX_CHARS,
         activitySubTab,
         activityPosts,
         visibleActivityPosts,
@@ -10743,6 +10857,8 @@ Headset / Áudio: `;
         activitySchemaMissing,
         activityError,
         activityComposerText,
+        activityComposerIsRelease,
+        activityCurrentMaxChars,
         activityCharCount,
         activityCharsRemaining,
         activityAttachedGame,
@@ -10750,6 +10866,12 @@ Headset / Áudio: `;
         isActivityGamePickerOpen,
         activityAttachableGames,
         isActivityPosting,
+        isCurrentUserDeveloper,
+        isDeveloperAccount,
+        pendingReleaseNote,
+        releaseMigrationNeeded,
+        isPublishingRelease,
+        publishPendingReleaseNow,
         followingUserIds,
         followersCount,
         followingCount,

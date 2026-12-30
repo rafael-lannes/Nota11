@@ -119,23 +119,63 @@ CREATE TRIGGER trigger_social_profiles_updated_at
     EXECUTE FUNCTION public.handle_updated_at();
 
 -- ============================================================================
--- 3. FEED "ATIVIDADE" - POSTS E EVENTOS AUTOMÁTICOS (feed_posts)
--- Tipos: 'post' (texto até 1000 chars), 'finished' (zerado), 'playing', 'backlog'
+-- 3. FEED "ATIVIDADE" - POSTS, EVENTOS AUTOMÁTICOS E ATUALIZAÇÕES (feed_posts)
+-- Tipos: 'post' (até 1000 chars), 'finished', 'playing', 'backlog',
+--        'release' (atualização oficial do dev, até 2500 chars, única por versão)
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS public.feed_posts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-    type TEXT NOT NULL CHECK (type IN ('post', 'finished', 'playing', 'backlog')),
-    content TEXT NOT NULL DEFAULT '' CHECK (char_length(content) <= 1000),
+    type TEXT NOT NULL CHECK (type IN ('post', 'finished', 'playing', 'backlog', 'release')),
+    content TEXT NOT NULL DEFAULT '' CHECK (
+        (type = 'release' AND char_length(content) <= 2500)
+        OR (type <> 'release' AND char_length(content) <= 1000)
+    ),
     game_meta JSONB DEFAULT NULL,
+    release_tag TEXT DEFAULT NULL,
     created_at TIMESTAMPTZ DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL
 );
+
+-- Migração idempotente para bases existentes (adiciona release_tag, tipo 'release' e limite 2500 chars)
+ALTER TABLE public.feed_posts ADD COLUMN IF NOT EXISTS release_tag TEXT DEFAULT NULL;
+
+DO $$
+DECLARE
+    c RECORD;
+BEGIN
+    FOR c IN
+        SELECT conname
+        FROM pg_constraint
+        WHERE conrelid = 'public.feed_posts'::regclass
+          AND contype = 'c'
+    LOOP
+        EXECUTE format('ALTER TABLE public.feed_posts DROP CONSTRAINT IF EXISTS %I', c.conname);
+    END LOOP;
+END $$;
+
+ALTER TABLE public.feed_posts
+    ADD CONSTRAINT feed_posts_type_check
+    CHECK (type IN ('post', 'finished', 'playing', 'backlog', 'release'));
+
+ALTER TABLE public.feed_posts
+    ADD CONSTRAINT feed_posts_content_length_check
+    CHECK (
+        (type = 'release' AND char_length(content) <= 2500)
+        OR (type <> 'release' AND char_length(content) <= 1000)
+    );
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_feed_posts_release_tag_unique
+    ON public.feed_posts (release_tag)
+    WHERE release_tag IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_feed_posts_created_at
     ON public.feed_posts (created_at DESC);
 
 CREATE INDEX IF NOT EXISTS idx_feed_posts_user_created
     ON public.feed_posts (user_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_feed_posts_type_created
+    ON public.feed_posts (type, created_at DESC);
 
 ALTER TABLE public.feed_posts ENABLE ROW LEVEL SECURITY;
 
@@ -149,7 +189,13 @@ DROP POLICY IF EXISTS "Usuário cria apenas próprios posts" ON public.feed_post
 CREATE POLICY "Usuário cria apenas próprios posts"
     ON public.feed_posts
     FOR INSERT
-    WITH CHECK (auth.uid() = user_id);
+    WITH CHECK (
+        auth.uid() = user_id
+        AND (
+            type <> 'release'
+            OR auth.uid() = '207d8727-edf3-4f4c-9893-760ae480a2d0'::uuid
+        )
+    );
 
 DROP POLICY IF EXISTS "Usuário apaga apenas próprios posts" ON public.feed_posts;
 CREATE POLICY "Usuário apaga apenas próprios posts"

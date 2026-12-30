@@ -8,7 +8,35 @@
   'use strict';
 
   const MAX_POST_LENGTH = 1000;
+  const MAX_RELEASE_LENGTH = 2500;
+  const OFFICIAL_DEV_USER_ID = '207d8727-edf3-4f4c-9893-760ae480a2d0';
   const MUTED_STORAGE_KEY = 'nota11_feed_muted_users';
+
+  const CURRENT_RELEASE = {
+    tag: 'cecilia-v1.0',
+    version: 'Cecilia v1.0',
+    title: 'Novidades da versão Cecilia v1.0!',
+    content: [
+      'Chegou uma nova fase do Nota 11 — e começamos com a versão Cecilia v1.0, batizada em homenagem ao talento Hololive Cecilia Immergreen! 🎻💚',
+      '',
+      'Confira o resumo das novidades que acabaram de entrar no ar:',
+      '',
+      '⚡ Nova aba Atividade (Global e Seguindo)',
+      '• Veja quando outros jogadores zeram um jogo, começam a jogar ou adicionam títulos ao backlog.',
+      '• Publique posts de até 1000 caracteres e vincule jogos da sua biblioteca.',
+      '• Siga amigos e reaja às conquistas com a curtida exclusiva Nota 11 (★ 11).',
+      '• Você pode desativar ou ativar o compartilhamento automático quando quiser no seu Perfil.',
+      '',
+      '📚 Nova aba Coleção (dentro da Biblioteca)',
+      '• Catalogue os jogos que você possui com visualização em Grade ou Lista e ajuste de tamanho dos posters.',
+      '• Importe sua biblioteca da Steam, SteamDB, GOG, Epic ou listas locais sem precisar de API Key.',
+      '• Em dúvida do que jogar? Use a Roleta de Jogos para sortear o próximo título da sua coleção.',
+      '',
+      '🌐 Novo visual de entrada e domínio oficial em nota11.site!',
+      '',
+      'Obrigado por fazer parte dessa jornada. Bom jogo e rumo ao próximo Nota 11! ★'
+    ].join('\n')
+  };
 
   function getClient() {
     if (!window.SupabaseService || typeof window.SupabaseService.getClient !== 'function') {
@@ -148,6 +176,22 @@
   class FeedService {
     static get MAX_POST_LENGTH() {
       return MAX_POST_LENGTH;
+    }
+
+    static get MAX_RELEASE_LENGTH() {
+      return MAX_RELEASE_LENGTH;
+    }
+
+    static get OFFICIAL_DEV_USER_ID() {
+      return OFFICIAL_DEV_USER_ID;
+    }
+
+    static get CURRENT_RELEASE() {
+      return { ...CURRENT_RELEASE };
+    }
+
+    static isDeveloperAccount(userId) {
+      return Boolean(userId && String(userId).trim().toLowerCase() === OFFICIAL_DEV_USER_ID);
     }
 
     static normalizeHandle(raw) {
@@ -348,25 +392,36 @@
       }
 
       try {
-        let query = client
-          .from('feed_posts')
-          .select('id, user_id, type, content, game_meta, created_at')
-          .order('created_at', { ascending: false })
-          .limit(pageSize + 1);
+        const buildQuery = (selectCols) => {
+          let q = client
+            .from('feed_posts')
+            .select(selectCols)
+            .order('created_at', { ascending: false })
+            .limit(pageSize + 1);
 
-        if (beforeIso) {
-          query = query.lt('created_at', beforeIso);
-        }
-
-        if (mode === 'following') {
-          const allowedIds = Array.from(new Set([...(followingIds || []), currentUserId].filter(Boolean)));
-          if (allowedIds.length === 0) {
-            return { posts: [], hasMore: false, schemaMissing: false };
+          if (beforeIso) {
+            q = q.lt('created_at', beforeIso);
           }
-          query = query.in('user_id', allowedIds);
-        }
 
-        const { data: rows, error } = await query;
+          if (mode === 'following') {
+            const allowedIds = Array.from(new Set([...(followingIds || []), currentUserId].filter(Boolean)));
+            if (allowedIds.length === 0) {
+              // Mesmo sem seguir ninguém, exibe atualizações oficiais do Nota 11
+              q = q.eq('type', 'release');
+            } else {
+              q = q.or(`user_id.in.(${allowedIds.join(',')}),type.eq.release`);
+            }
+          }
+          return q;
+        };
+
+        let { data: rows, error } = await buildQuery('id, user_id, type, content, game_meta, release_tag, created_at');
+        // Fallback retrocompatível caso a coluna release_tag ainda não tenha sido migrada
+        if (error && String(error.message || '').toLowerCase().includes('release_tag')) {
+          const retry = await buildQuery('id, user_id, type, content, game_meta, created_at');
+          rows = retry.data;
+          error = retry.error;
+        }
         if (error) {
           if (isSchemaMissingError(error)) {
             return { posts: [], hasMore: false, schemaMissing: true };
@@ -428,6 +483,7 @@
             type: row.type || 'post',
             content: row.content || '',
             game_meta: row.game_meta || null,
+            release_tag: row.release_tag || null,
             created_at: row.created_at,
             author,
             likesCount: likeCountMap.get(row.id) || 0,
@@ -448,34 +504,80 @@
     }
 
     /**
-     * Publica um novo post manual ou evento automático no Feed
+     * Verifica se uma release_tag oficial já foi publicada em feed_posts
      */
-    static async createPost({ userId, type = 'post', content = '', game = null }) {
+    static async hasReleaseBeenPublished(releaseTag) {
+      const client = getClient();
+      if (!client || !releaseTag) return { published: true, needsMigration: false };
+      try {
+        const { data, error } = await client
+          .from('feed_posts')
+          .select('id')
+          .eq('release_tag', releaseTag)
+          .maybeSingle();
+
+        if (error) {
+          const msg = String(error.message || '').toLowerCase();
+          if (msg.includes('release_tag') || isSchemaMissingError(error)) {
+            return { published: false, needsMigration: true };
+          }
+          return { published: false, needsMigration: false };
+        }
+        return { published: Boolean(data && data.id), needsMigration: false };
+      } catch (e) {
+        return { published: false, needsMigration: false };
+      }
+    }
+
+    /**
+     * Publica um novo post manual, evento automático ou atualização oficial ('release') no Feed
+     */
+    static async createPost({ userId, type = 'post', content = '', game = null, releaseTag = null, releaseMeta = null }) {
       const client = getClient();
       if (!client) throw new Error('Supabase não conectado.');
       const authUid = await requireAuthenticatedUserId(client, userId);
 
-      const validTypes = ['post', 'finished', 'playing', 'backlog'];
+      const validTypes = ['post', 'finished', 'playing', 'backlog', 'release'];
       const cleanType = validTypes.includes(type) ? type : 'post';
-      const cleanContent = String(content || '').trim().slice(0, MAX_POST_LENGTH);
-      const gameMeta = sanitizeGameMeta(game);
 
-      if (cleanType === 'post' && !cleanContent && !gameMeta) {
+      if (cleanType === 'release' && !this.isDeveloperAccount(authUid)) {
+        throw new Error('Apenas a conta oficial de desenvolvedor pode publicar atualizações do Nota 11.');
+      }
+
+      const maxLen = cleanType === 'release' ? MAX_RELEASE_LENGTH : MAX_POST_LENGTH;
+      const cleanContent = String(content || '').trim().slice(0, maxLen);
+      const gameMeta = cleanType === 'release'
+        ? (releaseMeta && typeof releaseMeta === 'object' ? releaseMeta : null)
+        : sanitizeGameMeta(game);
+
+      if ((cleanType === 'post' || cleanType === 'release') && !cleanContent && !gameMeta) {
         throw new Error('Escreva algo ou vincule um jogo para publicar.');
+      }
+
+      const insertPayload = {
+        user_id: authUid,
+        type: cleanType,
+        content: cleanContent,
+        game_meta: gameMeta
+      };
+      if (cleanType === 'release' && releaseTag) {
+        insertPayload.release_tag = String(releaseTag).trim().slice(0, 64);
       }
 
       const { data, error } = await client
         .from('feed_posts')
-        .insert({
-          user_id: authUid,
-          type: cleanType,
-          content: cleanContent,
-          game_meta: gameMeta
-        })
-        .select('id, user_id, type, content, game_meta, created_at')
+        .insert(insertPayload)
+        .select('id, user_id, type, content, game_meta, release_tag, created_at')
         .single();
 
       if (error) {
+        if (String(error.code) === '23505' && insertPayload.release_tag) {
+          return { alreadyPublished: true };
+        }
+        const msgLow = String(error.message || '').toLowerCase();
+        if (msgLow.includes('release_tag') || msgLow.includes('feed_posts_type_check') || msgLow.includes('feed_posts_content_length_check')) {
+          throw Object.assign(new Error('Execute o supabase_schema.sql atualizado no Supabase para habilitar posts de atualização oficial.'), { needsReleaseMigration: true });
+        }
         if (isSchemaMissingError(error)) {
           throw Object.assign(new Error('As tabelas do Feed ainda não foram criadas no Supabase.'), { schemaMissing: true });
         }

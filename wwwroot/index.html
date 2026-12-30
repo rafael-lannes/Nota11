@@ -41,7 +41,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='25' fill='%2312141c'/><rect x='3' y='3' width='94' height='94' rx='22' fill='none' stroke='%23f59e0b' stroke-width='6'/><text x='50%' y='69%' font-family='system-ui, -apple-system, sans-serif' font-weight='900' font-size='56' fill='%23f59e0b' text-anchor='middle'>11</text></svg>">
 
   <!-- Estilos Customizados & Modo Mobile Adaptativo -->
-  <link rel="stylesheet" href="css/styles.css?v=1.4.7">
+  <link rel="stylesheet" href="css/styles.css?v=1.4.9">
   <link rel="stylesheet" href="css/mobile.css?v=1.0.2">
 </head>
 <body class="bg-[#090a0f] text-slate-200 min-h-screen antialiased selection:bg-purple-600 selection:text-white">
@@ -7178,6 +7178,10 @@
                     <span v-if="userProfile.nickname" class="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-indigo-950/80 text-indigo-300 border border-indigo-500/40 shadow-sm">
                       @{{ userProfile.nickname }}
                     </span>
+                    <span v-if="(isPublicViewMode && isDeveloperAccount(publicProfileUserId)) || (!isPublicViewMode && isCurrentUserDeveloper)" class="dev-badge" title="Desenvolvedor Oficial do Nota 11">
+                      <span>&lt;/&gt;</span>
+                      <span>developer</span>
+                    </span>
                     <span v-if="isPublicViewMode" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
                       <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
                       <span>Perfil Público</span>
@@ -7834,6 +7838,31 @@
           <span>{{ activityError }}</span>
         </div>
 
+        <!-- Banner Exclusivo do Desenvolvedor: Atualização Oficial Pendente -->
+        <div v-if="isCurrentUserDeveloper && pendingReleaseNote" class="store-alert-warn p-4 rounded-2xl text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="space-y-1 min-w-0">
+            <div class="font-extrabold text-sm flex items-center gap-2 flex-wrap">
+              <span class="dev-badge">&lt;/&gt; developer</span>
+              <span>Atualização oficial pronta: {{ pendingReleaseNote.version }}</span>
+            </div>
+            <p v-if="releaseMigrationNeeded" class="leading-relaxed">
+              Execute o <strong class="font-mono">supabase_schema.sql</strong> atualizado no SQL Editor do Supabase (para liberar <code class="font-mono">release_tag</code> e 2500 caracteres) e clique em publicar.
+            </p>
+            <p v-else class="leading-relaxed">
+              O post oficial de novidades da versão <strong>{{ pendingReleaseNote.version }}</strong> ainda não foi publicado na Atividade.
+            </p>
+          </div>
+          <button
+            type="button"
+            @click="publishPendingReleaseNow(false)"
+            :disabled="isPublishingRelease"
+            class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-black text-xs shadow-md flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 flex-shrink-0 whitespace-nowrap"
+          >
+            <svg v-if="isPublishingRelease" class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
+            <span>{{ isPublishingRelease ? 'Publicando...' : ('Publicar ' + pendingReleaseNote.version) }}</span>
+          </button>
+        </div>
+
         <!-- Grid Principal: Timeline (Esquerda) + Resumo & Descobrir Jogadores (Direita) -->
         <div class="activity-layout-grid">
           <!-- COLUNA PRINCIPAL: COMPOSER + TIMELINE -->
@@ -7849,9 +7878,9 @@
                   <div class="flex-1 min-w-0 space-y-2.5">
                     <textarea
                       v-model="activityComposerText"
-                      :maxlength="ACTIVITY_MAX_CHARS"
-                      rows="3"
-                      placeholder="O que você está jogando ou achando daquele jogo? Compartilhe com a comunidade..."
+                      :maxlength="activityCurrentMaxChars"
+                      :rows="activityComposerIsRelease ? 5 : 3"
+                      :placeholder="activityComposerIsRelease ? 'Escreva as novidades oficiais desta versão do Nota 11 (até 2500 caracteres)...' : 'O que você está jogando ou achando daquele jogo? Compartilhe com a comunidade...'"
                       class="w-full p-3 rounded-xl bg-slate-950 border border-slate-800 focus:border-indigo-500 text-sm text-white placeholder-slate-500 focus:outline-none resize-y leading-relaxed"
                     ></textarea>
 
@@ -7928,22 +7957,37 @@
 
                     <!-- Barra Inferior do Composer -->
                     <div class="flex items-center justify-between gap-2 flex-wrap pt-1">
-                      <button
-                        type="button"
-                        @click="isActivityGamePickerOpen = !isActivityGamePickerOpen"
-                        class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-                        title="Vincular um jogo da sua biblioteca ao post"
-                      >
-                        <i data-lucide="gamepad-2" class="w-3.5 h-3.5 text-cyan-400"></i>
-                        <span>{{ activityAttachedGame ? 'Trocar Jogo' : 'Vincular Jogo' }}</span>
-                      </button>
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <button
+                          v-if="!activityComposerIsRelease"
+                          type="button"
+                          @click="isActivityGamePickerOpen = !isActivityGamePickerOpen"
+                          class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                          title="Vincular um jogo da sua biblioteca ao post"
+                        >
+                          <svg class="w-3.5 h-3.5 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" x2="10" y1="12" y2="12"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="15" x2="15.01" y1="13" y2="13"/><line x1="18" x2="18.01" y1="11" y2="11"/><rect width="20" height="12" x="2" y="6" rx="2"/></svg>
+                          <span>{{ activityAttachedGame ? 'Trocar Jogo' : 'Vincular Jogo' }}</span>
+                        </button>
+
+                        <button
+                          v-if="isCurrentUserDeveloper"
+                          type="button"
+                          @click="activityComposerIsRelease = !activityComposerIsRelease"
+                          class="dev-release-toggle"
+                          :class="{ 'is-active': activityComposerIsRelease }"
+                          title="Publicar como Atualização Oficial do Nota 11 (aparece em Global e Seguindo, até 2500 caracteres)"
+                        >
+                          <span>★</span>
+                          <span>{{ activityComposerIsRelease ? 'Modo Atualização (2500)' : 'Atualização Oficial' }}</span>
+                        </button>
+                      </div>
 
                       <div class="flex items-center gap-3">
                         <span
                           class="text-[11px] font-mono font-bold"
                           :class="activityCharsRemaining <= 50 ? 'text-rose-400' : (activityCharsRemaining <= 150 ? 'text-amber-400' : 'text-slate-400')"
                         >
-                          {{ activityCharCount }} / {{ ACTIVITY_MAX_CHARS }}
+                          {{ activityCharCount }} / {{ activityCurrentMaxChars }}
                         </span>
                         <button
                           type="button"
@@ -7990,6 +8034,7 @@
                 v-for="post in visibleActivityPosts"
                 :key="post.id"
                 class="activity-post-card p-4 sm:p-5 space-y-3.5"
+                :class="{ 'is-release': post.type === 'release' }"
               >
                 <!-- Header do Post: Autor + Evento + Timestamp + Seguir/Ações -->
                 <div class="flex items-start justify-between gap-3">
@@ -8013,6 +8058,10 @@
                         >
                           {{ (post.author && post.author.display_name) || 'Jogador' }}
                         </button>
+                        <span v-if="isDeveloperAccount(post.user_id)" class="dev-badge" title="Desenvolvedor Oficial do Nota 11">
+                          <span>&lt;/&gt;</span>
+                          <span>developer</span>
+                        </span>
                         <span v-if="post.author && post.author.handle" class="text-xs font-mono text-slate-400 truncate">
                           @{{ post.author.handle }}
                         </span>
@@ -8022,20 +8071,22 @@
                         </time>
                       </div>
 
-                      <!-- Badge do Evento Automático -->
+                      <!-- Badge do Evento Automático / Atualização Oficial -->
                       <div v-if="post.type !== 'post'" class="mt-1">
                         <span
                           class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full"
                           :class="{
+                            'activity-event-release': post.type === 'release',
                             'activity-event-finished': post.type === 'finished',
                             'activity-event-playing': post.type === 'playing',
                             'activity-event-backlog': post.type === 'backlog'
                           }"
                         >
-                          <svg v-if="post.type === 'finished'" class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+                          <svg v-if="post.type === 'release'" class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+                          <svg v-else-if="post.type === 'finished'" class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
                           <svg v-else-if="post.type === 'playing'" class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>
                           <svg v-else class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>
-                          <span>{{ getActivityEventLabel(post.type) }}</span>
+                          <span>{{ post.type === 'release' ? ('Atualização Oficial • ' + ((post.game_meta && post.game_meta.version) || post.release_tag || 'Nota 11')) : getActivityEventLabel(post.type) }}</span>
                         </span>
                       </div>
                     </div>
@@ -8075,14 +8126,25 @@
                   </div>
                 </div>
 
-                <!-- Texto do Post (escapado com segurança pelo Vue, até 1000 chars) -->
-                <p v-if="post.content" class="text-sm text-slate-100 leading-relaxed whitespace-pre-wrap break-words">
-                  {{ post.content }}
-                </p>
+                <!-- Banner de Título (apenas para Atualizações Oficiais) -->
+                <div v-if="post.type === 'release' && post.game_meta && post.game_meta.title" class="activity-release-banner">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="badge-nota-11 px-2 py-0.5 rounded-lg text-[10px] flex-shrink-0">★ 11</span>
+                    <h3 class="font-heading font-black text-sm sm:text-base text-white leading-snug">
+                      {{ post.game_meta.title }}
+                    </h3>
+                  </div>
+                  <span v-if="post.game_meta.version" class="text-[11px] font-mono font-bold text-amber-300 flex-shrink-0">
+                    {{ post.game_meta.version }}
+                  </span>
+                </div>
+
+                <!-- Texto do Post (escapado com segurança pelo Vue) -->
+                <p v-if="post.content" class="activity-post-text text-sm text-slate-100 leading-relaxed">{{ post.content }}</p>
 
                 <!-- Card do Jogo Vinculado / Evento -->
                 <div
-                  v-if="post.game_meta && post.game_meta.title"
+                  v-if="post.type !== 'release' && post.game_meta && post.game_meta.title"
                   class="activity-game-card p-3 flex items-center gap-3.5"
                   :class="{ 'is-nota-11': Number(post.game_meta.rating) === 11 }"
                 >
@@ -8218,7 +8280,10 @@
                   <span v-else class="text-base font-black text-amber-400">{{ (userProfile.name || userProfile.nickname || 'J').charAt(0).toUpperCase() }}</span>
                 </div>
                 <div class="min-w-0">
-                  <div class="text-sm font-extrabold text-white truncate">{{ userProfile.name || 'Jogador' }}</div>
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <div class="text-sm font-extrabold text-white truncate">{{ userProfile.name || 'Jogador' }}</div>
+                    <span v-if="isCurrentUserDeveloper" class="dev-badge">&lt;/&gt; developer</span>
+                  </div>
                   <div v-if="userProfile.nickname" class="text-xs font-mono text-indigo-300 truncate">@{{ userProfile.nickname }}</div>
                 </div>
               </div>
@@ -8292,7 +8357,10 @@
                       <span v-else class="text-xs font-black text-amber-400">{{ (u.display_name || 'J').charAt(0).toUpperCase() }}</span>
                     </div>
                     <div class="min-w-0">
-                      <div class="text-xs font-bold text-white truncate">{{ u.display_name || 'Jogador' }}</div>
+                      <div class="flex items-center gap-1 flex-wrap">
+                        <div class="text-xs font-bold text-white truncate">{{ u.display_name || 'Jogador' }}</div>
+                        <span v-if="isDeveloperAccount(u.user_id)" class="dev-badge">developer</span>
+                      </div>
                       <div v-if="u.handle" class="text-[10px] font-mono text-slate-400 truncate">@{{ u.handle }}</div>
                     </div>
                   </button>
@@ -16072,9 +16140,9 @@
   <script src="js/services/igdbService.js?v=1.6.0"></script>
   <script src="js/services/hltbService.js?v=1.3.0"></script>
   <script src="js/services/supabaseService.js?v=1.4.0"></script>
-  <script src="js/services/feedService.js?v=1.0.1"></script>
+  <script src="js/services/feedService.js?v=1.1.0"></script>
   <script src="js/services/storageService.js?v=1.4.2"></script>
   <script src="js/services/storeImportService.js?v=1.0.1"></script>
-  <script src="js/app.js?v=1.5.24"></script>
+  <script src="js/app.js?v=1.5.25"></script>
 </body>
 </html>
