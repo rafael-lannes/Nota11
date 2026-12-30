@@ -413,6 +413,24 @@
       try {
         let row = null;
 
+        // 0. Via RPC segura LGPD (get_public_profile — não expõe email, settings nem collection)
+        try {
+          const { data: rpcData, error: rpcErr } = await client.rpc('get_public_profile', { identifier: cleanId });
+          if (!rpcErr && rpcData && typeof rpcData === 'object' && rpcData.user_id) {
+            return {
+              userId: rpcData.user_id,
+              games: Array.isArray(rpcData.games) ? rpcData.games : [],
+              profile: rpcData.profile && typeof rpcData.profile === 'object' ? rpcData.profile : null,
+              playingCategories: Array.isArray(rpcData.playing_categories) ? rpcData.playing_categories : [],
+              updatedAt: rpcData.updated_at || null
+            };
+          }
+          if (!rpcErr && rpcData === null) {
+            return null;
+          }
+        } catch (e) {}
+
+        // Fallback retrocompatível caso a RPC get_public_profile ainda não tenha sido aplicada no banco
         // 1. Se for UUID, busca diretamente por user_id
         if (isUuid) {
           const { data, error } = await client
@@ -585,7 +603,7 @@
 
       const record = {
         user_id: uid,
-        email: email,
+        email: null, // LGPD (minimização de dados): e-mail permanece apenas em auth.users
         games: games,
         collection: collection,
         profile: profile,
@@ -633,6 +651,36 @@
         console.error('[SupabaseService] Falha de rede ao salvar no banco:', err);
         return { success: false, error: err.message || 'Erro de rede ao sincronizar.' };
       }
+    }
+
+    /**
+     * LGPD (Art. 18, VI): Apaga todos os dados na nuvem do próprio usuário autenticado
+     */
+    static async deleteMyAccountData() {
+      const client = this.getClient();
+      if (!client) throw new Error('Supabase não conectado.');
+      const { data: sData } = await client.auth.getSession();
+      const uid = sData && sData.session && sData.session.user ? sData.session.user.id : null;
+      if (!uid) throw new Error('Faça login para excluir seus dados na nuvem.');
+
+      const { error } = await client.rpc('delete_my_account_data');
+      if (error) {
+        const msgLow = String(error.message || '').toLowerCase();
+        // Fallback direto via RLS caso a RPC ainda não tenha sido criada no banco
+        if (msgLow.includes('delete_my_account_data') || msgLow.includes('could not find the function')) {
+          await Promise.allSettled([
+            client.from('feed_likes').delete().eq('user_id', uid),
+            client.from('user_follows').delete().eq('follower_id', uid),
+            client.from('feed_posts').delete().eq('user_id', uid),
+            client.from('social_profiles').delete().eq('user_id', uid),
+            client.from('user_data').delete().eq('user_id', uid)
+          ]);
+          return { success: true };
+        }
+        throw new Error(error.message || 'Erro ao apagar seus dados na nuvem.');
+      }
+
+      return { success: true };
     }
 
     /**

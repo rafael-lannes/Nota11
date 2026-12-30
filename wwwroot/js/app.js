@@ -306,8 +306,8 @@ function initApp() {
       const isSetupModalOpen = ref(false);
       const isResetProfileConfirmOpen = ref(false);
       const isAboutOpen = ref(false);
-      const appVersion = ref('Cecilia v1.0');
-      const appVersionDisplay = ref('Cecilia v1.0');
+      const appVersion = ref('Cecilia v1.1');
+      const appVersionDisplay = ref('Cecilia v1.1');
       const isToolsMenuOpen = ref(false);
       const isNowPlayingMenuOpen = ref(false);
       const isShareModalOpen = ref(false);
@@ -333,8 +333,11 @@ function initApp() {
         email: '',
         password: '',
         confirmPassword: '',
-        showPassword: false
+        showPassword: false,
+        acceptPrivacyPolicy: false
       });
+      const isPrivacyModalOpen = ref(false);
+      const isDeletingOwnCloudData = ref(false);
       const cloudResetForm = ref({
         password: '',
         confirmPassword: '',
@@ -10515,6 +10518,11 @@ Headset / Áudio: `;
           return;
         }
 
+        if (!cloudAuthForm.value.acceptPrivacyPolicy) {
+          cloudErrorMessage.value = 'Para criar sua conta, marque que você concorda com a Política de Privacidade e Termos de Uso.';
+          return;
+        }
+
         if (!window.SupabaseService) {
           cloudErrorMessage.value = 'Serviço Supabase não carregado.';
           return;
@@ -10557,6 +10565,48 @@ Headset / Áudio: `;
           cloudErrorMessage.value = err.message || 'Erro ao criar conta.';
         } finally {
           isCloudLoading.value = false;
+          nextTick(() => refreshLucideIcons());
+        }
+      };
+
+      const openPrivacyModal = () => {
+        isPrivacyModalOpen.value = true;
+        nextTick(() => refreshLucideIcons());
+      };
+
+      const closePrivacyModal = () => {
+        isPrivacyModalOpen.value = false;
+      };
+
+      const deleteOwnCloudAccountData = async () => {
+        if (!cloudUser.value || !window.SupabaseService || isDeletingOwnCloudData.value) return;
+        const step1 = confirm(
+          'LGPD — Exclusão de Dados na Nuvem:\n\nIsso apagará permanentemente na nuvem sua Biblioteca, Coleção, Perfil Público, Posts da Atividade, Curtidas e Seguidores.\n\nDica: se quiser guardar uma cópia antes, faça um Backup JSON.\n\nDeseja continuar?'
+        );
+        if (!step1) return;
+
+        const typed = prompt('Para confirmar a exclusão definitiva dos seus dados na nuvem, digite EXCLUIR:');
+        if (String(typed || '').trim().toUpperCase() !== 'EXCLUIR') {
+          showToast('Exclusão cancelada.', 'info');
+          return;
+        }
+
+        isDeletingOwnCloudData.value = true;
+        try {
+          await window.SupabaseService.deleteMyAccountData();
+          await window.SupabaseService.signOut();
+          cloudUser.value = null;
+          followingUserIds.value = [];
+          followersCount.value = 0;
+          followingCount.value = 0;
+          myBanStatus.value = { banned: false, reason: '', bannedAt: null };
+          isCloudModalOpen.value = false;
+          cloudModalTab.value = 'login';
+          showToast('Todos os seus dados na nuvem foram apagados e sua sessão foi encerrada.', 'success');
+        } catch (err) {
+          showToast(err.message || 'Erro ao apagar seus dados na nuvem.', 'error');
+        } finally {
+          isDeletingOwnCloudData.value = false;
           nextTick(() => refreshLucideIcons());
         }
       };
@@ -11254,6 +11304,11 @@ Headset / Áudio: `;
 
         // Nuvem & Supabase (Autenticação, Sincronização e Recuperação)
         isCloudModalOpen,
+        isPrivacyModalOpen,
+        isDeletingOwnCloudData,
+        openPrivacyModal,
+        closePrivacyModal,
+        deleteOwnCloudAccountData,
         cloudModalTab,
         landingAuthTab,
         hasEnteredLocalGuestMode,

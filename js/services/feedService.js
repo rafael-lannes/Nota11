@@ -13,28 +13,30 @@
   const MUTED_STORAGE_KEY = 'nota11_feed_muted_users';
 
   const CURRENT_RELEASE = {
-    tag: 'cecilia-v1.0',
-    version: 'Cecilia v1.0',
-    title: 'Novidades da versão Cecilia v1.0!',
+    tag: 'cecilia-v1.1',
+    version: 'Cecilia v1.1',
+    title: 'Novidades da versão Cecilia v1.1!',
     content: [
-      'Chegou uma nova fase do Nota 11 — e começamos com a versão Cecilia v1.0, batizada em homenagem ao talento Hololive Cecilia Immergreen! 🎻💚',
+      'A versão Cecilia v1.1 chegou com melhorias focadas na sua experiência na Coleção, na comunidade da Atividade e na sua privacidade (LGPD)! 🎻💚',
       '',
-      'Confira o resumo das novidades que acabaram de entrar no ar:',
+      'Confira tudo o que entrou no ar hoje:',
       '',
-      '⚡ Nova aba Atividade (Global e Seguindo)',
-      '• Veja quando outros jogadores zeram um jogo, começam a jogar ou adicionam títulos ao backlog.',
-      '• Publique posts de até 1000 caracteres e vincule jogos da sua biblioteca.',
-      '• Siga amigos e reaja às conquistas com a curtida exclusiva Nota 11 (★ 11).',
-      '• Você pode desativar ou ativar o compartilhamento automático quando quiser no seu Perfil.',
+      '🏆 Coleção integrada direto com Jogos Zerados',
+      '• Agora você pode importar sua biblioteca de PC (Steam, SteamDB, GOG, Epic) na Coleção e clicar em "Marcar como Zerado" direto no card ou na tabela — já preenchendo capa, nome e plataforma sem sair da aba.',
       '',
-      '📚 Nova aba Coleção (dentro da Biblioteca)',
-      '• Catalogue os jogos que você possui com visualização em Grade ou Lista e ajuste de tamanho dos posters.',
-      '• Importe sua biblioteca da Steam, SteamDB, GOG, Epic ou listas locais sem precisar de API Key.',
-      '• Em dúvida do que jogar? Use a Roleta de Jogos para sortear o próximo título da sua coleção.',
+      '☁️ Backup JSON & Nuvem 100% com a Coleção',
+      '• A sincronização automática na nuvem e o Backup JSON agora incluem e contabilizam também a sua Coleção, mesmo para quem acabou de começar pela aba Coleção.',
       '',
-      '🌐 Novo visual de entrada e domínio oficial em nota11.site!',
+      '👤 Cadastro com Nome de Usuário',
+      '• Novos jogadores já escolhem seu nome de usuário no momento de criar a conta, aplicando automaticamente no Perfil e na Atividade.',
       '',
-      'Obrigado por fazer parte dessa jornada. Bom jogo e rumo ao próximo Nota 11! ★'
+      '🛡️ Moderação, Denúncias & Privacidade (LGPD)',
+      '• Novo botão de denunciar posts na Atividade para manter a comunidade segura e saudável.',
+      '• Segurança reforçada no banco (e-mail e configurações privados), Política de Privacidade & Termos disponíveis no app e opção para o usuário apagar seus próprios dados na nuvem quando quiser.',
+      '',
+      '🌐 Imagens de compartilhamento e Retrospectiva atualizadas com o endereço oficial nota11.site!',
+      '',
+      'Bom jogo e rumo ao próximo Nota 11! ★'
     ].join('\n')
   };
 

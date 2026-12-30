@@ -18,17 +18,20 @@ CREATE TABLE IF NOT EXISTS public.user_data (
     updated_at TIMESTAMPTZ DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL
 );
 
--- Migração idempotente para bases existentes (adiciona coluna da aba Coleção)
+-- Migração idempotente para bases existentes (adiciona coluna da aba Coleção e minimiza email)
 ALTER TABLE public.user_data ADD COLUMN IF NOT EXISTS collection JSONB DEFAULT '[]'::jsonb;
+UPDATE public.user_data SET email = NULL WHERE email IS NOT NULL;
 
 ALTER TABLE public.user_data ENABLE ROW LEVEL SECURITY;
 
+-- LGPD / Segurança: somente o próprio dono lê sua linha completa em user_data
+-- (protege settings/chaves privadas e coleção; perfis públicos usam RPC get_public_profile)
 DROP POLICY IF EXISTS "Usuários podem ver apenas seus próprios dados" ON public.user_data;
 DROP POLICY IF EXISTS "Permitir leitura pública de perfis" ON public.user_data;
-CREATE POLICY "Permitir leitura pública de perfis"
+CREATE POLICY "Usuários podem ver apenas seus próprios dados"
     ON public.user_data
     FOR SELECT
-    USING (true);
+    USING (auth.uid() = user_id);
 
 DROP POLICY IF EXISTS "Usuários podem inserir apenas seus próprios dados" ON public.user_data;
 CREATE POLICY "Usuários podem inserir apenas seus próprios dados"
@@ -465,7 +468,117 @@ END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
 -- ============================================================================
--- SUCESSO: Tabelas user_data (+ collection), social_profiles, feed_posts,
--- user_follows, feed_likes, banned_users, post_reports e RPCs de moderação
--- prontas com proteção RLS!
+-- 7. LGPD & PRIVACIDADE: PERFIL PÚBLICO SEGURO + EXCLUSÃO PRÓPRIA DE DADOS
+-- ============================================================================
+
+-- RPC Pública Segura: retorna SOMENTE campos públicos (NUNCA email, settings nem collection)
+CREATE OR REPLACE FUNCTION public.get_public_profile(identifier TEXT)
+RETURNS JSONB AS $$
+DECLARE
+    clean_id TEXT := TRIM(COALESCE(identifier, ''));
+    spaced_id TEXT;
+    compact_id TEXT;
+    rec RECORD;
+BEGIN
+    IF clean_id = '' THEN
+        RETURN NULL;
+    END IF;
+
+    -- 1. Busca direta por UUID
+    IF clean_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
+        SELECT user_id, games, profile, playing_categories, updated_at
+          INTO rec
+          FROM public.user_data
+         WHERE user_id = clean_id::uuid
+         LIMIT 1;
+    END IF;
+
+    -- 2. Busca por handle em social_profiles
+    IF rec IS NULL THEN
+        SELECT u.user_id, u.games, u.profile, u.playing_categories, u.updated_at
+          INTO rec
+          FROM public.social_profiles sp
+          JOIN public.user_data u ON u.user_id = sp.user_id
+         WHERE LOWER(sp.handle) = LOWER(clean_id)
+         LIMIT 1;
+    END IF;
+
+    -- 3. Busca por profile->>'nickname' (exato ou substituindo hífens por espaços)
+    IF rec IS NULL THEN
+        spaced_id := REPLACE(clean_id, '-', ' ');
+        SELECT user_id, games, profile, playing_categories, updated_at
+          INTO rec
+          FROM public.user_data
+         WHERE LOWER(COALESCE(profile->>'nickname', '')) = LOWER(clean_id)
+            OR LOWER(COALESCE(profile->>'nickname', '')) = LOWER(spaced_id)
+         LIMIT 1;
+    END IF;
+
+    -- 4. Busca por profile->>'name'
+    IF rec IS NULL THEN
+        spaced_id := REPLACE(clean_id, '-', ' ');
+        SELECT user_id, games, profile, playing_categories, updated_at
+          INTO rec
+          FROM public.user_data
+         WHERE LOWER(COALESCE(profile->>'name', '')) = LOWER(clean_id)
+            OR LOWER(COALESCE(profile->>'name', '')) = LOWER(spaced_id)
+         LIMIT 1;
+    END IF;
+
+    -- 5. Fallback normalizado (alfanumérico)
+    IF rec IS NULL THEN
+        compact_id := REGEXP_REPLACE(LOWER(clean_id), '[^a-z0-9]', '', 'g');
+        IF compact_id <> '' THEN
+            SELECT user_id, games, profile, playing_categories, updated_at
+              INTO rec
+              FROM public.user_data
+             WHERE REGEXP_REPLACE(LOWER(COALESCE(profile->>'nickname', '')), '[^a-z0-9]', '', 'g') = compact_id
+                OR REGEXP_REPLACE(LOWER(COALESCE(profile->>'name', '')), '[^a-z0-9]', '', 'g') = compact_id
+             LIMIT 1;
+        END IF;
+    END IF;
+
+    IF rec IS NULL THEN
+        RETURN NULL;
+    END IF;
+
+    RETURN jsonb_build_object(
+        'user_id', rec.user_id,
+        'games', COALESCE(rec.games, '[]'::jsonb),
+        'profile', COALESCE(rec.profile, '{}'::jsonb),
+        'playing_categories', COALESCE(rec.playing_categories, '[]'::jsonb),
+        'updated_at', rec.updated_at
+    );
+END;
+$$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public;
+
+GRANT EXECUTE ON FUNCTION public.get_public_profile(TEXT) TO anon, authenticated;
+
+-- RPC LGPD (Art. 18, VI): permite ao próprio usuário autenticado apagar todos os seus dados na nuvem
+CREATE OR REPLACE FUNCTION public.delete_my_account_data()
+RETURNS JSONB AS $$
+DECLARE
+    uid UUID := auth.uid();
+BEGIN
+    IF uid IS NULL THEN
+        RAISE EXCEPTION 'Usuário não autenticado.';
+    END IF;
+
+    DELETE FROM public.feed_likes WHERE user_id = uid;
+    DELETE FROM public.user_follows WHERE follower_id = uid OR following_id = uid;
+    DELETE FROM public.post_reports WHERE reporter_id = uid;
+    DELETE FROM public.feed_posts WHERE user_id = uid;
+    DELETE FROM public.social_profiles WHERE user_id = uid;
+    DELETE FROM public.user_data WHERE user_id = uid;
+
+    RETURN jsonb_build_object('success', true);
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+GRANT EXECUTE ON FUNCTION public.delete_my_account_data() TO authenticated;
+
+-- ============================================================================
+-- SUCESSO: Tabelas user_data (+ collection, RLS privado), social_profiles,
+-- feed_posts, user_follows, feed_likes, banned_users, post_reports e RPCs de
+-- moderação e LGPD prontas!
 -- ============================================================================

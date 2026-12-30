@@ -624,6 +624,19 @@
                     />
                   </div>
 
+                  <label class="flex items-start gap-2 text-[11px] text-slate-300 leading-relaxed cursor-pointer select-none pt-0.5">
+                    <input
+                      type="checkbox"
+                      v-model="cloudAuthForm.acceptPrivacyPolicy"
+                      required
+                      class="mt-0.5 w-3.5 h-3.5 rounded bg-slate-950 border border-slate-700 text-indigo-500 cursor-pointer flex-shrink-0"
+                    />
+                    <span>
+                      Li e concordo com a
+                      <button type="button" @click.prevent="openPrivacyModal" class="text-indigo-400 hover:text-indigo-300 underline font-semibold cursor-pointer">Política de Privacidade e Termos de Uso</button>.
+                    </span>
+                  </label>
+
                   <button type="submit" :disabled="isCloudLoading" class="landing-auth-submit">
                     <svg v-if="isCloudLoading" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
                     <span>{{ isCloudLoading ? 'Criando conta...' : 'Criar Conta Grátis' }}</span>
@@ -8490,8 +8503,16 @@
           <span class="text-[9px] font-black px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20 font-mono">{{ appVersion }}</span>
           <span class="hidden sm:inline">• O tracker que te ajuda a zerar mais jogos</span>
         </div>
-        <div>
+        <div class="flex items-center gap-3 flex-wrap justify-center">
           <span>Desenvolvido para organizar o backlog e focar no que importa: <strong class="text-slate-400">zerar mais jogos</strong>.</span>
+          <span class="text-slate-700">•</span>
+          <button
+            type="button"
+            @click="openPrivacyModal"
+            class="text-slate-400 hover:text-indigo-300 underline font-semibold cursor-pointer"
+          >
+            Privacidade &amp; Termos (LGPD)
+          </button>
         </div>
       </div>
     </footer>
@@ -13931,6 +13952,19 @@
               </div>
             </div>
 
+            <label class="flex items-start gap-2 text-[11px] text-slate-300 leading-relaxed cursor-pointer select-none">
+              <input
+                type="checkbox"
+                v-model="cloudAuthForm.acceptPrivacyPolicy"
+                required
+                class="mt-0.5 w-3.5 h-3.5 rounded bg-slate-950 border border-slate-700 text-emerald-500 cursor-pointer flex-shrink-0"
+              />
+              <span>
+                Li e concordo com a
+                <button type="button" @click.prevent="openPrivacyModal" class="text-emerald-400 hover:text-emerald-300 underline font-semibold cursor-pointer">Política de Privacidade e Termos de Uso (LGPD)</button>.
+              </span>
+            </label>
+
             <button 
               type="submit" 
               :disabled="isCloudLoading"
@@ -14240,6 +14274,34 @@
                   </button>
                 </div>
               </form>
+            </div>
+
+            <!-- Privacidade & Exclusão de Dados na Nuvem (LGPD Art. 18, VI) -->
+            <div class="p-4 rounded-2xl bg-red-950/20 border border-red-900/40 space-y-2.5">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <strong class="text-xs font-bold text-red-300">Privacidade &amp; Exclusão de Dados (LGPD)</strong>
+                <button
+                  type="button"
+                  @click="openPrivacyModal"
+                  class="text-[11px] text-indigo-400 hover:text-indigo-300 underline font-semibold cursor-pointer"
+                >
+                  Ler Política de Privacidade
+                </button>
+              </div>
+              <p class="text-[11px] text-slate-400 leading-relaxed">
+                Você pode apagar permanentemente todos os seus dados armazenados na nuvem do Nota 11 (biblioteca, coleção, perfil social, posts, curtidas e seguidores).
+              </p>
+              <div class="flex justify-end">
+                <button
+                  type="button"
+                  @click="deleteOwnCloudAccountData"
+                  :disabled="isDeletingOwnCloudData"
+                  class="mod-danger-btn px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <svg v-if="isDeletingOwnCloudData" class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
+                  <span>{{ isDeletingOwnCloudData ? 'Apagando...' : 'Apagar meus dados na nuvem' }}</span>
+                </button>
+              </div>
             </div>
 
           </div>
@@ -16530,6 +16592,98 @@
     </div>
 
     <!-- ====================================================================
+         MODAL 23: POLÍTICA DE PRIVACIDADE & TERMOS DE USO (LGPD)
+         ==================================================================== -->
+    <div
+      v-if="isPrivacyModalOpen"
+      @mousedown.self="closePrivacyModal"
+      class="collection-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-150"
+      style="z-index: 95;"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Política de Privacidade e Termos de Uso"
+    >
+      <div class="w-full max-w-2xl max-h-[88vh] rounded-3xl bg-[#0e111a] border border-indigo-500/40 shadow-2xl flex flex-col overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-3 flex-shrink-0 bg-[#121624]">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center flex-shrink-0">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+            </div>
+            <div>
+              <h3 class="font-heading font-black text-base sm:text-lg text-white leading-tight">Política de Privacidade &amp; Termos de Uso</h3>
+              <p class="text-[11px] text-slate-400">Nota 11 (nota11.site) • Conformidade com a LGPD (Lei nº 13.709/2018)</p>
+            </div>
+          </div>
+          <button type="button" @click="closePrivacyModal" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer" aria-label="Fechar">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <div class="p-5 sm:p-6 overflow-y-auto space-y-4 text-xs text-slate-300 leading-relaxed">
+          <div class="space-y-1.5">
+            <h4 class="font-heading font-extrabold text-sm text-white">1. Quais dados coletamos e por quê</h4>
+            <p>
+              O <strong>Nota 11</strong> coleta apenas os dados estritamente necessários para oferecer sua biblioteca gamer sincronizada e a comunidade <strong>Atividade</strong>:
+            </p>
+            <ul class="list-disc list-inside space-y-1 text-slate-300 pl-1">
+              <li><strong>Conta:</strong> nome de usuário e e-mail (para login, confirmação de conta e recuperação de senha). Senhas são protegidas por criptografia no Supabase Auth e nunca ficam visíveis em texto puro.</li>
+              <li><strong>Perfil e Biblioteca:</strong> jogos cadastrados (Jogando, Zerados, Backlog), Coleção, notas, tempos, bio, avatar, banner e links sociais que você escolher preencher.</li>
+              <li><strong>Atividade Social:</strong> posts (até 1000 caracteres), eventos automáticos de jogos (que você pode desativar no Perfil), seguidores, curtidas Nota 11 e eventuais denúncias de moderação.</li>
+            </ul>
+          </div>
+
+          <div class="space-y-1.5">
+            <h4 class="font-heading font-extrabold text-sm text-white">2. O que é público vs. privado</h4>
+            <p>
+              Seu <strong>e-mail</strong>, suas <strong>configurações técnicas</strong> e sua aba <strong>Coleção</strong> são <strong>privados</strong> (protegidos por Row Level Security no banco de dados). Seu nome de exibição, <span class="font-mono">@handle</span>, vitrine de jogos públicos e publicações na aba <strong>Atividade</strong> são visíveis para outros usuários da plataforma.
+            </p>
+          </div>
+
+          <div class="space-y-1.5">
+            <h4 class="font-heading font-extrabold text-sm text-white">3. Armazenamento, cookies e transferência internacional</h4>
+            <p>
+              Não utilizamos anúncios, pixels de rastreamento nem cookies de marketing — apenas <code class="font-mono text-cyan-300">localStorage</code> essencial para manter sua sessão e preferências. A aplicação é hospedada no <strong>GitHub Pages</strong> e os dados na nuvem são armazenados no <strong>Supabase</strong> (infraestrutura em nuvem localizada fora do Brasil, conforme Art. 33 da LGPD). Buscas opcionais de capas e tempos consultam a <strong>IGDB</strong> e o <strong>HowLongToBeat</strong>.
+            </p>
+          </div>
+
+          <div class="space-y-1.5">
+            <h4 class="font-heading font-extrabold text-sm text-white">4. Seus direitos como titular (Art. 18 da LGPD)</h4>
+            <ul class="list-disc list-inside space-y-1 text-slate-300 pl-1">
+              <li><strong>Acesso e Portabilidade:</strong> você pode baixar todos os seus dados em JSON a qualquer momento em <em>Ferramentas → Backup</em>.</li>
+              <li><strong>Correção e Controle:</strong> edite seu perfil, apague posts próprios ou desative o compartilhamento automático na Atividade direto no Perfil.</li>
+              <li><strong>Exclusão de Dados:</strong> na janela <em>Minha Conta na Nuvem</em>, clique em <strong>Apagar meus dados na nuvem</strong> para remover biblioteca, coleção, perfil e posts imediatamente.</li>
+            </ul>
+          </div>
+
+          <div class="space-y-1.5">
+            <h4 class="font-heading font-extrabold text-sm text-white">5. Termos de Uso, Faixa Etária e Moderação</h4>
+            <p>
+              O Nota 11 é destinado a maiores de 13 anos (ou mediante supervisão dos responsáveis). Não é permitido publicar spam, golpes, assédio ou conteúdo impróprio na aba Atividade — posts denunciados podem ser removidos e contas reincidentes podem ser suspensas pela moderação.
+            </p>
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-1">
+            <h4 class="font-heading font-extrabold text-xs text-amber-300">Canal de Contato &amp; Privacidade (Art. 41 / Res. ANPD nº 2/2022)</h4>
+            <p class="text-[11px] text-slate-400">
+              Para dúvidas sobre privacidade ou solicitação de remoção definitiva do registro de autenticação (<code class="font-mono">auth.users</code>), entre em contato com o desenvolvedor oficial <strong>Rafael Lannes (@Ranesu)</strong> pela página oficial:
+              <a href="https://rafael-lannes.github.io" target="_blank" rel="noopener" class="text-indigo-400 hover:text-indigo-300 underline font-semibold">rafael-lannes.github.io ↗</a>
+            </p>
+          </div>
+        </div>
+
+        <div class="px-5 py-3.5 border-t border-slate-800 bg-[#121624] flex items-center justify-end flex-shrink-0">
+          <button
+            type="button"
+            @click="closePrivacyModal"
+            class="px-5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold cursor-pointer"
+          >
+            Entendi
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====================================================================
          BARRA DE NAVEGAÇÃO INFERIOR MOBILE ERGONÔMICA (5 ITENS, >= 48px)
          ==================================================================== -->
     <nav v-if="isMobileMode && !isGuestHeaderMode" class="mobile-bottom-nav flex items-center justify-around gap-1 select-none" aria-label="Navegação principal mobile">
@@ -16638,10 +16792,10 @@
   <script src="js/services/imageService.js?v=1.2.6"></script>
   <script src="js/services/igdbService.js?v=1.6.0"></script>
   <script src="js/services/hltbService.js?v=1.3.0"></script>
-  <script src="js/services/supabaseService.js?v=1.4.0"></script>
-  <script src="js/services/feedService.js?v=1.2.0"></script>
+  <script src="js/services/supabaseService.js?v=1.5.0"></script>
+  <script src="js/services/feedService.js?v=1.3.0"></script>
   <script src="js/services/storageService.js?v=1.4.2"></script>
   <script src="js/services/storeImportService.js?v=1.0.1"></script>
-  <script src="js/app.js?v=1.5.29"></script>
+  <script src="js/app.js?v=1.6.0"></script>
 </body>
 </html>
