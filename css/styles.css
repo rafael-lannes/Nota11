@@ -4921,6 +4921,159 @@ html.is-dragging-card * {
   box-shadow: 0 8px 22px -6px rgba(99, 102, 241, 0.5);
 }
 
+/* ==========================================================================
+   POSTS INSTITUCIONAIS EM NOME DO NOTA 11 (ADMIN / MODERADORES + IMAGENS)
+   ========================================================================== */
+.official-app-avatar {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.75rem;
+  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 55%, #ca8a04 100%);
+  border: 1.5px solid rgba(254, 240, 138, 0.75);
+  color: #090a0f;
+  font-family: 'Outfit', system-ui, sans-serif;
+  font-weight: 900;
+  font-size: 1.15rem;
+  letter-spacing: -0.04em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 6px 18px -4px rgba(245, 158, 11, 0.5);
+  user-select: none;
+}
+
+.official-app-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  padding: 0.1rem 0.48rem;
+  border-radius: 0.5rem;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.24) 0%, rgba(234, 179, 8, 0.16) 100%);
+  border: 1px solid rgba(251, 191, 36, 0.6);
+  color: #fde68a;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.official-post-gallery {
+  display: grid;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.official-post-gallery.cols-1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.official-post-gallery.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.official-post-img-btn {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border-radius: 0.95rem;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #090b12;
+  cursor: zoom-in;
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+
+.official-post-img-btn:hover {
+  border-color: rgba(251, 191, 36, 0.55);
+}
+
+.official-post-gallery.cols-1 .official-post-img-btn img {
+  width: 100%;
+  max-height: 460px;
+  object-fit: cover;
+  display: block;
+}
+
+.official-post-gallery.cols-2 .official-post-img-btn img {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  display: block;
+}
+
+.mod-image-thumb-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+@media (min-width: 640px) {
+  .mod-image-thumb-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.mod-image-thumb-item {
+  position: relative;
+  border-radius: 0.8rem;
+  overflow: hidden;
+  border: 1px solid rgba(71, 85, 105, 0.7);
+  background: #090b12;
+  aspect-ratio: 16 / 10;
+}
+
+.mod-image-thumb-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.mod-image-thumb-remove {
+  position: absolute;
+  top: 0.3rem;
+  right: 0.3rem;
+  width: 1.55rem;
+  height: 1.55rem;
+  border-radius: 9999px;
+  background: rgba(9, 10, 15, 0.88);
+  border: 1px solid rgba(244, 63, 94, 0.6);
+  color: #fda4af;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.mod-image-thumb-remove:hover {
+  background: #e11d48;
+  color: #ffffff;
+}
+
+.post-lightbox-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(3, 4, 8, 0.92);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+}
+
+.post-lightbox-img {
+  max-width: 92vw;
+  max-height: 86vh;
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.85);
+  object-fit: contain;
+}
+
 
 
 

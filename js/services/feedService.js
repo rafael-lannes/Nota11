@@ -10,6 +10,14 @@
   const MAX_POST_LENGTH = 1000;
   const MAX_RELEASE_LENGTH = 2500;
   const OFFICIAL_DEV_USER_ID = '207d8727-edf3-4f4c-9893-760ae480a2d0';
+  // Lista extensível de UUIDs de moderadores adicionais (também incluir em is_nota11_admin() no SQL)
+  const MODERATOR_USER_IDS = [];
+  const OFFICIAL_APP_BADGES = [
+    'Comunicado Oficial',
+    'Novidade',
+    'Evento',
+    'Aviso'
+  ];
   const MUTED_STORAGE_KEY = 'nota11_feed_muted_users';
   const AVATAR_FALLBACK_CACHE_KEY = 'nota11_avatar_fallback_v1';
   const AVATAR_FALLBACK_TTL_MS = 30 * 60 * 1000; // 30 minutos
@@ -291,6 +299,114 @@
     };
   }
 
+  /**
+   * Comprime uma imagem anexada a um post oficial do app Nota 11 preservando a proporção original
+   */
+  function compressOfficialPostImage(rawUrl, maxWidth = 1080, maxChars = 175000) {
+    return new Promise((resolve) => {
+      const raw = String(rawUrl || '').trim();
+      if (!raw) return resolve('');
+      if (raw.startsWith('http://') || raw.startsWith('https://')) {
+        return resolve(raw.slice(0, 800));
+      }
+      if (!raw.startsWith('data:image/')) {
+        return resolve('');
+      }
+      if (raw.length <= 45000) {
+        return resolve(raw);
+      }
+
+      let settled = false;
+      const done = (val) => {
+        if (settled) return;
+        settled = true;
+        resolve(val || '');
+      };
+      const timer = setTimeout(() => done(''), 8000);
+
+      try {
+        const img = new Image();
+        img.onload = () => {
+          clearTimeout(timer);
+          try {
+            const nw = img.naturalWidth || img.width;
+            const nh = img.naturalHeight || img.height;
+            if (!nw || !nh) return done('');
+
+            const scale = nw > maxWidth ? (maxWidth / nw) : 1;
+            const w = Math.max(1, Math.round(nw * scale));
+            const h = Math.max(1, Math.round(nh * scale));
+
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return done('');
+            ctx.drawImage(img, 0, 0, w, h);
+
+            const attempts = [
+              ['image/webp', 0.82],
+              ['image/jpeg', 0.8],
+              ['image/webp', 0.68],
+              ['image/jpeg', 0.64],
+              ['image/jpeg', 0.5]
+            ];
+            for (const [mime, q] of attempts) {
+              try {
+                const out = canvas.toDataURL(mime, q);
+                if (out && out.startsWith('data:image/') && out.length <= maxChars) {
+                  return done(out);
+                }
+              } catch (e) {}
+            }
+            done('');
+          } catch (e) {
+            done('');
+          }
+        };
+        img.onerror = () => {
+          clearTimeout(timer);
+          done('');
+        };
+        img.src = raw;
+      } catch (e) {
+        clearTimeout(timer);
+        done('');
+      }
+    });
+  }
+
+  /**
+   * Sanitiza metadados de um post institucional em nome do Nota 11 (exclusivo admin/moderadores)
+   */
+  function sanitizeOfficialAppMeta(meta) {
+    if (!meta || typeof meta !== 'object') return null;
+    const rawImages = Array.isArray(meta.images) ? meta.images.slice(0, 4) : [];
+    const cleanImages = rawImages
+      .map(item => {
+        const url = typeof item === 'string' ? item.trim() : String((item && item.url) || '').trim();
+        const alt = typeof item === 'object' && item && item.alt ? String(item.alt).trim().slice(0, 120) : '';
+        if (!url) return null;
+        if (url.startsWith('http://') || url.startsWith('https://')) {
+          return { url: url.slice(0, 800), alt };
+        }
+        if (url.startsWith('data:image/') && url.length <= 185000) {
+          return { url, alt };
+        }
+        return null;
+      })
+      .filter(Boolean);
+
+    const badge = String(meta.badgeLabel || 'Comunicado Oficial').trim().slice(0, 40) || 'Comunicado Oficial';
+    return {
+      kind: 'official_app_post',
+      asApp: true,
+      title: String(meta.title || '').trim().slice(0, 140),
+      badgeLabel: badge,
+      images: cleanImages
+    };
+  }
+
   class FeedService {
     static get MAX_POST_LENGTH() {
       return MAX_POST_LENGTH;
@@ -313,12 +429,27 @@
       ];
     }
 
+    static get OFFICIAL_APP_BADGES() {
+      return [...OFFICIAL_APP_BADGES];
+    }
+
     static get CURRENT_RELEASE() {
       return { ...CURRENT_RELEASE };
     }
 
     static isDeveloperAccount(userId) {
       return Boolean(userId && String(userId).trim().toLowerCase() === OFFICIAL_DEV_USER_ID);
+    }
+
+    static isStaffAccount(userId) {
+      if (!userId) return false;
+      const uid = String(userId).trim().toLowerCase();
+      if (uid === OFFICIAL_DEV_USER_ID) return true;
+      return MODERATOR_USER_IDS.some(id => String(id).trim().toLowerCase() === uid);
+    }
+
+    static async compressOfficialPostImage(rawUrl, maxWidth = 1080, maxChars = 175000) {
+      return await compressOfficialPostImage(rawUrl, maxWidth, maxChars);
     }
 
     static normalizeHandle(raw) {
@@ -833,7 +964,7 @@
     /**
      * Publica um novo post manual, evento automático ou atualização oficial ('release') no Feed
      */
-    static async createPost({ userId, type = 'post', content = '', game = null, releaseTag = null, releaseMeta = null, retroMeta = null }) {
+    static async createPost({ userId, type = 'post', content = '', game = null, releaseTag = null, releaseMeta = null, retroMeta = null, officialAppMeta = null }) {
       const client = getClient();
       if (!client) throw new Error('Supabase não conectado.');
       const authUid = await requireAuthenticatedUserId(client, userId);
@@ -841,18 +972,31 @@
       const validTypes = ['post', 'finished', 'playing', 'backlog', 'release'];
       const cleanType = validTypes.includes(type) ? type : 'post';
 
-      if (cleanType === 'release' && !this.isDeveloperAccount(authUid)) {
-        throw new Error('Apenas a conta oficial de desenvolvedor pode publicar atualizações do Nota 11.');
+      if (cleanType === 'release' && !this.isStaffAccount(authUid)) {
+        throw new Error('Apenas administradores e moderadores podem publicar comunicados oficiais do Nota 11.');
       }
 
       const maxLen = cleanType === 'release' ? MAX_RELEASE_LENGTH : MAX_POST_LENGTH;
       const cleanContent = String(content || '').trim().slice(0, maxLen);
-      const gameMeta = cleanType === 'release'
-        ? (releaseMeta && typeof releaseMeta === 'object' ? releaseMeta : null)
-        : (retroMeta && typeof retroMeta === 'object' ? sanitizeRetroMeta(retroMeta) : sanitizeGameMeta(game));
+      let gameMeta = null;
+      if (cleanType === 'release') {
+        if (officialAppMeta && typeof officialAppMeta === 'object') {
+          gameMeta = sanitizeOfficialAppMeta(officialAppMeta);
+        } else if (releaseMeta && typeof releaseMeta === 'object') {
+          gameMeta = releaseMeta;
+        }
+      } else {
+        gameMeta = (retroMeta && typeof retroMeta === 'object')
+          ? sanitizeRetroMeta(retroMeta)
+          : sanitizeGameMeta(game);
+      }
 
+      const hasOfficialMedia = Boolean(gameMeta && gameMeta.asApp && (gameMeta.title || (Array.isArray(gameMeta.images) && gameMeta.images.length > 0)));
       if ((cleanType === 'post' || cleanType === 'release') && !cleanContent && !gameMeta) {
         throw new Error('Escreva algo ou vincule um jogo para publicar.');
+      }
+      if (cleanType === 'release' && officialAppMeta && !cleanContent && !hasOfficialMedia) {
+        throw new Error('Escreva uma mensagem, informe um título ou anexe ao menos uma imagem.');
       }
 
       const insertPayload = {
@@ -902,8 +1046,8 @@
         .delete()
         .eq('id', postId);
 
-      // Usuários comuns só apagam próprios posts; admin pode moderar qualquer post (validado pelo RLS)
-      if (!this.isDeveloperAccount(authUid)) {
+      // Usuários comuns só apagam próprios posts; admin/moderadores podem moderar qualquer post (validado pelo RLS)
+      if (!this.isStaffAccount(authUid)) {
         req = req.eq('user_id', authUid);
       }
 

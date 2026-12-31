@@ -8344,11 +8344,19 @@ Headset / Áudio: `;
       const _recentAutoPosts = new Map(); // anti-flood: chave "type::titulo" -> timestamp
 
       const isCurrentUserDeveloper = computed(() => {
-        return Boolean(cloudUser.value && window.FeedService && window.FeedService.isDeveloperAccount(cloudUser.value.id));
+        if (!cloudUser.value || !window.FeedService) return false;
+        if (typeof window.FeedService.isStaffAccount === 'function') {
+          return window.FeedService.isStaffAccount(cloudUser.value.id);
+        }
+        return window.FeedService.isDeveloperAccount(cloudUser.value.id);
       });
 
       const isDeveloperAccount = (userId) => {
         return Boolean(window.FeedService && window.FeedService.isDeveloperAccount(userId));
+      };
+
+      const isOfficialAppPost = (post) => {
+        return Boolean(post && post.type === 'release' && post.game_meta && post.game_meta.asApp === true);
       };
 
       const isAutoShareActivityEnabled = computed(() => {
@@ -9071,9 +9079,15 @@ Headset / Áudio: `;
       const reportDetails = ref('');
       const isSubmittingReport = ref(false);
 
-      // Painel de Moderação (Somente Admin / Developer)
+      // Painel de Moderação (Somente Admin / Moderadores)
+      const OFFICIAL_APP_BADGES = (window.FeedService && window.FeedService.OFFICIAL_APP_BADGES) || [
+        'Comunicado Oficial',
+        'Novidade',
+        'Evento',
+        'Aviso'
+      ];
       const isModerationPanelOpen = ref(false);
-      const moderationTab = ref('reports'); // 'reports' | 'posts' | 'users' | 'banned'
+      const moderationTab = ref('reports'); // 'reports' | 'posts' | 'users' | 'banned' | 'announce'
       const isModerationLoading = ref(false);
       const moderationNeedsMigration = ref(false);
       const moderationPendingCount = ref(0);
@@ -9083,6 +9097,157 @@ Headset / Áudio: `;
       const moderationBanned = ref([]);
       const moderationSearch = ref('');
       const moderationBusyId = ref('');
+
+      // Composer Institucional: Postar em nome do Nota 11 (com imagens, exclusivo admin/moderadores)
+      const modAppPostTitle = ref('');
+      const modAppPostBadge = ref(OFFICIAL_APP_BADGES[0]);
+      const modAppPostContent = ref('');
+      const modAppPostImages = ref([]);
+      const modAppPostImageUrlInput = ref('');
+      const isProcessingModPostImage = ref(false);
+      const isPublishingModAppPost = ref(false);
+      const postImageLightbox = ref(null);
+
+      const openPostImageLightbox = (img) => {
+        if (!img || !img.url) return;
+        postImageLightbox.value = { url: img.url, alt: img.alt || 'Imagem do comunicado Nota 11' };
+      };
+
+      const closePostImageLightbox = () => {
+        postImageLightbox.value = null;
+      };
+
+      const handleModAppPostImageUpload = async (event) => {
+        if (!isCurrentUserDeveloper.value) return;
+        const files = Array.from((event && event.target && event.target.files) || []);
+        if (event && event.target) event.target.value = '';
+        if (files.length === 0) return;
+
+        const remaining = 4 - modAppPostImages.value.length;
+        if (remaining <= 0) {
+          showToast('Limite máximo de 4 imagens por post oficial do Nota 11.', 'warning');
+          return;
+        }
+
+        const picked = files.slice(0, remaining);
+        isProcessingModPostImage.value = true;
+        try {
+          for (const file of picked) {
+            if (!file.type || !file.type.startsWith('image/')) {
+              showToast(`Arquivo "${file.name}" não é uma imagem válida.`, 'warning');
+              continue;
+            }
+            if (file.size > 6 * 1024 * 1024) {
+              showToast(`"${file.name}" excede o limite de 6MB.`, 'error');
+              continue;
+            }
+            const rawDataUrl = await new Promise((resolve) => {
+              const reader = new FileReader();
+              reader.onload = (e) => resolve(e.target.result || '');
+              reader.onerror = () => resolve('');
+              reader.readAsDataURL(file);
+            });
+            if (!rawDataUrl) continue;
+
+            let finalUrl = rawDataUrl;
+            if (window.FeedService && typeof window.FeedService.compressOfficialPostImage === 'function') {
+              const compressed = await window.FeedService.compressOfficialPostImage(rawDataUrl, 1080, 175000);
+              if (compressed) finalUrl = compressed;
+            }
+            if (finalUrl && finalUrl.length <= 185000) {
+              modAppPostImages.value = [
+                ...modAppPostImages.value,
+                { url: finalUrl, alt: file.name.replace(/\.[^.]+$/, '').slice(0, 80) }
+              ];
+            } else {
+              showToast(`Não foi possível otimizar "${file.name}". Tente uma imagem menor ou cole uma URL.`, 'warning');
+            }
+          }
+        } finally {
+          isProcessingModPostImage.value = false;
+        }
+      };
+
+      const addModAppPostImageUrl = () => {
+        if (!isCurrentUserDeveloper.value) return;
+        const url = (modAppPostImageUrlInput.value || '').trim();
+        if (!url) return;
+        if (!/^https?:\/\/.+/i.test(url)) {
+          showToast('Informe uma URL válida começando com https:// ou http://', 'warning');
+          return;
+        }
+        if (modAppPostImages.value.length >= 4) {
+          showToast('Limite máximo de 4 imagens por post oficial.', 'warning');
+          return;
+        }
+        modAppPostImages.value = [...modAppPostImages.value, { url: url.slice(0, 800), alt: '' }];
+        modAppPostImageUrlInput.value = '';
+      };
+
+      const removeModAppPostImage = (idx) => {
+        modAppPostImages.value = modAppPostImages.value.filter((_, i) => i !== idx);
+      };
+
+      const publishModOfficialAppPost = async () => {
+        if (!isCurrentUserDeveloper.value || !cloudUser.value || !window.FeedService || isPublishingModAppPost.value) return;
+
+        const title = (modAppPostTitle.value || '').trim();
+        const content = (modAppPostContent.value || '').trim();
+        const images = modAppPostImages.value || [];
+
+        if (!title && !content && images.length === 0) {
+          showToast('Escreva uma mensagem, informe um título ou anexe ao menos uma imagem.', 'warning');
+          return;
+        }
+        if (content.length > ACTIVITY_RELEASE_MAX_CHARS) {
+          showToast(`O comunicado excede o limite de ${ACTIVITY_RELEASE_MAX_CHARS} caracteres.`, 'warning');
+          return;
+        }
+
+        isPublishingModAppPost.value = true;
+        try {
+          const created = await window.FeedService.createPost({
+            userId: cloudUser.value.id,
+            type: 'release',
+            content,
+            officialAppMeta: {
+              title,
+              badgeLabel: modAppPostBadge.value || 'Comunicado Oficial',
+              images
+            }
+          });
+
+          if (created && created.id) {
+            const officialPost = {
+              ...created,
+              author: {
+                user_id: created.user_id,
+                handle: 'nota11',
+                display_name: 'Nota 11',
+                avatar_url: ''
+              },
+              likesCount: 0,
+              likedByMe: false
+            };
+            activityPosts.value = [officialPost, ...activityPosts.value.filter(p => p.id !== created.id)];
+            moderationPosts.value = [officialPost, ...moderationPosts.value.filter(p => p.id !== created.id)];
+          }
+
+          modAppPostTitle.value = '';
+          modAppPostContent.value = '';
+          modAppPostImages.value = [];
+          modAppPostImageUrlInput.value = '';
+          modAppPostBadge.value = OFFICIAL_APP_BADGES[0];
+          isModerationPanelOpen.value = false;
+          showToast('Comunicado publicado em nome do Nota 11! ★', 'gold');
+          setActivePage('activity');
+        } catch (err) {
+          showToast(err.message || 'Falha ao publicar comunicado oficial.', 'error');
+        } finally {
+          isPublishingModAppPost.value = false;
+          nextTick(() => refreshLucideIcons());
+        }
+      };
 
       const checkMyBanStatus = async () => {
         if (!cloudUser.value || !window.FeedService || typeof window.FeedService.getMyBanStatus !== 'function') {
@@ -12013,6 +12178,7 @@ Headset / Áudio: `;
         isActivityPosting,
         isCurrentUserDeveloper,
         isDeveloperAccount,
+        isOfficialAppPost,
         pendingReleaseNote,
         releaseMigrationNeeded,
         isPublishingRelease,
@@ -12075,6 +12241,7 @@ Headset / Áudio: `;
         openReportPostModal,
         closeReportPostModal,
         submitPostReport,
+        OFFICIAL_APP_BADGES,
         isModerationPanelOpen,
         moderationTab,
         isModerationLoading,
@@ -12086,6 +12253,20 @@ Headset / Áudio: `;
         moderationBanned,
         moderationSearch,
         moderationBusyId,
+        modAppPostTitle,
+        modAppPostBadge,
+        modAppPostContent,
+        modAppPostImages,
+        modAppPostImageUrlInput,
+        isProcessingModPostImage,
+        isPublishingModAppPost,
+        postImageLightbox,
+        openPostImageLightbox,
+        closePostImageLightbox,
+        handleModAppPostImageUpload,
+        addModAppPostImageUrl,
+        removeModAppPostImage,
+        publishModOfficialAppPost,
         filteredModerationReports,
         filteredModerationPosts,
         filteredModerationUsers,

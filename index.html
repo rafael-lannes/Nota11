@@ -41,7 +41,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='25' fill='%2312141c'/><rect x='3' y='3' width='94' height='94' rx='22' fill='none' stroke='%23f59e0b' stroke-width='6'/><text x='50%' y='69%' font-family='system-ui, -apple-system, sans-serif' font-weight='900' font-size='56' fill='%23f59e0b' text-anchor='middle'>11</text></svg>">
 
   <!-- Estilos Customizados & Modo Mobile Adaptativo -->
-  <link rel="stylesheet" href="css/styles.css?v=1.4.15">
+  <link rel="stylesheet" href="css/styles.css?v=1.4.16">
   <link rel="stylesheet" href="css/mobile.css?v=1.0.2">
 </head>
 <body class="bg-[#090a0f] text-slate-200 min-h-screen antialiased selection:bg-purple-600 selection:text-white">
@@ -8181,10 +8181,19 @@
                 class="activity-post-card p-4 sm:p-5 space-y-3.5"
                 :class="{ 'is-release': post.type === 'release' }"
               >
-                <!-- Header do Post: Autor + Evento + Timestamp + Seguir/Ações -->
+                <!-- Header do Post: Autor (ou Conta Oficial Nota 11) + Evento + Timestamp + Ações -->
                 <div class="flex items-start justify-between gap-3">
                   <div class="flex items-center gap-3 min-w-0">
+                    <!-- Avatar: Oficial Nota 11 (anônimo) vs Jogador -->
+                    <div
+                      v-if="isOfficialAppPost(post)"
+                      class="official-app-avatar"
+                      title="Publicação Oficial do Nota 11"
+                    >
+                      11
+                    </div>
                     <button
+                      v-else
                       type="button"
                       @click="openAuthorPublicProfile(post.user_id)"
                       class="w-10 h-10 rounded-xl overflow-hidden bg-slate-800 border border-slate-700 flex items-center justify-center flex-shrink-0 cursor-pointer"
@@ -8196,20 +8205,30 @@
 
                     <div class="min-w-0">
                       <div class="flex items-center gap-1.5 flex-wrap">
-                        <button
-                          type="button"
-                          @click="openAuthorPublicProfile(post.user_id)"
-                          class="text-sm font-extrabold text-white hover:text-amber-300 transition-colors truncate cursor-pointer"
-                        >
-                          {{ (post.author && post.author.display_name) || 'Jogador' }}
-                        </button>
-                        <span v-if="isDeveloperAccount(post.user_id)" class="dev-badge" title="Desenvolvedor Oficial do Nota 11">
-                          <span>&lt;/&gt;</span>
-                          <span>developer</span>
-                        </span>
-                        <span v-if="post.author && post.author.handle" class="text-xs font-mono text-slate-400 truncate">
-                          @{{ post.author.handle }}
-                        </span>
+                        <!-- Nome: Nota 11 Oficial (sem identificar admin/moderador) vs Jogador -->
+                        <template v-if="isOfficialAppPost(post)">
+                          <span class="text-sm font-black text-white tracking-tight">Nota 11</span>
+                          <span class="official-app-badge" title="Comunicado oficial da plataforma Nota 11">
+                            <span>★</span>
+                            <span>Oficial</span>
+                          </span>
+                        </template>
+                        <template v-else>
+                          <button
+                            type="button"
+                            @click="openAuthorPublicProfile(post.user_id)"
+                            class="text-sm font-extrabold text-white hover:text-amber-300 transition-colors truncate cursor-pointer"
+                          >
+                            {{ (post.author && post.author.display_name) || 'Jogador' }}
+                          </button>
+                          <span v-if="isDeveloperAccount(post.user_id)" class="dev-badge" title="Desenvolvedor Oficial do Nota 11">
+                            <span>&lt;/&gt;</span>
+                            <span>developer</span>
+                          </span>
+                          <span v-if="post.author && post.author.handle" class="text-xs font-mono text-slate-400 truncate">
+                            @{{ post.author.handle }}
+                          </span>
+                        </template>
                         <span class="text-slate-600 text-xs">•</span>
                         <time class="text-[11px] text-slate-400 whitespace-nowrap" :title="post.created_at">
                           {{ formatRelativeTime(post.created_at) }}
@@ -8231,7 +8250,7 @@
                           <svg v-else-if="post.type === 'finished'" class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
                           <svg v-else-if="post.type === 'playing'" class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>
                           <svg v-else class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>
-                          <span>{{ post.type === 'release' ? ('Atualização Oficial • ' + ((post.game_meta && post.game_meta.version) || post.release_tag || 'Nota 11')) : getActivityEventLabel(post.type) }}</span>
+                          <span>{{ isOfficialAppPost(post) ? ((post.game_meta && post.game_meta.badgeLabel) || 'Comunicado Oficial') : (post.type === 'release' ? ('Atualização Oficial • ' + ((post.game_meta && post.game_meta.version) || post.release_tag || 'Nota 11')) : getActivityEventLabel(post.type)) }}</span>
                         </span>
                       </div>
                       <div v-else-if="post.game_meta && post.game_meta.kind === 'retrospectiva'" class="mt-1">
@@ -8246,7 +8265,7 @@
                   <!-- Botão Seguir (outros usuários), Denunciar, Silenciar ou Apagar (próprio post / moderação) -->
                   <div class="flex items-center gap-1.5 flex-shrink-0">
                     <button
-                      v-if="!cloudUser || post.user_id !== cloudUser.id"
+                      v-if="!isOfficialAppPost(post) && (!cloudUser || post.user_id !== cloudUser.id)"
                       type="button"
                       @click="toggleFollowUser(post.user_id, post.author?.display_name)"
                       :disabled="Boolean(followBusyMap[post.user_id])"
@@ -8268,9 +8287,9 @@
                       <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>
                     </button>
 
-                    <!-- Botão Silenciar (para posts de outros usuários) -->
+                    <!-- Botão Silenciar (para posts de outros usuários, exceto comunicados oficiais do Nota 11) -->
                     <button
-                      v-if="!cloudUser || post.user_id !== cloudUser.id"
+                      v-if="!isOfficialAppPost(post) && (!cloudUser || post.user_id !== cloudUser.id)"
                       type="button"
                       @click="muteActivityUser(post.user_id, post.author?.display_name)"
                       class="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-500 hover:text-slate-200 cursor-pointer"
@@ -8480,6 +8499,24 @@
                   </div>
                 </div>
 
+                <!-- Galeria de Imagens (Exclusivo para comunicados oficiais em nome do Nota 11) -->
+                <div
+                  v-if="isOfficialAppPost(post) && post.game_meta && Array.isArray(post.game_meta.images) && post.game_meta.images.length > 0"
+                  class="official-post-gallery"
+                  :class="post.game_meta.images.length === 1 ? 'cols-1' : 'cols-2'"
+                >
+                  <button
+                    v-for="(img, imgIdx) in post.game_meta.images"
+                    :key="'oimg_' + post.id + '_' + imgIdx"
+                    type="button"
+                    @click="openPostImageLightbox(img)"
+                    class="official-post-img-btn"
+                    title="Ampliar imagem"
+                  >
+                    <img :src="img.url" :alt="img.alt || 'Imagem do comunicado Nota 11'" loading="lazy" />
+                  </button>
+                </div>
+
                 <!-- Rodapé do Post: Botão Curtir "Nota 11" (Estrelinha Preta + 11) -->
                 <div class="flex items-center justify-between pt-2 border-t border-slate-800/70">
                   <button
@@ -8498,7 +8535,11 @@
                     <span class="nota11-like-count">{{ post.likesCount || 0 }}</span>
                   </button>
 
+                  <span v-if="isOfficialAppPost(post)" class="text-[11px] font-semibold text-amber-300/80">
+                    Publicação oficial • Nota 11
+                  </span>
                   <button
+                    v-else
                     type="button"
                     @click="openAuthorPublicProfile(post.user_id)"
                     class="text-[11px] text-slate-400 hover:text-indigo-300 font-semibold flex items-center gap-1 cursor-pointer"
@@ -16613,10 +16654,19 @@
               <span>Banidos</span>
               <span class="text-[10px] font-mono opacity-80">({{ moderationBanned.length }})</span>
             </button>
+            <button
+              type="button"
+              @click="moderationTab = 'announce'"
+              :class="moderationTab === 'announce' ? 'bg-amber-500 text-slate-950 font-black shadow-sm' : 'bg-slate-900 text-amber-300 hover:text-amber-200 border border-amber-500/35'"
+              class="px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <span>★</span>
+              <span>Postar como Nota 11</span>
+            </button>
           </div>
 
           <input
-            v-if="moderationTab !== 'banned'"
+            v-if="moderationTab !== 'banned' && moderationTab !== 'announce'"
             v-model="moderationSearch"
             type="text"
             placeholder="Filtrar por usuário, texto ou motivo..."
@@ -16722,13 +16772,19 @@
             >
               <div class="min-w-0 space-y-1 flex-1">
                 <div class="flex items-center gap-2 flex-wrap text-xs">
-                  <strong class="text-white">{{ mp.author?.display_name || 'Jogador' }}</strong>
-                  <span v-if="mp.author && mp.author.handle" class="font-mono text-slate-400">@{{ mp.author.handle }}</span>
+                  <template v-if="isOfficialAppPost(mp)">
+                    <strong class="text-amber-300">Nota 11</strong>
+                    <span class="official-app-badge">★ Oficial</span>
+                  </template>
+                  <template v-else>
+                    <strong class="text-white">{{ mp.author?.display_name || 'Jogador' }}</strong>
+                    <span v-if="mp.author && mp.author.handle" class="font-mono text-slate-400">@{{ mp.author.handle }}</span>
+                  </template>
                   <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] font-mono">{{ mp.type }}</span>
                   <span class="text-[11px] text-slate-500">{{ formatRelativeTime(mp.created_at) }}</span>
                 </div>
                 <p class="text-xs text-slate-200 line-clamp-3 break-words">
-                  {{ mp.content || (mp.game_meta && mp.game_meta.title ? ('[Jogo] ' + mp.game_meta.title) : '(Sem conteúdo)') }}
+                  {{ mp.content || (mp.game_meta && mp.game_meta.title ? ('[Título] ' + mp.game_meta.title) : '(Sem conteúdo)') }}
                 </p>
               </div>
               <div class="flex items-center gap-1.5 flex-shrink-0">
@@ -16741,7 +16797,7 @@
                   Apagar
                 </button>
                 <button
-                  v-if="!isDeveloperAccount(mp.user_id)"
+                  v-if="!isOfficialAppPost(mp) && !isDeveloperAccount(mp.user_id)"
                   type="button"
                   @click="modBanUser(mp.user_id, mp.author?.display_name, true)"
                   :disabled="moderationBusyId === mp.user_id"
@@ -16849,8 +16905,178 @@
               </button>
             </div>
           </template>
+
+          <!-- ABA 5: POSTAR EM NOME DO APP NOTA 11 (SEM NOMEAR ADMIN + COM IMAGENS) -->
+          <template v-else-if="moderationTab === 'announce'">
+            <div class="space-y-4">
+              <!-- Aviso explicativo + Prévia da identidade oficial -->
+              <div class="p-4 rounded-2xl bg-slate-950 border border-amber-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="official-app-avatar">11</div>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <strong class="text-sm font-black text-white">Nota 11</strong>
+                      <span class="official-app-badge">★ Oficial</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-0.5">
+                      Publicado em nome da plataforma — aparece em <strong>Global</strong> e <strong>Seguindo</strong> sem exibir o nome ou @handle de nenhum admin/moderador.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Categoria do Comunicado -->
+              <div class="space-y-1.5">
+                <label class="text-xs font-bold text-slate-300 block">Selo / Categoria</label>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    v-for="badge in OFFICIAL_APP_BADGES"
+                    :key="'ob_' + badge"
+                    type="button"
+                    @click="modAppPostBadge = badge"
+                    :class="modAppPostBadge === badge ? 'bg-amber-500 text-slate-950 font-black' : 'bg-slate-950 text-slate-300 border border-slate-800 hover:border-slate-700'"
+                    class="px-3 py-1.5 rounded-xl text-xs transition-all cursor-pointer"
+                  >
+                    {{ badge }}
+                  </button>
+                </div>
+              </div>
+
+              <!-- Título Opcional -->
+              <div class="space-y-1.5">
+                <label class="text-xs font-bold text-slate-300 block">Título (opcional)</label>
+                <input
+                  v-model="modAppPostTitle"
+                  type="text"
+                  maxlength="140"
+                  placeholder="Ex: Novidades chegando no Nota 11!"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 focus:border-amber-500 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none"
+                />
+              </div>
+
+              <!-- Conteúdo (até 2500 caracteres) -->
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <label class="text-xs font-bold text-slate-300">Mensagem</label>
+                  <span class="text-[11px] font-mono text-slate-400">{{ modAppPostContent.length }} / {{ ACTIVITY_RELEASE_MAX_CHARS }}</span>
+                </div>
+                <textarea
+                  v-model="modAppPostContent"
+                  :maxlength="ACTIVITY_RELEASE_MAX_CHARS"
+                  rows="5"
+                  placeholder="Escreva o comunicado oficial em nome do Nota 11..."
+                  class="w-full p-3.5 rounded-xl bg-slate-950 border border-slate-800 focus:border-amber-500 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none resize-y leading-relaxed"
+                ></textarea>
+              </div>
+
+              <!-- Imagens (Exclusivo para posts oficiais do Nota 11 — até 4) -->
+              <div class="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-3">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <div>
+                    <strong class="text-xs font-bold text-white block">Imagens do Comunicado ({{ modAppPostImages.length }} / 4)</strong>
+                    <span class="text-[11px] text-slate-400">Exclusivo para publicações oficiais do Nota 11. Otimizadas automaticamente no envio.</span>
+                  </div>
+                  <label
+                    class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    :class="{ 'opacity-50 pointer-events-none': isProcessingModPostImage || modAppPostImages.length >= 4 }"
+                  >
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                    <span>{{ isProcessingModPostImage ? 'Otimizando...' : 'Enviar Imagem' }}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      class="hidden"
+                      @change="handleModAppPostImageUpload"
+                      :disabled="isProcessingModPostImage || modAppPostImages.length >= 4"
+                    />
+                  </label>
+                </div>
+
+                <!-- Ou adicionar por URL externa -->
+                <div class="flex items-center gap-2">
+                  <input
+                    v-model="modAppPostImageUrlInput"
+                    @keydown.enter.prevent="addModAppPostImageUrl"
+                    type="url"
+                    placeholder="Ou cole o link direto de uma imagem (https://...)"
+                    class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 focus:border-indigo-500 text-xs text-white placeholder-slate-500 focus:outline-none"
+                    :disabled="modAppPostImages.length >= 4"
+                  />
+                  <button
+                    type="button"
+                    @click="addModAppPostImageUrl"
+                    :disabled="!modAppPostImageUrlInput.trim() || modAppPostImages.length >= 4"
+                    class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                  >
+                    + URL
+                  </button>
+                </div>
+
+                <!-- Prévia das imagens anexadas -->
+                <div v-if="modAppPostImages.length > 0" class="mod-image-thumb-grid">
+                  <div
+                    v-for="(img, idx) in modAppPostImages"
+                    :key="'mimg_' + idx"
+                    class="mod-image-thumb-item"
+                  >
+                    <img :src="img.url" :alt="img.alt || ('Imagem ' + (idx + 1))" />
+                    <button
+                      type="button"
+                      @click="removeModAppPostImage(idx)"
+                      class="mod-image-thumb-remove"
+                      title="Remover imagem"
+                      aria-label="Remover imagem"
+                    >
+                      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Ações -->
+              <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-800">
+                <button
+                  type="button"
+                  @click="closeModerationPanel"
+                  class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  @click="publishModOfficialAppPost"
+                  :disabled="isPublishingModAppPost || isProcessingModPostImage || (!modAppPostTitle.trim() && !modAppPostContent.trim() && modAppPostImages.length === 0)"
+                  class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black shadow-lg flex items-center gap-2 cursor-pointer disabled:opacity-45 active:scale-95 transition-all"
+                >
+                  <svg v-if="isPublishingModAppPost" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
+                  <span>{{ isPublishingModAppPost ? 'Publicando...' : '★ Publicar como Nota 11' }}</span>
+                </button>
+              </div>
+            </div>
+          </template>
         </div>
       </div>
+    </div>
+
+    <!-- Lightbox de Imagem (Posts Oficiais Nota 11) -->
+    <div
+      v-if="postImageLightbox"
+      @mousedown.self="closePostImageLightbox"
+      class="post-lightbox-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Visualização ampliada da imagem"
+    >
+      <button
+        type="button"
+        @click="closePostImageLightbox"
+        class="fixed top-4 right-4 w-10 h-10 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-white flex items-center justify-center cursor-pointer shadow-xl"
+        aria-label="Fechar imagem"
+      >
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      <img :src="postImageLightbox.url" :alt="postImageLightbox.alt" class="post-lightbox-img" />
     </div>
 
     <!-- ====================================================================
@@ -17207,9 +17433,9 @@
   <script src="js/services/igdbService.js?v=1.6.0"></script>
   <script src="js/services/hltbService.js?v=1.3.0"></script>
   <script src="js/services/supabaseService.js?v=1.5.1"></script>
-  <script src="js/services/feedService.js?v=1.4.0"></script>
+  <script src="js/services/feedService.js?v=1.4.1"></script>
   <script src="js/services/storageService.js?v=1.4.2"></script>
   <script src="js/services/storeImportService.js?v=1.0.1"></script>
-  <script src="js/app.js?v=1.7.2"></script>
+  <script src="js/app.js?v=1.7.3"></script>
 </body>
 </html>
