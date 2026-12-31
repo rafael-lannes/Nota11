@@ -122,6 +122,9 @@ function initApp() {
       };
       const isEnrichCatalogModalOpen = ref(false);
       const openEnrichCatalogModal = () => {
+        if (isLoggedInViewingOther.value) {
+          exitViewedProfile({ targetPage: 'library', updateUrl: true });
+        }
         isEnrichCatalogModalOpen.value = true;
         nextTick(() => refreshLucideIcons());
       };
@@ -129,6 +132,9 @@ function initApp() {
         isEnrichCatalogModalOpen.value = false;
       };
       const openContextAddGame = () => {
+        if (isLoggedInViewingOther.value) {
+          exitViewedProfile({ targetPage: 'library', updateUrl: true });
+        }
         if (activePage.value === 'library' && heroTab.value === 'collection') {
           openCollectionAddModal();
         } else if (activePage.value === 'library' && heroTab.value === 'nowPlaying') {
@@ -198,6 +204,9 @@ function initApp() {
       };
 
       const openBackupModal = () => {
+        if (isLoggedInViewingOther.value) {
+          exitViewedProfile({ targetPage: 'library', updateUrl: true });
+        }
         isBackupOpen.value = true;
         nextTick(() => refreshLucideIcons());
       };
@@ -355,34 +364,77 @@ function initApp() {
         testResult: null
       });
 
-      // Estado de Perfil Público Compartilhado (Somente Leitura)
+      // Estado de Perfil Público / Visualização de Outro Usuário
       const isPublicViewMode = ref(false);
       const publicProfileIdentifier = ref('');
       const publicProfileOwnerName = ref('');
       const publicProfileUserId = ref('');
+      const publicProfileHandle = ref('');
       const isPublicLoading = ref(false);
       const publicProfileError = ref('');
+      const ownAccountSnapshot = ref(null);
+
+      const isVisitorPublicView = computed(() => isPublicViewMode.value && !cloudUser.value);
+      const isLoggedInViewingOther = computed(() => isPublicViewMode.value && Boolean(cloudUser.value));
+      const headerUserProfile = computed(() => {
+        if (isLoggedInViewingOther.value && ownAccountSnapshot.value && ownAccountSnapshot.value.userProfile) {
+          return ownAccountSnapshot.value.userProfile;
+        }
+        return userProfile.value;
+      });
+
+      const getCleanBasePath = () => {
+        let path = window.location.pathname || '/';
+        path = path.replace(/\/(index|404)\.html$/i, '');
+        path = path.replace(/\/@[^/]*\/?$/i, '');
+        const segs = path.split('/').filter(Boolean);
+        if (segs.length >= 1 && segs[0].toLowerCase() === 'nota11') {
+          return '/Nota11/';
+        }
+        return '/';
+      };
+
+      const pushOrReplaceBrowserUrl = (nextPath, replace = false) => {
+        try {
+          if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') return;
+          if (!window.history || typeof window.history.pushState !== 'function') return;
+          if (window.location.pathname + window.location.search === nextPath) return;
+          if (replace) {
+            window.history.replaceState({ nota11Path: nextPath }, '', nextPath);
+          } else {
+            window.history.pushState({ nota11Path: nextPath }, '', nextPath);
+          }
+        } catch (e) {}
+      };
 
       const ownAppUrl = computed(() => {
-        const origin = window.location.origin;
-        let path = window.location.pathname.replace(/\/(index|404)\.html$/i, '');
-        if (!path.endsWith('/')) path += '/';
-        return origin + path;
+        if (window.location.protocol === 'file:') {
+          return window.location.href.split('?')[0].split('#')[0];
+        }
+        return window.location.origin + getCleanBasePath();
       });
+
+      const normalizeProfileHandleForUrl = (raw) => {
+        if (window.FeedService && typeof window.FeedService.normalizeHandle === 'function') {
+          return window.FeedService.normalizeHandle(raw);
+        }
+        return String(raw || '').trim().toLowerCase().replace(/^@+/, '').replace(/[^a-z0-9._-]/g, '').slice(0, 24);
+      };
 
       const publicProfileShareUrl = computed(() => {
         const hasSync = Boolean(lastCloudSync.value || (window.SupabaseService && window.SupabaseService.getLastSyncTime()));
         if (!hasSync) return '';
 
-        const nick = (userProfile.value && userProfile.value.nickname ? userProfile.value.nickname : '').trim();
-        const nm = (userProfile.value && userProfile.value.name ? userProfile.value.name : '').trim();
-        const rawSlug = nick || nm || (cloudUser.value ? cloudUser.value.id : '');
-        if (!rawSlug) return '';
+        const prof = headerUserProfile.value || {};
+        const nick = (prof.nickname ? prof.nickname : '').trim();
+        const nm = (prof.name ? prof.name : '').trim();
+        const cleanHandle = normalizeProfileHandleForUrl(nick || nm) || (cloudUser.value ? cloudUser.value.id : '');
+        if (!cleanHandle) return '';
 
-        const origin = window.location.origin;
-        let path = window.location.pathname.replace(/\/(index|404)\.html$/i, '');
-        if (!path.endsWith('/')) path += '/';
-        return `${origin}${path}?u=${encodeURIComponent(rawSlug)}&page=profile`;
+        if (window.location.protocol === 'file:') {
+          return `${ownAppUrl.value}?u=${encodeURIComponent(cleanHandle)}&page=profile`;
+        }
+        return `${window.location.origin}${getCleanBasePath()}@${encodeURIComponent(cleanHandle)}`;
       });
 
       const publicProfileQueryUrl = computed(() => {
@@ -521,8 +573,11 @@ function initApp() {
           }
 
           publicProfileUserId.value = publicData.userId || '';
+          publicProfileHandle.value = publicData.handle
+            || normalizeProfileHandleForUrl(userProfile.value.nickname || userProfile.value.name)
+            || cleanId.replace(/^@+/, '');
           loadViewedProfileFollowCounts(publicProfileUserId.value);
-          document.title = `Nota 11 - Lista de Jogos de ${publicProfileOwnerName.value}`;
+          document.title = `Nota 11 - @${publicProfileHandle.value || publicProfileOwnerName.value}`;
           return true;
         } catch (err) {
           console.error('[loadPublicProfile] Erro:', err);
@@ -1111,136 +1166,292 @@ function initApp() {
         detailGame.value = null;
       };
 
-      onMounted(async () => {
-        // 1. Verifica se a URL contém parâmetro de perfil público (?u=... ou /Nota11/<slug>)
+      const extractPublicSlugFromLocation = () => {
         const urlParams = new URLSearchParams(window.location.search);
-        let publicSlug = urlParams.get('u') || urlParams.get('user') || urlParams.get('perfil') || urlParams.get('profile');
+        let slug = urlParams.get('u') || urlParams.get('user') || urlParams.get('perfil') || urlParams.get('profile');
 
-        if (!publicSlug && window.location.hash) {
-          const hashMatch = window.location.hash.match(/#\/?u\/(.+)/i);
-          if (hashMatch) publicSlug = decodeURIComponent(hashMatch[1]);
+        if (!slug && window.location.hash) {
+          const hashMatch = window.location.hash.match(/#\/?(?:u\/|@)(.+)/i);
+          if (hashMatch) slug = decodeURIComponent(hashMatch[1]);
         }
 
-        if (!publicSlug) {
+        if (!slug) {
           const pathSegments = window.location.pathname.split('/').filter(Boolean);
-          if (pathSegments.length >= 2 && pathSegments[0].toLowerCase() === 'nota11') {
+          if (pathSegments.length === 1 && pathSegments[0].startsWith('@')) {
+            slug = decodeURIComponent(pathSegments[0].slice(1));
+          } else if (pathSegments.length >= 2 && pathSegments[0].toLowerCase() === 'nota11') {
             const candidate = pathSegments[pathSegments.length - 1];
             if (candidate && !candidate.endsWith('.html') && candidate.toLowerCase() !== 'nota11') {
-              publicSlug = decodeURIComponent(candidate);
+              slug = decodeURIComponent(candidate).replace(/^@+/, '');
             }
           }
         }
+        return slug ? String(slug).trim().replace(/^@+/, '') : '';
+      };
 
+      const isSelfIdentifier = (identifier) => {
+        if (!cloudUser.value || !identifier) return false;
+        const clean = String(identifier).trim().replace(/^@+/, '');
+        if (!clean) return false;
+        if (clean.toLowerCase() === String(cloudUser.value.id).toLowerCase()) return true;
+        const prof = headerUserProfile.value || {};
+        const myHandle = normalizeProfileHandleForUrl(prof.nickname || prof.name || '');
+        const cleanNorm = normalizeProfileHandleForUrl(clean);
+        return Boolean(myHandle && cleanNorm && myHandle === cleanNorm);
+      };
+
+      const exitViewedProfile = ({ targetPage = null, targetHeroTab = null, updateUrl = true } = {}) => {
+        const snap = ownAccountSnapshot.value;
+        isPublicViewMode.value = false;
+        publicProfileIdentifier.value = '';
+        publicProfileOwnerName.value = '';
+        publicProfileUserId.value = '';
+        publicProfileHandle.value = '';
+        publicProfileError.value = '';
+
+        if (snap) {
+          games.value = Array.isArray(snap.games) ? snap.games : [];
+          userProfile.value = snap.userProfile ? { ...snap.userProfile } : { ...DEFAULT_PROFILE };
+          playingCategories.value = Array.isArray(snap.playingCategories) ? snap.playingCategories : [];
+          ownAccountSnapshot.value = null;
+        } else if (StorageService) {
+          loadActiveProfileData();
+        }
+
+        document.title = 'Nota 11 - Rastreador de Jogos, Gêneros & Masterpieces';
+        if (updateUrl) {
+          pushOrReplaceBrowserUrl(getCleanBasePath(), false);
+        }
+
+        const nextPage = targetPage || (snap && snap.returnPage) || 'library';
+        if (targetHeroTab) {
+          heroTab.value = targetHeroTab;
+        } else if (nextPage === 'library' && snap && snap.returnHeroTab && !targetPage) {
+          heroTab.value = snap.returnHeroTab;
+        }
+        setActivePage(nextPage);
+      };
+
+      const openUserProfileInApp = async (identifier, { page = 'profile', heroTabOverride = null, replaceHistory = false } = {}) => {
+        const cleanId = String(identifier || '').trim().replace(/^@+/, '');
+        if (!cleanId) return;
+
+        // Fecha modais sociais abertos (ex.: Modal 24 de Seguidores ou Moderação)
+        isFollowListModalOpen.value = false;
+        isModerationPanelOpen.value = false;
+
+        // Se clicou no próprio perfil estando logado, abre seu perfil editável
+        if (isSelfIdentifier(cleanId)) {
+          if (isPublicViewMode.value) {
+            exitViewedProfile({ targetPage: 'profile', updateUrl: false });
+          } else {
+            setActivePage('profile');
+          }
+          const myHandle = normalizeProfileHandleForUrl(
+            (headerUserProfile.value && (headerUserProfile.value.nickname || headerUserProfile.value.name)) || ''
+          );
+          if (myHandle) {
+            pushOrReplaceBrowserUrl(`${getCleanBasePath()}@${encodeURIComponent(myHandle)}`, replaceHistory);
+          }
+          return;
+        }
+
+        // Preserva os dados do próprio usuário em memória antes de carregar o perfil de outro jogador
+        if (!isPublicViewMode.value) {
+          ownAccountSnapshot.value = {
+            games: Array.isArray(games.value) ? [...games.value] : [],
+            userProfile: { ...(userProfile.value || DEFAULT_PROFILE) },
+            playingCategories: Array.isArray(playingCategories.value) ? [...playingCategories.value] : [],
+            returnPage: activePage.value || 'activity',
+            returnHeroTab: heroTab.value || 'finished'
+          };
+        }
+
+        isPublicViewMode.value = true;
+        publicProfileIdentifier.value = cleanId;
+        const ok = await loadPublicProfile(cleanId);
+
+        if (!ok) {
+          // Se estiver logado navegando internamente e o perfil não existir, volta com toast amigável
+          if (cloudUser.value && ownAccountSnapshot.value) {
+            const errMsg = publicProfileError.value || 'Perfil não encontrado ou ainda não sincronizado.';
+            exitViewedProfile({ updateUrl: false });
+            showToast(errMsg, 'warning');
+          }
+          return;
+        }
+
+        const cleanHandle = publicProfileHandle.value || cleanId;
+        pushOrReplaceBrowserUrl(`${getCleanBasePath()}@${encodeURIComponent(cleanHandle)}`, replaceHistory);
+
+        if (heroTabOverride) {
+          setHeroTab(heroTabOverride);
+        }
+        setActivePage(page || 'profile');
+        if (page === 'library' && !heroTabOverride && nowPlayingGames.value.length === 0 && finishedGames.value.length > 0) {
+          setHeroTab('finished');
+        }
+      };
+
+      const navigateOwnPage = (page) => {
+        if (isPublicViewMode.value) {
+          // Logado sempre volta para sua própria conta; visitante só sai ao clicar em Atividade ou Entrar
+          if (cloudUser.value || page === 'activity') {
+            exitViewedProfile({ targetPage: page, updateUrl: true });
+            return;
+          }
+        }
+        if (page !== 'profile' && window.location.pathname.includes('/@')) {
+          pushOrReplaceBrowserUrl(getCleanBasePath(), false);
+        }
+        setActivePage(page);
+      };
+
+      const switchViewedProfilePage = (page) => {
+        if (!isPublicViewMode.value) {
+          setActivePage(page);
+          return;
+        }
+        if (page === 'library' && nowPlayingGames.value.length === 0 && finishedGames.value.length > 0) {
+          setHeroTab('finished');
+        }
+        setActivePage(page);
+      };
+
+      onMounted(async () => {
+        // 1. Carrega armazenamento local sempre primeiro (para preservar conta local e permitir login transparente)
+        if (StorageService) {
+          await StorageService.initNativeStorage();
+          loadActiveProfileData();
+
+          // Conecta listener de alterações locais para auto-sync com Supabase (bloqueado ao ver outro perfil)
+          StorageService.onDataChanged = () => {
+            if (isPublicViewMode.value) return;
+            const hasAnyLocalData = Boolean(
+              (games.value && games.value.length > 0) ||
+              (collectionGames.value && collectionGames.value.length > 0)
+            );
+            if (cloudUser.value && cloudAutoSyncEnabled.value && !isCloudSyncing.value && hasAnyLocalData) {
+              debouncedCloudSync();
+            }
+          };
+        }
+
+        // 2. Verifica se a URL contém identificador de perfil (/@handle, ?u=... ou /Nota11/<slug>)
+        const urlParams = new URLSearchParams(window.location.search);
+        const publicSlug = extractPublicSlugFromLocation();
+
+        // 3. Inicializa autenticação Supabase (aguarda se houver publicSlug para saber se é Logado ou Visitante)
+        if (window.SupabaseService) {
+          if (publicSlug) {
+            await initSupabaseAuth();
+          } else {
+            initSupabaseAuth();
+          }
+
+          // Listener de retorno à aba/foco para checagem e sincronização automática
+          let _lastFocusSyncCheck = 0;
+          const checkSyncOnFocus = () => {
+            if (isPublicViewMode.value) return;
+            if (!cloudUser.value || !cloudAutoSyncEnabled.value || isCloudSyncing.value || isAppInitializing) return;
+            const now = Date.now();
+            if (now - _lastFocusSyncCheck < 5000) return;
+            _lastFocusSyncCheck = now;
+            checkAndSyncCloud({ isManual: false, silent: true });
+          };
+
+          window.addEventListener('focus', checkSyncOnFocus);
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+              checkSyncOnFocus();
+            }
+          });
+        }
+
+        // 4. Roteamento inicial: Perfil de usuário (/@handle) vs App principal
         if (publicSlug) {
-          isPublicViewMode.value = true;
-          publicProfileIdentifier.value = publicSlug.trim();
-          await loadPublicProfile(publicProfileIdentifier.value);
-
           const pageParam = (urlParams.get('page') || urlParams.get('p') || '').toLowerCase();
           const tabParam = (urlParams.get('tab') || urlParams.get('aba') || '').toLowerCase();
 
-          if (pageParam === 'profile' || pageParam === 'perfil' || tabParam === 'perfil' || tabParam === 'profile') {
+          let targetPage = 'profile';
+          let targetHeroTab = null;
+          if (pageParam === 'stats' || pageParam === 'estatisticas') {
+            targetPage = 'stats';
+          } else if (pageParam === 'library' || pageParam === 'biblioteca' || tabParam === 'backlog' || tabParam === 'jogando' || tabParam === 'nowplaying' || tabParam === 'zerados' || tabParam === 'finished') {
+            targetPage = 'library';
+            if (tabParam === 'backlog') targetHeroTab = 'backlog';
+            else if (tabParam === 'jogando' || tabParam === 'nowplaying') targetHeroTab = 'nowPlaying';
+            else if (tabParam === 'zerados' || tabParam === 'finished') targetHeroTab = 'finished';
+          }
+
+          await openUserProfileInApp(publicSlug, {
+            page: targetPage,
+            heroTabOverride: targetHeroTab,
+            replaceHistory: true
+          });
+        } else {
+          const pageParam = (urlParams.get('page') || urlParams.get('p') || '').toLowerCase();
+          if (pageParam === 'profile' || pageParam === 'perfil') {
             setActivePage('profile');
+            const modalParam = (urlParams.get('modal') || urlParams.get('m') || '').toLowerCase();
+            if (modalParam === 'consoles') {
+              openConsolesModal();
+            } else if (modalParam === 'top5') {
+              openTop5Modal();
+            } else if (modalParam === 'setup') {
+              openSetupModal();
+            }
           } else if (pageParam === 'stats' || pageParam === 'estatisticas') {
             setActivePage('stats');
+          } else if (pageParam === 'activity' || pageParam === 'atividade') {
+            setActivePage('activity');
+          }
+
+          const tabParam = (urlParams.get('tab') || urlParams.get('aba') || '').toLowerCase();
+          if (tabParam === 'colecao' || tabParam === 'collection') {
+            setActivePage('library');
+            setHeroTab('collection');
+            if (urlParams.get('roleta') === '1' || urlParams.get('roulette') === '1') {
+              nextTick(() => openRouletteModal());
+            } else if (urlParams.get('import') === 'steam' || urlParams.get('import') === 'gog') {
+              nextTick(() => openCollectionImportModal(urlParams.get('import')));
+            }
           } else if (tabParam === 'backlog') {
+            setActivePage('library');
             setHeroTab('backlog');
           } else if (tabParam === 'jogando' || tabParam === 'nowplaying') {
+            setActivePage('library');
             setHeroTab('nowPlaying');
           } else if (tabParam === 'zerados' || tabParam === 'finished') {
-            setHeroTab('finished');
-          } else if (nowPlayingGames.value.length === 0 && finishedGames.value.length > 0) {
+            setActivePage('library');
             setHeroTab('finished');
           }
-        } else {
-          if (StorageService) {
-            await StorageService.initNativeStorage();
-            loadActiveProfileData();
 
-            const pageParam = (urlParams.get('page') || urlParams.get('p') || '').toLowerCase();
-            if (pageParam === 'profile' || pageParam === 'perfil') {
-              setActivePage('profile');
-              const modalParam = (urlParams.get('modal') || urlParams.get('m') || '').toLowerCase();
-              if (modalParam === 'consoles') {
-                openConsolesModal();
-              } else if (modalParam === 'top5') {
-                openTop5Modal();
-              } else if (modalParam === 'setup') {
-                openSetupModal();
+          const retroParam = urlParams.get('retro') || urlParams.get('retrospectiva');
+          if (retroParam) {
+            const parsedRetroYear = parseInt(retroParam, 10);
+            const parsedSlide = parseInt(urlParams.get('slide') || '0', 10);
+            const showGuides = urlParams.get('guides') === '1';
+            setActivePage('stats');
+            nextTick(() => {
+              openRetrospectivaModal(!isNaN(parsedRetroYear) ? parsedRetroYear : null);
+              if (!isNaN(parsedSlide) && parsedSlide > 0) {
+                goToRetroSlide(parsedSlide);
               }
-            } else if (pageParam === 'stats' || pageParam === 'estatisticas') {
-              setActivePage('stats');
-            }
-
-            const tabParam = (urlParams.get('tab') || urlParams.get('aba') || '').toLowerCase();
-            if (tabParam === 'colecao' || tabParam === 'collection') {
-              setActivePage('library');
-              setHeroTab('collection');
-              if (urlParams.get('roleta') === '1' || urlParams.get('roulette') === '1') {
-                nextTick(() => openRouletteModal());
-              } else if (urlParams.get('import') === 'steam' || urlParams.get('import') === 'gog') {
-                nextTick(() => openCollectionImportModal(urlParams.get('import')));
-              }
-            } else if (tabParam === 'backlog') {
-              setActivePage('library');
-              setHeroTab('backlog');
-            } else if (tabParam === 'jogando' || tabParam === 'nowplaying') {
-              setActivePage('library');
-              setHeroTab('nowPlaying');
-            } else if (tabParam === 'zerados' || tabParam === 'finished') {
-              setActivePage('library');
-              setHeroTab('finished');
-            }
-
-            const retroParam = urlParams.get('retro') || urlParams.get('retrospectiva');
-            if (retroParam) {
-              const parsedRetroYear = parseInt(retroParam, 10);
-              const parsedSlide = parseInt(urlParams.get('slide') || '0', 10);
-              const showGuides = urlParams.get('guides') === '1';
-              setActivePage('stats');
-              nextTick(() => {
-                openRetrospectivaModal(!isNaN(parsedRetroYear) ? parsedRetroYear : null);
-                if (!isNaN(parsedSlide) && parsedSlide > 0) {
-                  goToRetroSlide(parsedSlide);
-                }
-                if (showGuides) retroShowSafeGuides.value = true;
-              });
-            }
-
-            // Conecta listener de alterações locais para auto-sync com Supabase
-            StorageService.onDataChanged = () => {
-              const hasAnyLocalData = Boolean(
-                (games.value && games.value.length > 0) ||
-                (collectionGames.value && collectionGames.value.length > 0)
-              );
-              if (cloudUser.value && cloudAutoSyncEnabled.value && !isCloudSyncing.value && hasAnyLocalData) {
-                debouncedCloudSync();
-              }
-            };
-          }
-
-          // Inicializa sessão e listener de autenticação Supabase
-          if (window.SupabaseService) {
-            initSupabaseAuth();
-
-            // Listener de retorno à aba/foco para checagem e sincronização automática
-            let _lastFocusSyncCheck = 0;
-            const checkSyncOnFocus = () => {
-              if (!cloudUser.value || !cloudAutoSyncEnabled.value || isCloudSyncing.value || isAppInitializing) return;
-              const now = Date.now();
-              if (now - _lastFocusSyncCheck < 5000) return;
-              _lastFocusSyncCheck = now;
-              checkAndSyncCloud({ isManual: false, silent: true });
-            };
-
-            window.addEventListener('focus', checkSyncOnFocus);
-            document.addEventListener('visibilitychange', () => {
-              if (document.visibilityState === 'visible') {
-                checkSyncOnFocus();
-              }
+              if (showGuides) retroShowSafeGuides.value = true;
             });
           }
         }
+
+        // 5. Suporte nativo ao botão Voltar/Avançar do navegador (/@handle <-> /)
+        window.addEventListener('popstate', async () => {
+          const slug = extractPublicSlugFromLocation();
+          if (slug) {
+            await openUserProfileInApp(slug, { page: 'profile', replaceHistory: true });
+          } else if (isPublicViewMode.value) {
+            exitViewedProfile({ updateUrl: false });
+          }
+        });
 
         applyMobileModeClasses();
         watch([isMobileMode, mobileModePref], () => {
@@ -9013,10 +9224,9 @@ Headset / Áudio: `;
         showToast('Todos os perfis silenciados foram restaurados.', 'success');
       };
 
-      const openAuthorPublicProfile = (userId) => {
-        if (!userId) return;
-        const url = `${ownAppUrl.value}?u=${encodeURIComponent(userId)}&page=profile`;
-        openExternalUrl(url);
+      const openAuthorPublicProfile = (userIdOrHandle) => {
+        if (!userIdOrHandle) return;
+        openUserProfileInApp(userIdOrHandle, { page: 'profile' });
       };
 
       const formatRelativeTime = (isoDate) => {
@@ -10246,6 +10456,9 @@ Headset / Áudio: `;
       // NUVEM & SUPABASE (AUTENTICAÇÃO, SINCRONIZAÇÃO E RECUPERAÇÃO)
       // =======================================================================
       const openCloudModal = (preferredTab = null) => {
+        if (isLoggedInViewingOther.value) {
+          exitViewedProfile({ targetPage: 'library', updateUrl: true });
+        }
         cloudErrorMessage.value = '';
         cloudSuccessMessage.value = '';
         const safeTab = preferredTab && preferredTab !== 'config' ? preferredTab : null;
@@ -10271,6 +10484,7 @@ Headset / Áudio: `;
       };
 
       const isGuestHeaderMode = computed(() => {
+        if (isVisitorPublicView.value) return true;
         return !cloudUser.value
           && !isPublicViewMode.value
           && !hasEnteredLocalGuestMode.value
@@ -10279,7 +10493,7 @@ Headset / Áudio: `;
       });
 
       const isLandingScreen = computed(() => {
-        return isGuestHeaderMode.value && activePage.value === 'library';
+        return isGuestHeaderMode.value && !isVisitorPublicView.value && activePage.value === 'library';
       });
 
       const setLandingAuthTab = (tab) => {
@@ -10289,6 +10503,14 @@ Headset / Áudio: `;
       };
 
       const focusLandingAuth = (tab = 'login') => {
+        if (isVisitorPublicView.value) {
+          cloudModalTab.value = tab === 'register' ? 'register' : 'login';
+          cloudErrorMessage.value = '';
+          cloudSuccessMessage.value = '';
+          isCloudModalOpen.value = true;
+          nextTick(() => refreshLucideIcons());
+          return;
+        }
         setLandingAuthTab(tab);
         if (activePage.value !== 'library') {
           activePage.value = 'library';
@@ -10324,6 +10546,9 @@ Headset / Áudio: `;
       };
 
       const syncToCloud = async (isManual = false) => {
+        if (isPublicViewMode.value) {
+          return { success: false, error: 'Visualizando perfil de outro jogador' };
+        }
         if (!cloudUser.value || !window.SupabaseService) {
           if (isManual) showToast('Faça login para sincronizar com a nuvem.', 'warning');
           return { success: false, error: 'Não autenticado' };
@@ -10447,6 +10672,7 @@ Headset / Áudio: `;
       };
 
       const checkAndSyncCloud = async ({ isManual = false, silent = false } = {}) => {
+        if (isPublicViewMode.value) return;
         if (!cloudUser.value || !window.SupabaseService) {
           if (isManual) showToast('Faça login para sincronizar com a nuvem.', 'warning');
           return;
@@ -10550,6 +10776,7 @@ Headset / Áudio: `;
 
       let _cloudSyncDebounceTimer = null;
       const debouncedCloudSync = () => {
+        if (isPublicViewMode.value) return;
         if (!cloudUser.value || !cloudAutoSyncEnabled.value) return;
         const hasAnyLocalData = Boolean(
           (games.value && games.value.length > 0) ||
@@ -10662,6 +10889,49 @@ Headset / Áudio: `;
 
           // 1. Carrega imediatamente os dados da nuvem do usuário
           const cloudData = await window.SupabaseService.loadUserData(data.user.id);
+          const wasViewingOther = isPublicViewMode.value;
+          const loggedIntoViewedSelf = wasViewingOther && publicProfileUserId.value && String(publicProfileUserId.value) === String(data.user.id);
+
+          if (loggedIntoViewedSelf) {
+            isPublicViewMode.value = false;
+            ownAccountSnapshot.value = null;
+            publicProfileIdentifier.value = '';
+            publicProfileOwnerName.value = '';
+            publicProfileUserId.value = '';
+            publicProfileHandle.value = '';
+          }
+
+          if (wasViewingOther && !loggedIntoViewedSelf) {
+            // Logou enquanto via o perfil de outra pessoa -> salva dados próprios no snapshot e mantém a tela atual!
+            if (cloudData && StorageService) {
+              StorageService.applyCloudData(cloudData);
+            }
+            const ownGames = StorageService ? StorageService.loadGames() : (Array.isArray(cloudData?.games) ? cloudData.games : []);
+            const ownProf = StorageService ? StorageService.loadUserProfile() : (cloudData?.profile || { ...DEFAULT_PROFILE });
+            const ownCats = StorageService ? StorageService.getPlayingCategories() : (Array.isArray(cloudData?.playingCategories) ? cloudData.playingCategories : []);
+            if (Array.isArray(cloudData?.collection)) {
+              collectionGames.value = cloudData.collection;
+            }
+            ownAccountSnapshot.value = {
+              games: ownGames,
+              userProfile: ownProf,
+              playingCategories: ownCats,
+              returnPage: 'library',
+              returnHeroTab: 'finished'
+            };
+            lastCloudSync.value = (cloudData && cloudData.updatedAt) ? cloudData.updatedAt : new Date().toISOString();
+            isCloudModalOpen.value = false;
+            showToast(`Bem-vindo! Você agora está logado visualizando @${publicProfileHandle.value || publicProfileOwnerName.value}.`, 'success');
+            if (window.FeedService) {
+              window.FeedService.syncSocialProfile(data.user, ownProf).catch(() => {});
+            }
+            loadActivityFollowSummary();
+            checkMyBanStatus();
+            checkAndAutoPublishCurrentRelease();
+            refreshPendingReportsBadge();
+            return;
+          }
+
           const localCount = games.value ? games.value.length : 0;
           const localColCount = collectionGames.value ? collectionGames.value.length : 0;
           const localTotal = localCount + localColCount;
@@ -11566,11 +11836,15 @@ Headset / Áudio: `;
         checkAndSyncCloud,
         toggleCloudAutoSync,
 
-        // Perfil Público Compartilhado (Somente Leitura)
+        // Perfil Público / Visualização de Outro Jogador
         isPublicViewMode,
+        isVisitorPublicView,
+        isLoggedInViewingOther,
+        headerUserProfile,
         publicProfileIdentifier,
         publicProfileOwnerName,
         publicProfileUserId,
+        publicProfileHandle,
         isPublicLoading,
         publicProfileError,
         ownAppUrl,
@@ -11578,6 +11852,10 @@ Headset / Áudio: `;
         publicProfileQueryUrl,
         copyPublicProfileUrl,
         loadPublicProfile,
+        openUserProfileInApp,
+        exitViewedProfile,
+        navigateOwnPage,
+        switchViewedProfilePage,
 
         // Feed "Atividade" (Social: Global / Seguindo, Posts 1000 chars, Curtida Nota 11)
         ACTIVITY_MAX_CHARS,

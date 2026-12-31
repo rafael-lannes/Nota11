@@ -403,7 +403,7 @@
         throw new Error('Supabase não configurado.');
       }
 
-      const cleanId = String(identifier || '').trim();
+      const cleanId = String(identifier || '').trim().replace(/^@+/, '');
       if (!cleanId) {
         throw new Error('Identificador de perfil não informado.');
       }
@@ -417,8 +417,18 @@
         try {
           const { data: rpcData, error: rpcErr } = await client.rpc('get_public_profile', { identifier: cleanId });
           if (!rpcErr && rpcData && typeof rpcData === 'object' && rpcData.user_id) {
+            let resolvedHandle = '';
+            try {
+              const { data: sp } = await client
+                .from('social_profiles')
+                .select('handle')
+                .eq('user_id', rpcData.user_id)
+                .maybeSingle();
+              if (sp && sp.handle) resolvedHandle = sp.handle;
+            } catch (e) {}
             return {
               userId: rpcData.user_id,
+              handle: resolvedHandle,
               games: Array.isArray(rpcData.games) ? rpcData.games : [],
               profile: rpcData.profile && typeof rpcData.profile === 'object' ? rpcData.profile : null,
               playingCategories: Array.isArray(rpcData.playing_categories) ? rpcData.playing_categories : [],

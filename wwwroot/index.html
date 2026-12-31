@@ -41,57 +41,18 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='25' fill='%2312141c'/><rect x='3' y='3' width='94' height='94' rx='22' fill='none' stroke='%23f59e0b' stroke-width='6'/><text x='50%' y='69%' font-family='system-ui, -apple-system, sans-serif' font-weight='900' font-size='56' fill='%23f59e0b' text-anchor='middle'>11</text></svg>">
 
   <!-- Estilos Customizados & Modo Mobile Adaptativo -->
-  <link rel="stylesheet" href="css/styles.css?v=1.4.13">
+  <link rel="stylesheet" href="css/styles.css?v=1.4.14">
   <link rel="stylesheet" href="css/mobile.css?v=1.0.2">
 </head>
 <body class="bg-[#090a0f] text-slate-200 min-h-screen antialiased selection:bg-purple-600 selection:text-white">
 
   <div id="app" v-cloak class="flex flex-col min-h-screen">
-    
-    <!-- ====================================================================
-         BANNER DE PERFIL PÚBLICO COMPARTILHADO (MODO SOMENTE LEITURA)
-         ==================================================================== -->
-    <div 
-      v-if="isPublicViewMode" 
-      class="bg-gradient-to-r from-indigo-950 via-slate-900 to-indigo-950 border-b border-indigo-500/50 px-3 sm:px-6 py-2.5 shadow-xl flex items-center justify-between gap-3 text-xs sm:text-sm z-50 sticky top-0 backdrop-blur-md"
-    >
-      <div class="flex items-center gap-2 sm:gap-3 min-w-0">
-        <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-indigo-600/30 border border-indigo-500/50 flex items-center justify-center text-indigo-400 flex-shrink-0 shadow-inner">
-          <i data-lucide="eye" class="w-4 h-4"></i>
-        </div>
-        <div class="truncate">
-          <span class="text-slate-300">Você está visualizando a vitrine pública de </span>
-          <strong class="text-amber-300 font-bold">@{{ publicProfileOwnerName }}</strong>
-          <span class="hidden md:inline text-slate-400 text-xs ml-2 font-mono">({{ games.length }} jogos • Modo Somente Leitura)</span>
-        </div>
-      </div>
-      <div class="flex items-center gap-2 flex-shrink-0">
-        <button
-          v-if="publicProfileUserId && (!cloudUser || cloudUser.id !== publicProfileUserId)"
-          type="button"
-          @click="toggleFollowUser(publicProfileUserId, publicProfileOwnerName)"
-          :disabled="Boolean(followBusyMap[publicProfileUserId])"
-          class="activity-follow-btn"
-          :class="{ 'is-following': isFollowingUser(publicProfileUserId) }"
-        >
-          <span>{{ isFollowingUser(publicProfileUserId) ? '✓ Seguindo' : '+ Seguir' }}</span>
-        </button>
-        <a 
-          :href="ownAppUrl" 
-          class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition-all shadow-sm active:scale-95 cursor-pointer whitespace-nowrap"
-          title="Acessar o Nota 11 principal e criar sua própria lista"
-        >
-          <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
-          <span>Acessar Meu Nota 11</span>
-        </a>
-      </div>
-    </div>
 
-    <!-- Overlay de Carregamento do Perfil Público -->
+    <!-- Overlay de Carregamento de Perfil -->
     <div v-if="isPublicLoading" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 backdrop-blur-sm">
       <div class="text-center p-6 space-y-4">
         <div class="w-12 h-12 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin mx-auto"></div>
-        <p class="text-white text-sm font-semibold">Carregando lista pública de @{{ publicProfileIdentifier }}...</p>
+        <p class="text-white text-sm font-semibold">Carregando perfil de @{{ publicProfileIdentifier }}...</p>
       </div>
     </div>
 
@@ -108,7 +69,7 @@
             <button 
               type="button"
               class="flex items-center gap-2 sm:gap-2.5 cursor-pointer select-none group text-left" 
-              @click="setActivePage('library')"
+              @click="navigateOwnPage('library')"
               title="Voltar para a Biblioteca do Nota 11"
               aria-label="Voltar para a Biblioteca do Nota 11"
             >
@@ -130,21 +91,21 @@
             <!-- Divisor Vertical Sutil -->
             <div v-if="!isGuestHeaderMode" class="hidden md:block h-7 w-px bg-slate-800"></div>
 
-            <!-- Perfil do Jogador (Ponto único de acesso ao Perfil no Desktop) -->
+            <!-- Perfil do Jogador (Sempre mostra o perfil do usuário logado!) -->
             <button 
               v-if="!isMobileMode && !isGuestHeaderMode"
-              @click="setActivePage('profile')" 
-              title="Ver Página de Perfil do Jogador"
+              @click="navigateOwnPage('profile')" 
+              title="Ver Meu Perfil"
               class="flex items-center gap-2 p-1 sm:p-1.5 sm:pr-2.5 rounded-2xl bg-slate-900/90 hover:bg-slate-850 text-white border border-slate-800 hover:border-slate-700 transition-all shadow-sm group select-none flex-shrink-0 cursor-pointer"
-              :class="activePage === 'profile' ? 'ring-2 ring-indigo-500 bg-indigo-950/40 border-indigo-500/50' : ''"
+              :class="activePage === 'profile' && !isLoggedInViewingOther ? 'ring-2 ring-indigo-500 bg-indigo-950/40 border-indigo-500/50' : ''"
             >
               <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl overflow-hidden bg-slate-800 border border-slate-700/80 flex items-center justify-center font-bold text-white flex-shrink-0 shadow-inner group-hover:border-indigo-500/60 transition-colors">
-                <img v-if="userProfile.avatarUrl" :src="userProfile.avatarUrl" :alt="userProfile.nickname || userProfile.name" class="w-full h-full object-cover" />
-                <span v-else class="text-xs sm:text-sm font-black text-amber-400">{{ (userProfile.nickname || userProfile.name || 'J').charAt(0).toUpperCase() }}</span>
+                <img v-if="headerUserProfile.avatarUrl" :src="headerUserProfile.avatarUrl" :alt="headerUserProfile.nickname || headerUserProfile.name" class="social-avatar-img w-full h-full object-cover" />
+                <span v-else class="text-xs sm:text-sm font-black text-amber-400">{{ (headerUserProfile.nickname || headerUserProfile.name || 'J').charAt(0).toUpperCase() }}</span>
               </div>
               <div class="text-left hidden lg:block">
                 <span class="text-xs font-bold text-white group-hover:text-indigo-300 transition-colors truncate max-w-[90px] xl:max-w-[120px] block leading-tight">
-                  {{ userProfile.nickname || userProfile.name || 'Jogador' }}
+                  {{ headerUserProfile.nickname || headerUserProfile.name || 'Jogador' }}
                 </span>
                 <span class="text-[11px] text-slate-400 flex items-center gap-1 leading-tight">
                   <span>Meu Perfil</span>
@@ -157,28 +118,28 @@
           <!-- Bloco Centro: Navegação Principal entre Telas (Desktop; Mobile na barra inferior) -->
           <nav v-if="!isMobileMode && !isGuestHeaderMode" class="hidden md:flex items-center gap-1 bg-slate-900/90 p-1 rounded-2xl border border-slate-800/80 flex-shrink-0" aria-label="Navegação principal">
             <button 
-              @click="setActivePage('library')"
-              :class="activePage === 'library' ? 'bg-indigo-600 text-white shadow-sm font-semibold' : 'text-slate-400 hover:text-white hover:bg-slate-800/60 font-medium'"
+              @click="navigateOwnPage('library')"
+              :class="!isLoggedInViewingOther && activePage === 'library' ? 'bg-indigo-600 text-white shadow-sm font-semibold' : 'text-slate-400 hover:text-white hover:bg-slate-800/60 font-medium'"
               class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm transition-all whitespace-nowrap cursor-pointer"
               aria-label="Navegar para a Biblioteca"
-              title="Biblioteca de Jogos"
+              title="Minha Biblioteca de Jogos"
             >
               <i data-lucide="gamepad-2" class="w-4 h-4"></i>
               <span>Biblioteca</span>
             </button>
             <button 
-              @click="setActivePage('stats')"
-              :class="activePage === 'stats' ? 'bg-indigo-600 text-white shadow-sm font-semibold' : 'text-slate-400 hover:text-white hover:bg-slate-800/60 font-medium'"
+              @click="navigateOwnPage('stats')"
+              :class="!isLoggedInViewingOther && activePage === 'stats' ? 'bg-indigo-600 text-white shadow-sm font-semibold' : 'text-slate-400 hover:text-white hover:bg-slate-800/60 font-medium'"
               class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm transition-all whitespace-nowrap cursor-pointer"
               aria-label="Navegar para Estatísticas"
-              title="Estatísticas & Gráficos"
+              title="Minhas Estatísticas & Gráficos"
             >
               <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
               <span>Estatísticas</span>
             </button>
             <button 
-              @click="setActivePage('activity')"
-              :class="activePage === 'activity' ? 'bg-indigo-600 text-white shadow-sm font-semibold' : 'text-slate-400 hover:text-white hover:bg-slate-800/60 font-medium'"
+              @click="navigateOwnPage('activity')"
+              :class="!isLoggedInViewingOther && activePage === 'activity' ? 'bg-indigo-600 text-white shadow-sm font-semibold' : 'text-slate-400 hover:text-white hover:bg-slate-800/60 font-medium'"
               class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm transition-all whitespace-nowrap cursor-pointer"
               aria-label="Navegar para Atividade da Comunidade"
               title="Feed de Atividade (Global e Seguindo)"
@@ -188,12 +149,12 @@
             </button>
           </nav>
 
-          <!-- Bloco Direita (Modo Visitante Limpo estilo AniList) -->
+          <!-- Bloco Direita (Modo Visitante Limpo estilo AniList — inclusive na Vitrine Pública) -->
           <div v-if="isGuestHeaderMode" class="flex items-center gap-1.5 sm:gap-3 flex-shrink-0">
             <button
               type="button"
-              @click="setActivePage(activePage === 'activity' ? 'library' : 'activity')"
-              :class="activePage === 'activity' ? 'bg-slate-800 text-white border-indigo-500/60' : 'text-slate-300 hover:text-white border-transparent hover:bg-slate-800/60'"
+              @click="navigateOwnPage(activePage === 'activity' && !isVisitorPublicView ? 'library' : 'activity')"
+              :class="activePage === 'activity' && !isVisitorPublicView ? 'bg-slate-800 text-white border-indigo-500/60' : 'text-slate-300 hover:text-white border-transparent hover:bg-slate-800/60'"
               class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap"
             >
               <svg class="w-4 h-4 text-indigo-400 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
@@ -235,9 +196,9 @@
             <button
               v-if="isMobileMode"
               type="button"
-              @click="setActivePage('activity')"
+              @click="navigateOwnPage('activity')"
               class="mobile-touch-target px-2.5 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 cursor-pointer"
-              :class="activePage === 'activity' ? 'bg-indigo-600 text-white border-indigo-400' : 'bg-slate-800/80 text-slate-200 border-slate-700/80'"
+              :class="!isLoggedInViewingOther && activePage === 'activity' ? 'bg-indigo-600 text-white border-indigo-400' : 'bg-slate-800/80 text-slate-200 border-slate-700/80'"
               title="Feed de Atividade"
               aria-label="Abrir Atividade"
             >
@@ -247,7 +208,7 @@
 
             <!-- Botão Conta na Nuvem & Sincronização -->
             <button 
-              v-if="!isPublicViewMode"
+              v-if="!isVisitorPublicView"
               type="button"
               @click="openCloudModal()" 
               :title="cloudUser ? ('Conta na Nuvem: Conectado como ' + cloudUser.email) : 'Conta na Nuvem: Entrar e sincronizar entre PC e celular'"
@@ -281,7 +242,7 @@
 
             <!-- Botão Novo Jogo Contextual (Desktop; Mobile via botão + central) -->
             <button 
-              v-if="!isPublicViewMode"
+              v-if="!isVisitorPublicView"
               @click="openContextAddGame()" 
               title="Novo Jogo na aba atual (Atalho: N)"
               aria-label="Adicionar novo jogo (Atalho: N)"
@@ -292,7 +253,7 @@
             </button>
 
             <!-- Menu Enxuto: Ferramentas (4 blocos claros, sem duplicatas) -->
-            <div v-if="!isPublicViewMode && !isMobileMode" class="relative" data-tools-menu-container>
+            <div v-if="!isVisitorPublicView && !isMobileMode" class="relative" data-tools-menu-container>
               <button 
                 type="button"
                 @click.stop="toggleToolsMenu" 
@@ -392,6 +353,79 @@
         </div>
       </div>
     </header>
+
+    <!-- ====================================================================
+         BARRA CONTEXTUAL DE PERFIL VISITADO:
+         1) VISITANTE DESLOGADO -> Vitrine Pública + Entrar / Criar Conta
+         2) USUÁRIO LOGADO -> Navegação fluida mantendo sessão e header próprios
+         ==================================================================== -->
+    <div v-if="isVisitorPublicView" class="visitor-showcase-bar px-3 sm:px-6 py-2.5 shadow-lg">
+      <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2.5 text-xs sm:text-sm">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-7 h-7 rounded-xl bg-indigo-600/30 border border-indigo-500/50 flex items-center justify-center text-indigo-300 flex-shrink-0">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+          </div>
+          <div class="truncate">
+            <span class="text-slate-300">Vitrine pública de </span>
+            <strong class="text-amber-300 font-bold">@{{ publicProfileHandle || publicProfileOwnerName }}</strong>
+          </div>
+        </div>
+
+        <div class="viewing-profile-tabs">
+          <button type="button" @click="switchViewedProfilePage('profile')" class="viewing-profile-tab" :class="{ 'is-active': activePage === 'profile' }">Perfil</button>
+          <button type="button" @click="switchViewedProfilePage('library')" class="viewing-profile-tab" :class="{ 'is-active': activePage === 'library' }">Biblioteca ({{ games.length }})</button>
+          <button type="button" @click="switchViewedProfilePage('stats')" class="viewing-profile-tab" :class="{ 'is-active': activePage === 'stats' }">Estatísticas</button>
+        </div>
+
+        <div class="flex items-center gap-2 flex-shrink-0">
+          <button
+            type="button"
+            @click="focusLandingAuth('register')"
+            class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs cursor-pointer whitespace-nowrap shadow-sm"
+          >
+            Criar minha lista
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div v-else-if="isLoggedInViewingOther" class="viewing-profile-bar px-3 sm:px-6 py-2.5 shadow-md">
+      <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2.5 text-xs">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button type="button" @click="exitViewedProfile()" class="viewing-back-btn" title="Voltar para a minha conta">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+            <span>Voltar</span>
+          </button>
+          <div class="w-7 h-7 rounded-lg overflow-hidden bg-slate-800 border border-slate-700 flex items-center justify-center flex-shrink-0">
+            <img v-if="userProfile.avatarUrl" :src="userProfile.avatarUrl" :alt="publicProfileOwnerName" class="social-avatar-img" />
+            <span v-else class="text-xs font-black text-amber-400">{{ (userProfile.name || publicProfileOwnerName || 'J').charAt(0).toUpperCase() }}</span>
+          </div>
+          <div class="flex items-center gap-1.5 min-w-0 truncate">
+            <strong class="text-white font-bold truncate">{{ userProfile.name || publicProfileOwnerName }}</strong>
+            <span class="text-slate-400 font-mono truncate">@{{ publicProfileHandle || publicProfileOwnerName }}</span>
+          </div>
+        </div>
+
+        <div class="viewing-profile-tabs">
+          <button type="button" @click="switchViewedProfilePage('profile')" class="viewing-profile-tab" :class="{ 'is-active': activePage === 'profile' }">Perfil</button>
+          <button type="button" @click="switchViewedProfilePage('library')" class="viewing-profile-tab" :class="{ 'is-active': activePage === 'library' }">Biblioteca ({{ games.length }})</button>
+          <button type="button" @click="switchViewedProfilePage('stats')" class="viewing-profile-tab" :class="{ 'is-active': activePage === 'stats' }">Estatísticas</button>
+        </div>
+
+        <div class="flex items-center gap-2 flex-shrink-0">
+          <button
+            v-if="publicProfileUserId && cloudUser && cloudUser.id !== publicProfileUserId"
+            type="button"
+            @click="toggleFollowUser(publicProfileUserId, userProfile.name || publicProfileOwnerName)"
+            :disabled="Boolean(followBusyMap[publicProfileUserId])"
+            class="activity-follow-btn"
+            :class="{ 'is-following': isFollowingUser(publicProfileUserId) }"
+          >
+            <span>{{ isFollowingUser(publicProfileUserId) ? '✓ Seguindo' : '+ Seguir' }}</span>
+          </button>
+        </div>
+      </div>
+    </div>
 
     <!-- ====================================================================
          CORPO PRINCIPAL
@@ -7232,7 +7266,7 @@
                       <span>&lt;/&gt;</span>
                       <span>developer</span>
                     </span>
-                    <span v-if="isPublicViewMode" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
+                    <span v-if="isVisitorPublicView" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
                       <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
                       <span>Perfil Público</span>
                     </span>
@@ -16888,10 +16922,10 @@
       <!-- 1. Biblioteca -->
       <button 
         type="button"
-        @click="setActivePage('library')" 
+        @click="navigateOwnPage('library')" 
         class="mobile-bottom-nav-item cursor-pointer"
-        :class="activePage === 'library' ? 'is-active text-amber-400 font-bold' : 'text-slate-300 font-medium'"
-        :aria-current="activePage === 'library' ? 'page' : undefined"
+        :class="!isLoggedInViewingOther && activePage === 'library' ? 'is-active text-amber-400 font-bold' : 'text-slate-300 font-medium'"
+        :aria-current="!isLoggedInViewingOther && activePage === 'library' ? 'page' : undefined"
       >
         <i data-lucide="gamepad-2" class="w-5 h-5"></i>
         <span>Biblioteca</span>
@@ -16900,17 +16934,17 @@
       <!-- 2. Estatísticas -->
       <button 
         type="button"
-        @click="setActivePage('stats')" 
+        @click="navigateOwnPage('stats')" 
         class="mobile-bottom-nav-item cursor-pointer"
-        :class="activePage === 'stats' ? 'is-active text-cyan-400 font-bold' : 'text-slate-300 font-medium'"
-        :aria-current="activePage === 'stats' ? 'page' : undefined"
+        :class="!isLoggedInViewingOther && activePage === 'stats' ? 'is-active text-cyan-400 font-bold' : 'text-slate-300 font-medium'"
+        :aria-current="!isLoggedInViewingOther && activePage === 'stats' ? 'page' : undefined"
       >
         <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
         <span>Estatísticas</span>
       </button>
 
       <!-- 3. Botão Central "+" Dourado Nota 11 -->
-      <div v-if="!isPublicViewMode" class="flex items-center justify-center px-1 flex-shrink-0">
+      <div v-if="!isVisitorPublicView" class="flex items-center justify-center px-1 flex-shrink-0">
         <button 
           type="button"
           @click="openContextAddGame()" 
@@ -16925,10 +16959,10 @@
       <!-- 4. Perfil -->
       <button 
         type="button"
-        @click="setActivePage('profile')" 
+        @click="navigateOwnPage('profile')" 
         class="mobile-bottom-nav-item cursor-pointer"
-        :class="activePage === 'profile' ? 'is-active text-indigo-400 font-bold' : 'text-slate-300 font-medium'"
-        :aria-current="activePage === 'profile' ? 'page' : undefined"
+        :class="!isLoggedInViewingOther && activePage === 'profile' ? 'is-active text-indigo-400 font-bold' : 'text-slate-300 font-medium'"
+        :aria-current="!isLoggedInViewingOther && activePage === 'profile' ? 'page' : undefined"
       >
         <i data-lucide="user" class="w-5 h-5"></i>
         <span>Perfil</span>
@@ -16936,7 +16970,7 @@
 
       <!-- 5. Opções / Ferramentas -->
       <button 
-        v-if="!isPublicViewMode"
+        v-if="!isVisitorPublicView"
         type="button"
         data-mobile-tools-btn
         @click.stop="toggleToolsMenu" 
@@ -16990,10 +17024,10 @@
   <script src="js/services/imageService.js?v=1.2.6"></script>
   <script src="js/services/igdbService.js?v=1.6.0"></script>
   <script src="js/services/hltbService.js?v=1.3.0"></script>
-  <script src="js/services/supabaseService.js?v=1.5.0"></script>
+  <script src="js/services/supabaseService.js?v=1.5.1"></script>
   <script src="js/services/feedService.js?v=1.3.2"></script>
   <script src="js/services/storageService.js?v=1.4.2"></script>
   <script src="js/services/storeImportService.js?v=1.0.1"></script>
-  <script src="js/app.js?v=1.6.2"></script>
+  <script src="js/app.js?v=1.7.0"></script>
 </body>
 </html>

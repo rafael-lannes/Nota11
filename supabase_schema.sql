@@ -475,7 +475,7 @@ $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 CREATE OR REPLACE FUNCTION public.get_public_profile(identifier TEXT)
 RETURNS JSONB AS $$
 DECLARE
-    clean_id TEXT := TRIM(COALESCE(identifier, ''));
+    clean_id TEXT := LTRIM(TRIM(COALESCE(identifier, '')), '@');
     spaced_id TEXT;
     compact_id TEXT;
     rec RECORD;

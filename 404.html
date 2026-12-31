@@ -38,8 +38,14 @@
       }
 
       if (slug) {
-        var cleanSlug = decodeURIComponent(slug).replace(/\/+$/, '');
-        var redirectUrl = origin + basePath + '?u=' + encodeURIComponent(cleanSlug) + (hash || '');
+        var cleanSlug = decodeURIComponent(slug).replace(/\/+$/, '').replace(/^@+/, '');
+        var extraParams = new URLSearchParams(search || '');
+        extraParams.delete('u');
+        if (!extraParams.has('page') && !extraParams.has('p') && !extraParams.has('tab') && !extraParams.has('aba')) {
+          extraParams.set('page', 'profile');
+        }
+        var extraStr = extraParams.toString();
+        var redirectUrl = origin + basePath + '?u=' + encodeURIComponent(cleanSlug) + (extraStr ? '&' + extraStr : '') + (hash || '');
         window.location.replace(redirectUrl);
       } else {
         window.location.replace(origin + basePath);
