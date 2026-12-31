@@ -11,6 +11,55 @@
   const MAX_RELEASE_LENGTH = 2500;
   const OFFICIAL_DEV_USER_ID = '207d8727-edf3-4f4c-9893-760ae480a2d0';
   const MUTED_STORAGE_KEY = 'nota11_feed_muted_users';
+  const AVATAR_FALLBACK_CACHE_KEY = 'nota11_avatar_fallback_v1';
+  const AVATAR_FALLBACK_TTL_MS = 30 * 60 * 1000; // 30 minutos
+  const _avatarFallbackMemory = new Map();
+  const _avatarFallbackInFlight = new Map();
+
+  function loadAvatarFallbackSessionCache() {
+    try {
+      const raw = sessionStorage.getItem(AVATAR_FALLBACK_CACHE_KEY);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === 'object') ? parsed : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function getCachedFallbackAvatar(userId) {
+    if (!userId) return undefined;
+    const key = String(userId);
+    if (_avatarFallbackMemory.has(key)) {
+      return _avatarFallbackMemory.get(key);
+    }
+    const store = loadAvatarFallbackSessionCache();
+    const entry = store[key];
+    if (entry && typeof entry === 'object' && (Date.now() - (entry.ts || 0)) < AVATAR_FALLBACK_TTL_MS) {
+      const val = String(entry.url || '');
+      _avatarFallbackMemory.set(key, val);
+      return val;
+    }
+    return undefined;
+  }
+
+  function setCachedFallbackAvatar(userId, url) {
+    if (!userId) return;
+    const key = String(userId);
+    const val = String(url || '');
+    _avatarFallbackMemory.set(key, val);
+    try {
+      const store = loadAvatarFallbackSessionCache();
+      // Mantém no máximo 40 entradas leves (~160KB max) no sessionStorage
+      const keys = Object.keys(store);
+      if (keys.length >= 40) {
+        keys.sort((a, b) => (store[a]?.ts || 0) - (store[b]?.ts || 0));
+        keys.slice(0, keys.length - 35).forEach(k => delete store[k]);
+      }
+      store[key] = { url: val, ts: Date.now() };
+      sessionStorage.setItem(AVATAR_FALLBACK_CACHE_KEY, JSON.stringify(store));
+    } catch (e) {}
+  }
 
   const CURRENT_RELEASE = {
     tag: 'cecilia-v1.1',
@@ -92,36 +141,50 @@
   }
 
   /**
-   * Comprime avatares Base64 grandes para uma miniatura leve (96x96 ~6-12 KB)
+   * Comprime avatares Base64 grandes para uma miniatura leve (padrão 128x128 ~6-14 KB)
    * para proteger a cota gratuita de tráfego (egresso) do Supabase no Feed.
    */
-  function createTinyAvatarThumbnail(avatarUrl) {
+  function createTinyAvatarThumbnail(avatarUrl, targetSize = 128, maxChars = 32000) {
     return new Promise((resolve) => {
       const raw = String(avatarUrl || '').trim();
       if (!raw) return resolve('');
       // URLs externas (http/https) já não pesam no banco
       if (raw.startsWith('http://') || raw.startsWith('https://')) {
-        return resolve(raw.slice(0, 500));
+        return resolve(raw.slice(0, 600));
       }
-      // Base64 já pequeno (<= 14 KB)
-      if (!raw.startsWith('data:image/') || raw.length <= 18000) {
-        return resolve(raw.length <= 18000 ? raw : '');
+      // Base64 já pequeno o suficiente
+      if (!raw.startsWith('data:image/')) {
+        return resolve('');
       }
+      if (raw.length <= Math.min(18000, maxChars)) {
+        return resolve(raw);
+      }
+
+      let settled = false;
+      const done = (val) => {
+        if (settled) return;
+        settled = true;
+        resolve(val || '');
+      };
+
+      const timer = setTimeout(() => done(''), 7000);
 
       try {
         const img = new Image();
         img.onload = () => {
+          clearTimeout(timer);
           try {
-            const size = 96;
+            const size = targetSize || 128;
             const canvas = document.createElement('canvas');
             canvas.width = size;
             canvas.height = size;
             const ctx = canvas.getContext('2d');
-            if (!ctx) return resolve('');
+            if (!ctx) return done('');
 
             // Crop centralizado 1:1 (cover)
             const sw = img.naturalWidth || img.width;
             const sh = img.naturalHeight || img.height;
+            if (!sw || !sh) return done('');
             const side = Math.min(sw, sh);
             const sx = (sw - side) / 2;
             const sy = (sh - side) / 2;
@@ -130,22 +193,33 @@
             ctx.fillRect(0, 0, size, size);
             ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
 
-            let out = '';
-            try {
-              out = canvas.toDataURL('image/webp', 0.72);
-            } catch (e) {}
-            if (!out || !out.startsWith('data:image/webp')) {
-              out = canvas.toDataURL('image/jpeg', 0.72);
+            const attempts = [
+              ['image/webp', 0.78],
+              ['image/jpeg', 0.78],
+              ['image/jpeg', 0.6],
+              ['image/jpeg', 0.45]
+            ];
+            for (const [mime, q] of attempts) {
+              try {
+                const out = canvas.toDataURL(mime, q);
+                if (out && out.startsWith('data:image/') && out.length <= maxChars) {
+                  return done(out);
+                }
+              } catch (e) {}
             }
-            resolve(out.length <= 24000 ? out : '');
+            done('');
           } catch (e) {
-            resolve('');
+            done('');
           }
         };
-        img.onerror = () => resolve('');
+        img.onerror = () => {
+          clearTimeout(timer);
+          done('');
+        };
         img.src = raw;
       } catch (e) {
-        resolve('');
+        clearTimeout(timer);
+        done('');
       }
     });
   }
@@ -213,6 +287,74 @@
       return sanitizeGameMeta(game);
     }
 
+    static async createAvatarThumbnail(avatarUrl, targetSize = 360, maxChars = 140000) {
+      return await createTinyAvatarThumbnail(avatarUrl, targetSize, maxChars);
+    }
+
+    /**
+     * Recupera miniaturas de avatar de usuários cujo social_profiles.avatar_url ainda esteja vazio,
+     * consultando o perfil público (get_public_profile) com cache em memória/sessionStorage.
+     */
+    static async resolveMissingAvatars(userIds = []) {
+      const uniqueIds = Array.from(new Set((userIds || []).map(String).filter(Boolean)));
+      const resultMap = new Map();
+      if (uniqueIds.length === 0) return resultMap;
+
+      const toFetch = [];
+      for (const uid of uniqueIds) {
+        const cached = getCachedFallbackAvatar(uid);
+        if (cached !== undefined) {
+          if (cached) resultMap.set(uid, cached);
+        } else {
+          toFetch.push(uid);
+        }
+      }
+
+      if (toFetch.length === 0 || !window.SupabaseService || typeof window.SupabaseService.loadPublicUserData !== 'function') {
+        return resultMap;
+      }
+
+      // Limita para evitar excesso de requisições simultâneas
+      const batch = toFetch.slice(0, 12);
+      await Promise.all(batch.map(async (uid) => {
+        try {
+          let promise = _avatarFallbackInFlight.get(uid);
+          if (!promise) {
+            promise = (async () => {
+              try {
+                const pub = await window.SupabaseService.loadPublicUserData(uid);
+                const rawAv = pub && pub.profile ? String(pub.profile.avatarUrl || '').trim() : '';
+                if (!rawAv) {
+                  setCachedFallbackAvatar(uid, '');
+                  return '';
+                }
+                const tiny = await createTinyAvatarThumbnail(rawAv, 128, 32000);
+                setCachedFallbackAvatar(uid, tiny || '');
+                return tiny || '';
+              } catch (e) {
+                setCachedFallbackAvatar(uid, '');
+                return '';
+              } finally {
+                _avatarFallbackInFlight.delete(uid);
+              }
+            })();
+            _avatarFallbackInFlight.set(uid, promise);
+          }
+          const resolved = await promise;
+          if (resolved) {
+            resultMap.set(uid, resolved);
+          }
+        } catch (e) {}
+      }));
+
+      return resultMap;
+    }
+
+    static getCachedFallbackAvatar(userId) {
+      const val = getCachedFallbackAvatar(userId);
+      return val || '';
+    }
+
     static getMutedUserIds() {
       try {
         const raw = localStorage.getItem(MUTED_STORAGE_KEY);
@@ -236,16 +378,36 @@
     /**
      * Sincroniza o perfil leve do usuário autenticado na tabela social_profiles
      */
-    static async syncSocialProfile(user, userProfile) {
+    static async syncSocialProfile(user, userProfile, { allowEmptyAvatar = false } = {}) {
       const client = getClient();
       if (!client || !user || !user.id) return { success: false };
 
       const prof = userProfile || {};
       const displayName = String(prof.name || prof.nickname || 'Jogador').trim().slice(0, 60) || 'Jogador';
       const baseHandle = normalizeHandle(prof.nickname || prof.name || '');
-      const tinyAvatar = await createTinyAvatarThumbnail(prof.avatarUrl || '');
+      let tinyAvatar = await createTinyAvatarThumbnail(prof.avatarUrl || '', 128, 32000);
       const bio = String(prof.bio || '').trim().slice(0, 240);
       const autoShare = prof.autoShareActivity !== false;
+
+      // Proteção: em syncs passivos de segundo plano, não sobrescrever um avatar já salvo com vazio
+      if (!tinyAvatar && !allowEmptyAvatar) {
+        try {
+          const { data: existing } = await client
+            .from('social_profiles')
+            .select('avatar_url')
+            .eq('user_id', user.id)
+            .maybeSingle();
+          if (existing && existing.avatar_url) {
+            tinyAvatar = existing.avatar_url;
+          }
+        } catch (e) {}
+      }
+
+      if (tinyAvatar) {
+        setCachedFallbackAvatar(user.id, tinyAvatar);
+      } else if (allowEmptyAvatar) {
+        setCachedFallbackAvatar(user.id, '');
+      }
 
       const payload = {
         user_id: user.id,
@@ -383,8 +545,10 @@
             avatar_url: '',
             bio: ''
           };
+          const cachedAv = !prof.avatar_url ? (getCachedFallbackAvatar(uid) || '') : '';
           return {
             ...prof,
+            avatar_url: prof.avatar_url || cachedAv,
             followed_at: r.created_at
           };
         });
@@ -456,7 +620,11 @@
           if (isSchemaMissingError(error)) return { profiles: [], schemaMissing: true };
           throw error;
         }
-        return { profiles: Array.isArray(data) ? data : [], schemaMissing: false };
+        const profiles = (Array.isArray(data) ? data : []).map(p => ({
+          ...p,
+          avatar_url: p.avatar_url || getCachedFallbackAvatar(p.user_id) || ''
+        }));
+        return { profiles, schemaMissing: false };
       } catch (err) {
         console.warn('[FeedService] Erro ao buscar perfis:', err);
         return { profiles: [], schemaMissing: isSchemaMissingError(err) };
@@ -556,12 +724,16 @@
         }
 
         const enriched = pageRows.map(row => {
-          const author = profileMap.get(row.user_id) || {
+          const rawAuthor = profileMap.get(row.user_id) || {
             user_id: row.user_id,
             handle: 'gamer_' + String(row.user_id || '').slice(0, 6),
             display_name: 'Jogador',
             avatar_url: '',
             bio: ''
+          };
+          const author = {
+            ...rawAuthor,
+            avatar_url: rawAuthor.avatar_url || getCachedFallbackAvatar(row.user_id) || ''
           };
 
           return {

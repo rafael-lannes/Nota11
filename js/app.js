@@ -4771,8 +4771,10 @@ function initApp() {
 
         if (cloudUser.value && window.SupabaseService) {
           try {
-            await syncToCloud(false);
-            syncSocialProfileQuietly();
+            await Promise.allSettled([
+              syncToCloud(false),
+              syncSocialProfileQuietly({ allowEmptyAvatar: true })
+            ]);
           } catch (e) {
             console.warn('Falha no upload do perfil:', e);
           }
@@ -5190,14 +5192,22 @@ Headset / Áudio: `;
         if (isPublicViewMode.value) return;
         const file = event.target.files[0];
         if (!file) return;
-        if (file.size > 2 * 1024 * 1024) {
-          showToast('A imagem de avatar deve ter no máximo 2MB.', 'error');
+        if (file.size > 4 * 1024 * 1024) {
+          showToast('A imagem de avatar deve ter no máximo 4MB.', 'error');
           return;
         }
         const reader = new FileReader();
-        reader.onload = (e) => {
-          editProfileForm.value.avatarUrl = e.target.result;
-          showToast('Avatar carregado com sucesso!', 'info');
+        reader.onload = async (e) => {
+          const rawUrl = e.target.result;
+          let finalUrl = rawUrl;
+          if (window.FeedService && typeof window.FeedService.createAvatarThumbnail === 'function') {
+            try {
+              const optimized = await window.FeedService.createAvatarThumbnail(rawUrl, 360, 140000);
+              if (optimized) finalUrl = optimized;
+            } catch (err) {}
+          }
+          editProfileForm.value.avatarUrl = finalUrl;
+          showToast('Avatar carregado e otimizado com sucesso!', 'info');
         };
         reader.readAsDataURL(file);
       };
@@ -8064,6 +8074,70 @@ Headset / Áudio: `;
         return followersCount.value || 0;
       });
 
+      const followListModalFollowingCount = computed(() => {
+        if (cloudUser.value && followListTargetUserId.value === cloudUser.value.id) {
+          return followingCount.value || 0;
+        }
+        return viewedProfileFollowCounts.value.following || 0;
+      });
+
+      const followListModalFollowersCount = computed(() => {
+        if (cloudUser.value && followListTargetUserId.value === cloudUser.value.id) {
+          return followersCount.value || 0;
+        }
+        return viewedProfileFollowCounts.value.followers || 0;
+      });
+
+      const hydrateMissingSocialAvatars = async (userIds = []) => {
+        if (!window.FeedService || typeof window.FeedService.resolveMissingAvatars !== 'function') return;
+        const ids = Array.from(new Set((userIds || []).filter(Boolean)));
+        if (ids.length === 0) return;
+
+        try {
+          const resolvedMap = await window.FeedService.resolveMissingAvatars(ids);
+          if (!resolvedMap || resolvedMap.size === 0) return;
+
+          if (Array.isArray(activityPosts.value) && activityPosts.value.length > 0) {
+            let changedPosts = false;
+            const nextPosts = activityPosts.value.map(p => {
+              const av = resolvedMap.get(p.user_id);
+              if (av && (!p.author || !p.author.avatar_url)) {
+                changedPosts = true;
+                return { ...p, author: { ...(p.author || {}), avatar_url: av } };
+              }
+              return p;
+            });
+            if (changedPosts) activityPosts.value = nextPosts;
+          }
+
+          if (Array.isArray(activitySuggestedUsers.value) && activitySuggestedUsers.value.length > 0) {
+            let changedUsers = false;
+            const nextUsers = activitySuggestedUsers.value.map(u => {
+              const av = resolvedMap.get(u.user_id);
+              if (av && !u.avatar_url) {
+                changedUsers = true;
+                return { ...u, avatar_url: av };
+              }
+              return u;
+            });
+            if (changedUsers) activitySuggestedUsers.value = nextUsers;
+          }
+
+          if (Array.isArray(followListItems.value) && followListItems.value.length > 0) {
+            let changedFollows = false;
+            const nextFollows = followListItems.value.map(u => {
+              const av = resolvedMap.get(u.user_id);
+              if (av && !u.avatar_url) {
+                changedFollows = true;
+                return { ...u, avatar_url: av };
+              }
+              return u;
+            });
+            if (changedFollows) followListItems.value = nextFollows;
+          }
+        } catch (e) {}
+      };
+
       const filteredFollowListItems = computed(() => {
         const q = (followListSearch.value || '').trim().toLowerCase();
         const list = followListItems.value || [];
@@ -8102,6 +8176,12 @@ Headset / Áudio: `;
             150
           );
           followListItems.value = res.users || [];
+          const missingAvIds = followListItems.value
+            .filter(u => u && u.user_id && !u.avatar_url)
+            .map(u => u.user_id);
+          if (missingAvIds.length > 0) {
+            hydrateMissingSocialAvatars(missingAvIds);
+          }
         } finally {
           isFollowListLoading.value = false;
           nextTick(() => refreshLucideIcons());
@@ -8142,10 +8222,10 @@ Headset / Áudio: `;
         isFollowListModalOpen.value = false;
       };
 
-      const syncSocialProfileQuietly = async () => {
+      const syncSocialProfileQuietly = async (opts = {}) => {
         if (!window.FeedService || !cloudUser.value || isPublicViewMode.value) return;
         try {
-          const res = await window.FeedService.syncSocialProfile(cloudUser.value, userProfile.value);
+          const res = await window.FeedService.syncSocialProfile(cloudUser.value, userProfile.value, opts);
           if (res && res.schemaMissing) {
             activitySchemaMissing.value = true;
           }
@@ -8222,6 +8302,12 @@ Headset / Áudio: `;
             activityPosts.value = [...activityPosts.value, ...appended];
           }
           activityHasMore.value = Boolean(res.hasMore);
+          const missingFeedAvIds = (activityPosts.value || [])
+            .filter(p => p && p.user_id && (!p.author || !p.author.avatar_url))
+            .map(p => p.user_id);
+          if (missingFeedAvIds.length > 0) {
+            hydrateMissingSocialAvatars(missingFeedAvIds);
+          }
         } finally {
           isActivityLoading.value = false;
           isActivityLoadingMore.value = false;
@@ -8242,6 +8328,12 @@ Headset / Áudio: `;
             }
             const myId = cloudUser.value ? cloudUser.value.id : '';
             activitySuggestedUsers.value = (res.profiles || []).filter(p => p.user_id !== myId);
+            const missingSuggestedAvIds = activitySuggestedUsers.value
+              .filter(p => p && p.user_id && !p.avatar_url)
+              .map(p => p.user_id);
+            if (missingSuggestedAvIds.length > 0) {
+              hydrateMissingSocialAvatars(missingSuggestedAvIds);
+            }
           } finally {
             isActivitySearchingUsers.value = false;
             nextTick(() => refreshLucideIcons());
@@ -11522,6 +11614,8 @@ Headset / Áudio: `;
         activeProfileFollowUserId,
         activeProfileFollowingCount,
         activeProfileFollowersCount,
+        followListModalFollowingCount,
+        followListModalFollowersCount,
         isFollowListModalOpen,
         followListModalTab,
         followListTargetUserId,
