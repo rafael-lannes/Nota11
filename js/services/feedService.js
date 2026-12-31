@@ -249,6 +249,48 @@
     };
   }
 
+  /**
+   * Sanitiza o payload estruturado de uma Retrospectiva Anual para publicação leve no Feed
+   */
+  function sanitizeRetroMeta(retroData) {
+    if (!retroData || typeof retroData !== 'object') return null;
+    const allowedThemes = ['wrapped', 'gold', 'steam', 'emerald', 'purple'];
+    const cleanCover = (url) => {
+      const raw = String(url || '').trim();
+      return (raw.startsWith('http://') || raw.startsWith('https://')) ? raw.slice(0, 500) : '';
+    };
+    const mapEntry = (g) => ({
+      title: String((g && g.title) || '').trim().slice(0, 140),
+      platform: String((g && g.platform) || '').trim().slice(0, 50),
+      rating: (g && g.rating != null && Number.isFinite(Number(g.rating))) ? Number(g.rating) : null,
+      playtime: String((g && g.playtime) || '').trim().slice(0, 20),
+      condition: String((g && (g.completionCondition || g.condition)) || '').trim().slice(0, 40),
+      isPlatinum: Boolean(g && (g.isPlatinum || g.completionCondition === 'Platinado/Perfeitos')),
+      coverUrl: cleanCover(g && g.coverUrl)
+    });
+
+    const top3 = Array.isArray(retroData.top3)
+      ? retroData.top3.filter(g => g && g.title).slice(0, 3).map(mapEntry)
+      : [];
+    const gamesList = Array.isArray(retroData.games)
+      ? retroData.games.filter(g => g && g.title).slice(0, 60).map(mapEntry)
+      : [];
+
+    return {
+      kind: 'retrospectiva',
+      year: Number(retroData.year) || new Date().getFullYear(),
+      theme: allowedThemes.includes(retroData.theme) ? retroData.theme : 'wrapped',
+      totalGames: Number(retroData.totalGames) || gamesList.length || 0,
+      totalHoursDisplay: String(retroData.totalHoursDisplay || '0h').trim().slice(0, 24),
+      topPlatform: String(retroData.topPlatform || '').trim().slice(0, 60),
+      masterpieceCount: Number(retroData.masterpieceCount) || 0,
+      platinumCount: Number(retroData.platinumCount) || 0,
+      avgRating: String(retroData.avgRating || '-').trim().slice(0, 12),
+      top3,
+      games: gamesList
+    };
+  }
+
   class FeedService {
     static get MAX_POST_LENGTH() {
       return MAX_POST_LENGTH;
@@ -791,7 +833,7 @@
     /**
      * Publica um novo post manual, evento automático ou atualização oficial ('release') no Feed
      */
-    static async createPost({ userId, type = 'post', content = '', game = null, releaseTag = null, releaseMeta = null }) {
+    static async createPost({ userId, type = 'post', content = '', game = null, releaseTag = null, releaseMeta = null, retroMeta = null }) {
       const client = getClient();
       if (!client) throw new Error('Supabase não conectado.');
       const authUid = await requireAuthenticatedUserId(client, userId);
@@ -807,7 +849,7 @@
       const cleanContent = String(content || '').trim().slice(0, maxLen);
       const gameMeta = cleanType === 'release'
         ? (releaseMeta && typeof releaseMeta === 'object' ? releaseMeta : null)
-        : sanitizeGameMeta(game);
+        : (retroMeta && typeof retroMeta === 'object' ? sanitizeRetroMeta(retroMeta) : sanitizeGameMeta(game));
 
       if ((cleanType === 'post' || cleanType === 'release') && !cleanContent && !gameMeta) {
         throw new Error('Escreva algo ou vincule um jogo para publicar.');

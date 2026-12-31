@@ -7526,8 +7526,119 @@ Headset / Áudio: `;
         retroPreviewScale.value = Number(scale.toFixed(4));
       };
 
+      const isRetroFeedComposerOpen = ref(false);
+      const retroFeedCaption = ref('');
+      const isPublishingRetroToFeed = ref(false);
+      const expandedRetroPostIds = ref({});
+
+      const toggleRetroPostGamesExpanded = (postId) => {
+        if (!postId) return;
+        expandedRetroPostIds.value = {
+          ...expandedRetroPostIds.value,
+          [postId]: !expandedRetroPostIds.value[postId]
+        };
+      };
+
+      const openRetroFeedComposer = () => {
+        if (isPublicViewMode.value) return;
+        if (!cloudUser.value) {
+          showToast('Entre na sua conta na nuvem para publicar sua Retrospectiva na Atividade.', 'info');
+          openCloudModal('login');
+          return;
+        }
+        if (!retroFeedCaption.value.trim()) {
+          retroFeedCaption.value = `Minha Retrospectiva Gamer ${retroYear.value} no Nota 11! 🏆🎮`;
+        }
+        isRetroFeedComposerOpen.value = !isRetroFeedComposerOpen.value;
+        nextTick(() => refreshLucideIcons());
+      };
+
+      const publishRetrospectivaToFeed = async () => {
+        if (isPublicViewMode.value || isPublishingRetroToFeed.value) return;
+        if (!cloudUser.value) {
+          showToast('Entre na sua conta na nuvem para publicar na Atividade.', 'info');
+          openCloudModal('login');
+          return;
+        }
+        if (!window.FeedService || retroYearGamesRaw.value.length === 0) return;
+
+        isPublishingRetroToFeed.value = true;
+        try {
+          await syncSocialProfileQuietly();
+          const st = retroStats.value;
+          const retroMeta = {
+            year: Number(retroYear.value),
+            theme: retroTheme.value,
+            totalGames: st.totalGames,
+            totalHoursDisplay: st.totalHoursDisplay,
+            topPlatform: st.topPlatform ? st.topPlatform.name : '',
+            masterpieceCount: st.masterpieceCount,
+            platinumCount: st.platinumCount,
+            avgRating: st.avgRating,
+            top3: (st.top3Games || []).map(g => ({
+              title: g.title,
+              platform: g.platform,
+              rating: g.rating,
+              playtime: g.playtime,
+              completionCondition: g.completionCondition,
+              isPlatinum: g.isPlatinum,
+              coverUrl: g.coverUrl
+            })),
+            games: (retroSortedGames.value || []).map(g => ({
+              title: g.title,
+              platform: g.platform,
+              rating: g.rating,
+              playtime: g.playtime,
+              completionCondition: g.completionCondition,
+              isPlatinum: g.isPlatinum,
+              coverUrl: g.coverUrl
+            }))
+          };
+
+          const caption = (retroFeedCaption.value || '').trim() || `Minha Retrospectiva Gamer ${retroYear.value} no Nota 11!`;
+          const created = await window.FeedService.createPost({
+            userId: cloudUser.value.id,
+            type: 'post',
+            content: caption,
+            retroMeta
+          });
+
+          if (created && created.id) {
+            const ownPost = {
+              ...created,
+              author: {
+                user_id: cloudUser.value.id,
+                handle: window.FeedService.normalizeHandle(userProfile.value.nickname || userProfile.value.name || ''),
+                display_name: userProfile.value.name || userProfile.value.nickname || 'Jogador',
+                avatar_url: userProfile.value.avatarUrl || ''
+              },
+              likesCount: 0,
+              likedByMe: false
+            };
+            activityPosts.value = [ownPost, ...activityPosts.value.filter(p => p.id !== created.id)];
+          }
+
+          isRetroFeedComposerOpen.value = false;
+          retroFeedCaption.value = '';
+          isRetrospectivaOpen.value = false;
+          showToast(`Retrospectiva ${retroYear.value} publicada na Atividade! ★`, 'gold');
+          setActivePage('activity');
+        } catch (err) {
+          showToast(err.message || 'Falha ao publicar Retrospectiva na Atividade.', 'error');
+        } finally {
+          isPublishingRetroToFeed.value = false;
+          nextTick(() => refreshLucideIcons());
+        }
+      };
+
       const openRetrospectivaModal = (year = null) => {
+        if (isPublicViewMode.value) {
+          showToast('A Retrospectiva é individual de cada jogador e só aparece quando ele escolhe publicá-la na Atividade.', 'info');
+          return;
+        }
         closeAllModals();
+        isRetroFeedComposerOpen.value = false;
+        retroFeedCaption.value = '';
         if (year && !isNaN(Number(year))) {
           retroYear.value = Number(year);
         } else {
@@ -11462,6 +11573,13 @@ Headset / Áudio: `;
         getRetroConditionBadge,
         formatRetroGameHours,
         openRetrospectivaModal,
+        isRetroFeedComposerOpen,
+        retroFeedCaption,
+        isPublishingRetroToFeed,
+        expandedRetroPostIds,
+        toggleRetroPostGamesExpanded,
+        openRetroFeedComposer,
+        publishRetrospectivaToFeed,
         closeRetrospectivaModal,
         prevRetroSlide,
         nextRetroSlide,

@@ -41,7 +41,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='25' fill='%2312141c'/><rect x='3' y='3' width='94' height='94' rx='22' fill='none' stroke='%23f59e0b' stroke-width='6'/><text x='50%' y='69%' font-family='system-ui, -apple-system, sans-serif' font-weight='900' font-size='56' fill='%23f59e0b' text-anchor='middle'>11</text></svg>">
 
   <!-- Estilos Customizados & Modo Mobile Adaptativo -->
-  <link rel="stylesheet" href="css/styles.css?v=1.4.14">
+  <link rel="stylesheet" href="css/styles.css?v=1.4.15">
   <link rel="stylesheet" href="css/mobile.css?v=1.0.2">
 </head>
 <body class="bg-[#090a0f] text-slate-200 min-h-screen antialiased selection:bg-purple-600 selection:text-white">
@@ -6445,7 +6445,7 @@
               <span>{{ stats.earlyAccessCount }} em Acesso Antecipado</span>
             </span>
             <button 
-              v-if="finishedGames.length > 0"
+              v-if="!isPublicViewMode && finishedGames.length > 0"
               type="button"
               @click="openRetrospectivaModal()" 
               class="min-h-[44px] flex items-center gap-2 px-4 py-2.5 rounded-xl retro-btn-primary hover:brightness-110 text-white text-xs sm:text-sm font-extrabold transition-all active:scale-95 cursor-pointer"
@@ -6466,9 +6466,9 @@
           </div>
         </div>
 
-        <!-- Banner Sazonal de Dezembro: Convite para Retrospectiva Anual -->
+        <!-- Banner Sazonal de Dezembro: Convite para Retrospectiva Anual (Somente do próprio usuário) -->
         <div
-          v-if="isDecemberSeason && finishedGames.length > 0"
+          v-if="!isPublicViewMode && isDecemberSeason && finishedGames.length > 0"
           class="p-4 sm:p-5 rounded-3xl retro-december-banner shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4"
         >
           <div class="flex items-start sm:items-center gap-3.5">
@@ -8215,7 +8215,7 @@
                         </time>
                       </div>
 
-                      <!-- Badge do Evento Automático / Atualização Oficial -->
+                      <!-- Badge do Evento Automático / Atualização Oficial / Retrospectiva -->
                       <div v-if="post.type !== 'post'" class="mt-1">
                         <span
                           class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full"
@@ -8231,6 +8231,12 @@
                           <svg v-else-if="post.type === 'playing'" class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>
                           <svg v-else class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>
                           <span>{{ post.type === 'release' ? ('Atualização Oficial • ' + ((post.game_meta && post.game_meta.version) || post.release_tag || 'Nota 11')) : getActivityEventLabel(post.type) }}</span>
+                        </span>
+                      </div>
+                      <div v-else-if="post.game_meta && post.game_meta.kind === 'retrospectiva'" class="mt-1">
+                        <span class="activity-event-retro inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                          <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+                          <span>compartilhou a Retrospectiva {{ post.game_meta.year }}</span>
                         </span>
                       </div>
                     </div>
@@ -8303,9 +8309,123 @@
                 <!-- Texto do Post (escapado com segurança pelo Vue) -->
                 <p v-if="post.content" class="activity-post-text text-sm text-slate-100 leading-relaxed">{{ post.content }}</p>
 
+                <!-- Card Rico de Retrospectiva Anual Compartilhada -->
+                <div
+                  v-if="post.game_meta && post.game_meta.kind === 'retrospectiva'"
+                  class="activity-retro-card space-y-3"
+                  :class="'activity-retro-theme-' + (post.game_meta.theme || 'wrapped')"
+                >
+                  <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="badge-nota-11 px-2 py-0.5 rounded-lg text-[10px] flex-shrink-0">★ 11</span>
+                      <h3 class="font-heading font-black text-sm sm:text-base text-white tracking-tight">
+                        Retrospectiva {{ post.game_meta.year }}
+                      </h3>
+                    </div>
+                    <span class="text-[11px] font-mono font-bold text-amber-300 px-2.5 py-0.5 rounded-full bg-slate-950/70 border border-amber-500/30">
+                      {{ post.game_meta.totalGames || 0 }} {{ Number(post.game_meta.totalGames) === 1 ? 'jogo zerado' : 'jogos zerados' }}
+                    </span>
+                  </div>
+
+                  <!-- KPIs principais -->
+                  <div class="activity-retro-kpi-grid">
+                    <div class="activity-retro-kpi-box">
+                      <div class="text-[10px] uppercase font-bold text-slate-400">Zerados</div>
+                      <div class="text-base font-mono font-black text-white mt-0.5">{{ post.game_meta.totalGames || 0 }}</div>
+                    </div>
+                    <div class="activity-retro-kpi-box">
+                      <div class="text-[10px] uppercase font-bold text-slate-400">Tempo no Ano</div>
+                      <div class="text-base font-mono font-black text-cyan-300 mt-0.5">{{ post.game_meta.totalHoursDisplay || '0h' }}</div>
+                    </div>
+                    <div class="activity-retro-kpi-box">
+                      <div class="text-[10px] uppercase font-bold text-slate-400">Plataforma #1</div>
+                      <div class="text-xs font-extrabold text-amber-200 mt-1 truncate" :title="post.game_meta.topPlatform">{{ post.game_meta.topPlatform || '—' }}</div>
+                    </div>
+                    <div class="activity-retro-kpi-box">
+                      <div class="text-[10px] uppercase font-bold text-slate-400">Nota 11 • Platinas</div>
+                      <div class="text-sm font-mono font-black text-amber-300 mt-0.5">
+                        ★ {{ post.game_meta.masterpieceCount || 0 }} <span class="text-slate-500">•</span> 🏆 {{ post.game_meta.platinumCount || 0 }}
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Top 3 Jogos do Ano -->
+                  <div v-if="Array.isArray(post.game_meta.top3) && post.game_meta.top3.length > 0" class="space-y-1.5">
+                    <div class="text-[10px] uppercase font-extrabold tracking-wider text-slate-300">
+                      Top {{ post.game_meta.top3.length }} Melhores Notas do Ano
+                    </div>
+                    <div class="activity-retro-top3-grid">
+                      <div
+                        v-for="(tg, tIdx) in post.game_meta.top3"
+                        :key="'rt_' + post.id + '_' + tIdx"
+                        class="activity-retro-top-item"
+                      >
+                        <div class="activity-retro-top-cover">
+                          <img v-if="tg.coverUrl" :src="tg.coverUrl" :alt="tg.title" class="social-avatar-img" loading="lazy" />
+                          <span v-else class="text-[11px] font-black text-amber-400">#{{ tIdx + 1 }}</span>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                          <div class="flex items-center gap-1">
+                            <span class="text-[10px] font-mono font-black text-amber-400">#{{ tIdx + 1 }}</span>
+                            <span class="text-xs font-bold text-white truncate" :title="tg.title">{{ tg.title }}</span>
+                          </div>
+                          <div class="flex items-center gap-1.5 mt-0.5 text-[10px] text-slate-400">
+                            <span v-if="Number(tg.rating) === 11" class="text-amber-300 font-extrabold">★ 11</span>
+                            <span v-else-if="tg.rating != null" class="text-slate-200 font-mono font-bold">{{ tg.rating }}/10</span>
+                            <span v-if="tg.playtime && tg.playtime !== '00:00:00'" class="font-mono text-cyan-300 truncate">{{ tg.playtime }}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Botão Expandir Lista Completa do Ano -->
+                  <div v-if="Array.isArray(post.game_meta.games) && post.game_meta.games.length > 0" class="space-y-2 pt-0.5">
+                    <button
+                      type="button"
+                      @click="toggleRetroPostGamesExpanded(post.id)"
+                      class="w-full py-2 px-3 rounded-xl bg-slate-950/75 hover:bg-slate-900 border border-slate-700/70 text-xs font-bold text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <span>{{ expandedRetroPostIds[post.id] ? 'Ocultar lista completa' : ('Ver todos os ' + post.game_meta.games.length + ' jogos de ' + post.game_meta.year) }}</span>
+                      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline v-if="expandedRetroPostIds[post.id]" points="18 15 12 9 6 15"/>
+                        <polyline v-else points="6 9 12 15 18 9"/>
+                      </svg>
+                    </button>
+
+                    <div v-if="expandedRetroPostIds[post.id]" class="activity-retro-games-list">
+                      <div
+                        v-for="(rg, rIdx) in post.game_meta.games"
+                        :key="'rg_' + post.id + '_' + rIdx"
+                        class="activity-retro-game-row"
+                      >
+                        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                          <span class="text-[10px] font-mono text-slate-500 w-5 text-right flex-shrink-0">{{ rIdx + 1 }}.</span>
+                          <div class="w-7 h-9 rounded overflow-hidden bg-slate-900 border border-slate-800 flex items-center justify-center flex-shrink-0">
+                            <img v-if="rg.coverUrl" :src="rg.coverUrl" :alt="rg.title" class="social-avatar-img" loading="lazy" />
+                            <span v-else class="text-[9px] font-bold text-slate-500">★</span>
+                          </div>
+                          <div class="min-w-0 flex-1">
+                            <div class="text-xs font-bold text-white truncate">{{ rg.title }}</div>
+                            <div class="text-[10px] text-slate-400 truncate">
+                              {{ rg.platform || 'Multiplataforma' }}
+                              <span v-if="rg.isPlatinum"> • 🏆 Platinado</span>
+                              <span v-else-if="rg.condition && rg.condition !== 'Condição Padrão'"> • {{ rg.condition }}</span>
+                            </div>
+                          </div>
+                        </div>
+                        <div class="flex-shrink-0">
+                          <span v-if="Number(rg.rating) === 11" class="badge-nota-11 px-1.5 py-0.5 rounded text-[10px]">★ 11</span>
+                          <span v-else-if="rg.rating != null" class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 font-mono font-bold text-[10px]">{{ rg.rating }}/10</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
                 <!-- Card do Jogo Vinculado / Evento -->
                 <div
-                  v-if="post.type !== 'release' && post.game_meta && post.game_meta.title"
+                  v-else-if="post.type !== 'release' && post.game_meta && post.game_meta.title && post.game_meta.kind !== 'retrospectiva'"
                   class="activity-game-card p-3 flex items-center gap-3.5"
                   :class="{ 'is-nota-11': Number(post.game_meta.rating) === 11 }"
                 >
@@ -12270,8 +12390,8 @@
         <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain bg-[#07080d] scrollbar-thin">
         <!-- Painel de Configurações do Snapshot -->
         <div class="p-3 sm:p-5 border-b border-slate-800 bg-[#0d0f17] space-y-3">
-          <!-- Atalho Destaque: Retrospectiva Anual Multi-Telas para Instagram Stories -->
-          <div v-if="finishedGames.length > 0" class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl retro-december-banner">
+          <!-- Atalho Destaque: Retrospectiva Anual Multi-Telas para Instagram Stories (Somente do próprio usuário) -->
+          <div v-if="!isPublicViewMode && finishedGames.length > 0" class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl retro-december-banner">
             <div class="flex items-center gap-2.5 min-w-0">
               <i data-lucide="sparkles" class="w-4 h-4 text-amber-400 flex-shrink-0"></i>
               <span class="text-xs text-slate-200">
@@ -14465,7 +14585,7 @@
             </button>
 
             <button 
-              v-if="finishedGames.length > 0"
+              v-if="!isPublicViewMode && finishedGames.length > 0"
               type="button"
               @click="openRetrospectivaModal(); closeToolsMenu()"
               class="w-full min-h-[54px] text-left p-3.5 rounded-2xl retro-december-banner hover:brightness-110 flex items-center gap-3 transition-all cursor-pointer active:scale-[0.99]"
@@ -15474,6 +15594,56 @@
           </template>
         </div>
 
+        <!-- Mini Composer: Publicar Retrospectiva no Feed "Atividade" -->
+        <div
+          v-if="isRetroFeedComposerOpen && retroYearGamesRaw.length > 0"
+          class="px-4 sm:px-6 py-3 border-t border-indigo-500/40 bg-[#111528] space-y-2.5 flex-shrink-0"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-xs font-extrabold text-white">
+              <span class="badge-nota-11 px-1.5 py-0.5 rounded text-[10px]">★ 11</span>
+              <span>Publicar Retrospectiva {{ retroYear }} na aba Atividade</span>
+            </div>
+            <button
+              type="button"
+              @click="isRetroFeedComposerOpen = false"
+              class="text-xs text-slate-400 hover:text-white cursor-pointer"
+            >
+              Fechar
+            </button>
+          </div>
+          <textarea
+            v-model="retroFeedCaption"
+            maxlength="500"
+            rows="2"
+            placeholder="Escreva uma legenda opcional para acompanhar sua Retrospectiva no feed..."
+            class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-500 text-xs text-white placeholder-slate-500 focus:outline-none resize-none"
+          ></textarea>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <span class="text-[11px] text-slate-400">
+              Será divulgada no feed Global e Seguindo com seu resumo, Top 3 e lista de {{ retroStats.totalGames }} jogos de {{ retroYear }}.
+            </span>
+            <div class="flex items-center gap-2 flex-shrink-0">
+              <button
+                type="button"
+                @click="isRetroFeedComposerOpen = false"
+                class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                @click="publishRetrospectivaToFeed"
+                :disabled="isPublishingRetroToFeed"
+                class="px-4 py-1.5 rounded-xl retro-feed-btn text-xs font-extrabold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 active:scale-95 transition-all"
+              >
+                <svg v-if="isPublishingRetroToFeed" class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
+                <span>{{ isPublishingRetroToFeed ? 'Publicando...' : 'Publicar no Feed' }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
         <!-- Rodapé de Ações / Exportação -->
         <div class="px-4 sm:px-6 py-3.5 border-t border-slate-800 bg-[#121522] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 flex-shrink-0">
           <!-- Status de Progresso -->
@@ -15488,12 +15658,23 @@
             </template>
             <template v-else-if="retroYearGamesRaw.length > 0">
               <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 flex-shrink-0"></i>
-              <span class="text-slate-400">Pronto para exportar em PNG 1080×1920 (Stories real).</span>
+              <span class="text-slate-400">Pronto para exportar (1080×1920) ou postar na Atividade.</span>
             </template>
           </div>
 
-          <!-- Botões de Exportação -->
+          <!-- Botões de Exportação e Publicação no Feed -->
           <div v-if="retroYearGamesRaw.length > 0" class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              @click="openRetroFeedComposer"
+              :disabled="isRetroGenerating || isPublishingRetroToFeed"
+              class="flex-1 sm:flex-initial min-h-[42px] px-3.5 py-2 rounded-xl retro-feed-btn hover:brightness-110 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+              title="Divulgar sua Retrospectiva no feed Atividade (Global e Seguindo)"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              <span>Postar na Atividade</span>
+            </button>
+
             <button
               type="button"
               @click="downloadCurrentRetroSlide"
@@ -17025,9 +17206,9 @@
   <script src="js/services/igdbService.js?v=1.6.0"></script>
   <script src="js/services/hltbService.js?v=1.3.0"></script>
   <script src="js/services/supabaseService.js?v=1.5.1"></script>
-  <script src="js/services/feedService.js?v=1.3.2"></script>
+  <script src="js/services/feedService.js?v=1.4.0"></script>
   <script src="js/services/storageService.js?v=1.4.2"></script>
   <script src="js/services/storeImportService.js?v=1.0.1"></script>
-  <script src="js/app.js?v=1.7.0"></script>
+  <script src="js/app.js?v=1.7.1"></script>
 </body>
 </html>
