@@ -989,8 +989,9 @@
               </span>
             </button>
 
-            <!-- 4. Aba Coleção de Jogos -->
+            <!-- 4. Aba Coleção de Jogos (Privada: visível apenas na própria biblioteca) -->
             <button 
+              v-if="!isPublicViewMode"
               type="button" 
               @click="setHeroTab('collection')"
               :class="heroTab === 'collection' ? 'collection-tab-active' : 'text-slate-400 hover:text-white hover:bg-slate-800/60 font-medium'"
@@ -1262,8 +1263,8 @@
             </button>
           </div>
 
-          <!-- Toolbar Quando heroTab === 'collection' -->
-          <div v-else-if="heroTab === 'collection'" class="flex items-center gap-2 flex-wrap">
+          <!-- Toolbar Quando heroTab === 'collection' (Privada) -->
+          <div v-else-if="!isPublicViewMode && heroTab === 'collection'" class="flex items-center gap-2 flex-wrap">
             <!-- Seletor de Formato: Grade vs Tabela/Lista (consistente com Jogando/Backlog/Zerados) -->
             <div class="flex items-center gap-1 bg-slate-900/90 p-1 rounded-xl border border-slate-800 shadow-sm">
               <button 
@@ -5942,9 +5943,9 @@
         </div> <!-- Fim de heroTab === 'finished' -->
 
         <!-- ================================================================
-             CONTEÚDO DA ABA COLEÇÃO DE JOGOS (heroTab === 'collection')
+             CONTEÚDO DA ABA COLEÇÃO DE JOGOS (heroTab === 'collection' — Privada)
              ================================================================ -->
-        <div v-else-if="heroTab === 'collection'" class="space-y-4 animate-in fade-in duration-150">
+        <div v-else-if="!isPublicViewMode && heroTab === 'collection'" class="space-y-4 animate-in fade-in duration-150">
 
           <!-- Barra de Progresso de Busca de Capas em Lote -->
           <div
@@ -17209,6 +17210,6 @@
   <script src="js/services/feedService.js?v=1.4.0"></script>
   <script src="js/services/storageService.js?v=1.4.2"></script>
   <script src="js/services/storeImportService.js?v=1.0.1"></script>
-  <script src="js/app.js?v=1.7.1"></script>
+  <script src="js/app.js?v=1.7.2"></script>
 </body>
 </html>

@@ -1211,6 +1211,7 @@ function initApp() {
 
         if (snap) {
           games.value = Array.isArray(snap.games) ? snap.games : [];
+          collectionGames.value = Array.isArray(snap.collectionGames) ? snap.collectionGames : [];
           userProfile.value = snap.userProfile ? { ...snap.userProfile } : { ...DEFAULT_PROFILE };
           playingCategories.value = Array.isArray(snap.playingCategories) ? snap.playingCategories : [];
           ownAccountSnapshot.value = null;
@@ -1260,6 +1261,7 @@ function initApp() {
         if (!isPublicViewMode.value) {
           ownAccountSnapshot.value = {
             games: Array.isArray(games.value) ? [...games.value] : [],
+            collectionGames: Array.isArray(collectionGames.value) ? [...collectionGames.value] : [],
             userProfile: { ...(userProfile.value || DEFAULT_PROFILE) },
             playingCategories: Array.isArray(playingCategories.value) ? [...playingCategories.value] : [],
             returnPage: activePage.value || 'activity',
@@ -1267,6 +1269,8 @@ function initApp() {
           };
         }
 
+        // Coleção é estritamente privada: limpa da visualização ao visitar outro perfil
+        collectionGames.value = [];
         isPublicViewMode.value = true;
         publicProfileIdentifier.value = cleanId;
         const ok = await loadPublicProfile(cleanId);
@@ -1284,8 +1288,10 @@ function initApp() {
         const cleanHandle = publicProfileHandle.value || cleanId;
         pushOrReplaceBrowserUrl(`${getCleanBasePath()}@${encodeURIComponent(cleanHandle)}`, replaceHistory);
 
-        if (heroTabOverride) {
+        if (heroTabOverride && heroTabOverride !== 'collection') {
           setHeroTab(heroTabOverride);
+        } else if (heroTab.value === 'collection') {
+          setHeroTab(nowPlayingGames.value.length > 0 ? 'nowPlaying' : 'finished');
         }
         setActivePage(page || 'profile');
         if (page === 'library' && !heroTabOverride && nowPlayingGames.value.length === 0 && finishedGames.value.length > 0) {
@@ -1312,8 +1318,12 @@ function initApp() {
           setActivePage(page);
           return;
         }
-        if (page === 'library' && nowPlayingGames.value.length === 0 && finishedGames.value.length > 0) {
-          setHeroTab('finished');
+        if (page === 'library') {
+          if (heroTab.value === 'collection') {
+            setHeroTab(nowPlayingGames.value.length > 0 ? 'nowPlaying' : 'finished');
+          } else if (nowPlayingGames.value.length === 0 && finishedGames.value.length > 0) {
+            setHeroTab('finished');
+          }
         }
         setActivePage(page);
       };
@@ -9676,10 +9686,15 @@ Headset / Áudio: `;
       // CONTROLES DE LAYOUT & ALTERNADOR HERO (JOGANDO AGORA VS BACKLOG)
       // =======================================================================
       const setHeroTab = (tab) => {
-        heroTab.value = tab;
-        try {
-          localStorage.setItem('nota11_hero_tab', tab);
-        } catch (e) {}
+        const safeTab = (isPublicViewMode.value && tab === 'collection')
+          ? (nowPlayingGames.value.length > 0 ? 'nowPlaying' : 'finished')
+          : tab;
+        heroTab.value = safeTab;
+        if (!isPublicViewMode.value) {
+          try {
+            localStorage.setItem('nota11_hero_tab', safeTab);
+          } catch (e) {}
+        }
         nextTick(() => refreshLucideIcons());
       };
 
@@ -11018,13 +11033,13 @@ Headset / Áudio: `;
               StorageService.applyCloudData(cloudData);
             }
             const ownGames = StorageService ? StorageService.loadGames() : (Array.isArray(cloudData?.games) ? cloudData.games : []);
+            const ownCol = StorageService ? StorageService.loadCollection() : (Array.isArray(cloudData?.collection) ? cloudData.collection : []);
             const ownProf = StorageService ? StorageService.loadUserProfile() : (cloudData?.profile || { ...DEFAULT_PROFILE });
             const ownCats = StorageService ? StorageService.getPlayingCategories() : (Array.isArray(cloudData?.playingCategories) ? cloudData.playingCategories : []);
-            if (Array.isArray(cloudData?.collection)) {
-              collectionGames.value = cloudData.collection;
-            }
+            collectionGames.value = [];
             ownAccountSnapshot.value = {
               games: ownGames,
+              collectionGames: ownCol,
               userProfile: ownProf,
               playingCategories: ownCats,
               returnPage: 'library',
