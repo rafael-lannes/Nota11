@@ -286,37 +286,113 @@
     }
 
     /**
-     * Carrega a lista de IDs seguidos e contadores de seguidores/seguindo
+     * Carrega a lista de IDs seguidos, seguidores e contadores
      */
     static async getFollowSummary(userId) {
       const client = getClient();
       if (!client || !userId) {
-        return { followingIds: [], followersCount: 0, followingCount: 0, schemaMissing: false };
+        return { followingIds: [], followerIds: [], followersCount: 0, followingCount: 0, schemaMissing: false };
       }
 
       try {
         const [followingRes, followersRes] = await Promise.all([
           client.from('user_follows').select('following_id').eq('follower_id', userId),
-          client.from('user_follows').select('follower_id', { count: 'exact', head: true }).eq('following_id', userId)
+          client.from('user_follows').select('follower_id').eq('following_id', userId)
         ]);
 
         if (isSchemaMissingError(followingRes.error) || isSchemaMissingError(followersRes.error)) {
-          return { followingIds: [], followersCount: 0, followingCount: 0, schemaMissing: true };
+          return { followingIds: [], followerIds: [], followersCount: 0, followingCount: 0, schemaMissing: true };
         }
 
         const followingIds = Array.isArray(followingRes.data)
           ? followingRes.data.map(r => r.following_id).filter(Boolean)
           : [];
+        const followerIds = Array.isArray(followersRes.data)
+          ? followersRes.data.map(r => r.follower_id).filter(Boolean)
+          : [];
 
         return {
           followingIds,
+          followerIds,
           followingCount: followingIds.length,
-          followersCount: typeof followersRes.count === 'number' ? followersRes.count : 0,
+          followersCount: followerIds.length,
           schemaMissing: false
         };
       } catch (err) {
         console.warn('[FeedService] Erro ao carregar seguidores:', err);
-        return { followingIds: [], followersCount: 0, followingCount: 0, schemaMissing: false };
+        return { followingIds: [], followerIds: [], followersCount: 0, followingCount: 0, schemaMissing: false };
+      }
+    }
+
+    /**
+     * Carrega a lista detalhada de perfis Seguindo ou Seguidores (estilo Twitter/X)
+     */
+    static async fetchFollowList(targetUserId, type = 'following', limit = 150) {
+      const client = getClient();
+      if (!client || !targetUserId) {
+        return { users: [], schemaMissing: false };
+      }
+
+      const isFollowers = type === 'followers';
+      try {
+        const relQuery = isFollowers
+          ? client
+              .from('user_follows')
+              .select('follower_id, created_at')
+              .eq('following_id', targetUserId)
+              .order('created_at', { ascending: false })
+              .limit(limit)
+          : client
+              .from('user_follows')
+              .select('following_id, created_at')
+              .eq('follower_id', targetUserId)
+              .order('created_at', { ascending: false })
+              .limit(limit);
+
+        const { data: relRows, error: relErr } = await relQuery;
+        if (relErr) {
+          if (isSchemaMissingError(relErr)) return { users: [], schemaMissing: true };
+          throw relErr;
+        }
+
+        const rows = Array.isArray(relRows) ? relRows : [];
+        if (rows.length === 0) {
+          return { users: [], schemaMissing: false };
+        }
+
+        const ids = rows
+          .map(r => (isFollowers ? r.follower_id : r.following_id))
+          .filter(Boolean);
+
+        const { data: profRows } = await client
+          .from('social_profiles')
+          .select('user_id, handle, display_name, avatar_url, bio')
+          .in('user_id', ids);
+
+        const profMap = new Map();
+        if (Array.isArray(profRows)) {
+          profRows.forEach(p => profMap.set(p.user_id, p));
+        }
+
+        const users = rows.map(r => {
+          const uid = isFollowers ? r.follower_id : r.following_id;
+          const prof = profMap.get(uid) || {
+            user_id: uid,
+            handle: 'gamer_' + String(uid || '').slice(0, 6),
+            display_name: 'Jogador',
+            avatar_url: '',
+            bio: ''
+          };
+          return {
+            ...prof,
+            followed_at: r.created_at
+          };
+        });
+
+        return { users, schemaMissing: false };
+      } catch (err) {
+        console.warn('[FeedService] Erro ao carregar lista de seguidores/seguindo:', err);
+        return { users: [], schemaMissing: isSchemaMissingError(err), error: err.message };
       }
     }
 

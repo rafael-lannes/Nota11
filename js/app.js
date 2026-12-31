@@ -521,6 +521,7 @@ function initApp() {
           }
 
           publicProfileUserId.value = publicData.userId || '';
+          loadViewedProfileFollowCounts(publicProfileUserId.value);
           document.title = `Nota 11 - Lista de Jogos de ${publicProfileOwnerName.value}`;
           return true;
         } catch (err) {
@@ -2653,6 +2654,12 @@ function initApp() {
         window.scrollTo({ top: 0, behavior: 'smooth' });
         if (page === 'activity') {
           onOpenActivityPage();
+        } else if (page === 'profile') {
+          if (isPublicViewMode.value && publicProfileUserId.value) {
+            loadViewedProfileFollowCounts(publicProfileUserId.value);
+          } else if (cloudUser.value) {
+            loadActivityFollowSummary();
+          }
         }
         refreshLucideIcons();
       };
@@ -7968,9 +7975,21 @@ Headset / Áudio: `;
       let _releaseCheckInFlight = false;
 
       const followingUserIds = ref([]);
+      const myFollowerIds = ref([]);
       const followersCount = ref(0);
       const followingCount = ref(0);
+      const viewedProfileFollowCounts = ref({ following: 0, followers: 0 });
       const followBusyMap = ref({});
+
+      // Modal Estilo Twitter/X de Seguidores & Seguindo
+      const isFollowListModalOpen = ref(false);
+      const followListModalTab = ref('following'); // 'following' | 'followers'
+      const followListTargetUserId = ref('');
+      const followListTargetName = ref('');
+      const followListTargetHandle = ref('');
+      const followListItems = ref([]);
+      const isFollowListLoading = ref(false);
+      const followListSearch = ref('');
       const likeBusyMap = ref({});
       const mutedUserIds = ref(window.FeedService ? window.FeedService.getMutedUserIds() : []);
 
@@ -8025,6 +8044,104 @@ Headset / Áudio: `;
         return (followingUserIds.value || []).includes(targetUserId);
       };
 
+      const followsMe = (targetUserId) => {
+        if (!targetUserId) return false;
+        return (myFollowerIds.value || []).includes(targetUserId);
+      };
+
+      const activeProfileFollowUserId = computed(() => {
+        if (isPublicViewMode.value) return publicProfileUserId.value || '';
+        return cloudUser.value ? cloudUser.value.id : '';
+      });
+
+      const activeProfileFollowingCount = computed(() => {
+        if (isPublicViewMode.value) return viewedProfileFollowCounts.value.following || 0;
+        return followingCount.value || 0;
+      });
+
+      const activeProfileFollowersCount = computed(() => {
+        if (isPublicViewMode.value) return viewedProfileFollowCounts.value.followers || 0;
+        return followersCount.value || 0;
+      });
+
+      const filteredFollowListItems = computed(() => {
+        const q = (followListSearch.value || '').trim().toLowerCase();
+        const list = followListItems.value || [];
+        if (!q) return list;
+        return list.filter(u =>
+          String(u.display_name || '').toLowerCase().includes(q) ||
+          String(u.handle || '').toLowerCase().includes(q) ||
+          String(u.bio || '').toLowerCase().includes(q)
+        );
+      });
+
+      const loadViewedProfileFollowCounts = async (targetUid) => {
+        if (!targetUid || !window.FeedService) {
+          viewedProfileFollowCounts.value = { following: 0, followers: 0 };
+          return;
+        }
+        try {
+          const res = await window.FeedService.getFollowSummary(targetUid);
+          viewedProfileFollowCounts.value = {
+            following: res.followingCount || 0,
+            followers: res.followersCount || 0
+          };
+        } catch (e) {}
+      };
+
+      const loadFollowListItems = async () => {
+        if (!window.FeedService || !followListTargetUserId.value) {
+          followListItems.value = [];
+          return;
+        }
+        isFollowListLoading.value = true;
+        try {
+          const res = await window.FeedService.fetchFollowList(
+            followListTargetUserId.value,
+            followListModalTab.value,
+            150
+          );
+          followListItems.value = res.users || [];
+        } finally {
+          isFollowListLoading.value = false;
+          nextTick(() => refreshLucideIcons());
+        }
+      };
+
+      const openFollowListModal = async (tab = 'following', targetUserId = null, targetName = null, targetHandle = null) => {
+        const uid = targetUserId || activeProfileFollowUserId.value;
+        if (!uid) {
+          showToast('Entre na sua conta na nuvem para visualizar seguidores e seguindo.', 'info');
+          openCloudModal();
+          return;
+        }
+        followListTargetUserId.value = uid;
+        followListTargetName.value = targetName || (isPublicViewMode.value ? (userProfile.value.name || publicProfileOwnerName.value || 'Jogador') : (userProfile.value.name || userProfile.value.nickname || 'Meu Perfil'));
+        followListTargetHandle.value = targetHandle !== null ? targetHandle : (userProfile.value.nickname || '');
+        followListModalTab.value = tab === 'followers' ? 'followers' : 'following';
+        followListSearch.value = '';
+        isFollowListModalOpen.value = true;
+
+        if (cloudUser.value && uid === cloudUser.value.id) {
+          loadActivityFollowSummary();
+        } else {
+          loadViewedProfileFollowCounts(uid);
+        }
+        await loadFollowListItems();
+      };
+
+      const setFollowListModalTab = async (tab) => {
+        const nextTab = tab === 'followers' ? 'followers' : 'following';
+        if (followListModalTab.value === nextTab && followListItems.value.length > 0) return;
+        followListModalTab.value = nextTab;
+        followListSearch.value = '';
+        await loadFollowListItems();
+      };
+
+      const closeFollowListModal = () => {
+        isFollowListModalOpen.value = false;
+      };
+
       const syncSocialProfileQuietly = async () => {
         if (!window.FeedService || !cloudUser.value || isPublicViewMode.value) return;
         try {
@@ -8038,6 +8155,7 @@ Headset / Áudio: `;
       const loadActivityFollowSummary = async () => {
         if (!window.FeedService || !cloudUser.value) {
           followingUserIds.value = [];
+          myFollowerIds.value = [];
           followersCount.value = 0;
           followingCount.value = 0;
           return;
@@ -8049,6 +8167,7 @@ Headset / Áudio: `;
             return;
           }
           followingUserIds.value = res.followingIds || [];
+          myFollowerIds.value = res.followerIds || [];
           followersCount.value = res.followersCount || 0;
           followingCount.value = res.followingCount || 0;
         } catch (e) {}
@@ -8442,9 +8561,21 @@ Headset / Áudio: `;
         if (shouldFollow) {
           followingUserIds.value = [...followingUserIds.value, targetUserId];
           followingCount.value = followingUserIds.value.length;
+          if (isPublicViewMode.value && publicProfileUserId.value === targetUserId) {
+            viewedProfileFollowCounts.value = {
+              ...viewedProfileFollowCounts.value,
+              followers: (viewedProfileFollowCounts.value.followers || 0) + 1
+            };
+          }
         } else {
           followingUserIds.value = followingUserIds.value.filter(id => id !== targetUserId);
           followingCount.value = followingUserIds.value.length;
+          if (isPublicViewMode.value && publicProfileUserId.value === targetUserId) {
+            viewedProfileFollowCounts.value = {
+              ...viewedProfileFollowCounts.value,
+              followers: Math.max(0, (viewedProfileFollowCounts.value.followers || 0) - 1)
+            };
+          }
         }
         followBusyMap.value = { ...followBusyMap.value, [targetUserId]: true };
 
@@ -11384,8 +11515,26 @@ Headset / Áudio: `;
         isPublishingRelease,
         publishPendingReleaseNow,
         followingUserIds,
+        myFollowerIds,
         followersCount,
         followingCount,
+        viewedProfileFollowCounts,
+        activeProfileFollowUserId,
+        activeProfileFollowingCount,
+        activeProfileFollowersCount,
+        isFollowListModalOpen,
+        followListModalTab,
+        followListTargetUserId,
+        followListTargetName,
+        followListTargetHandle,
+        followListItems,
+        filteredFollowListItems,
+        isFollowListLoading,
+        followListSearch,
+        followsMe,
+        openFollowListModal,
+        setFollowListModalTab,
+        closeFollowListModal,
         followBusyMap,
         likeBusyMap,
         mutedUserIds,

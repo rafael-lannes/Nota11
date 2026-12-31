@@ -4542,6 +4542,173 @@ html.is-dragging-card * {
   transform: scale(0.96);
 }
 
+/* ==========================================================================
+   SEGUIDORES & SEGUINDO NO PERFIL (ESTILO TWITTER / X)
+   ========================================================================== */
+.profile-follow-stats {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding-top: 0.25rem;
+}
+
+@media (min-width: 640px) {
+  .profile-follow-stats {
+    justify-content: flex-start;
+  }
+}
+
+.profile-follow-stat-btn {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  padding: 0.18rem 0.25rem;
+  border-radius: 0.5rem;
+  background: transparent;
+  border: 0;
+  color: #94a3b8;
+  font-size: 0.82rem;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.profile-follow-stat-btn strong {
+  color: #f8fafc;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+
+.profile-follow-stat-btn:hover {
+  color: #e2e8f0;
+  background: rgba(148, 163, 184, 0.08);
+}
+
+.profile-follow-stat-btn:hover .profile-follow-stat-label {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.activity-stat-btn {
+  width: 100%;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.14s ease;
+}
+
+.activity-stat-btn:hover {
+  border-color: rgba(99, 102, 241, 0.55);
+  background-color: rgba(15, 23, 42, 0.95);
+}
+
+.activity-stat-btn:active {
+  transform: scale(0.98);
+}
+
+/* Modal Estilo Twitter/X (Abas com barra inferior + lista limpa) */
+.follow-modal-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-bottom: 1px solid rgba(30, 41, 59, 0.95);
+  background: #101421;
+  flex-shrink: 0;
+}
+
+.follow-modal-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.85rem 0.75rem;
+  background: transparent;
+  border: 0;
+  color: #94a3b8;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.follow-modal-tab:hover {
+  background: rgba(255, 255, 255, 0.035);
+  color: #e2e8f0;
+}
+
+.follow-modal-tab.is-active {
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.follow-modal-tab.is-active::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 58%;
+  max-width: 120px;
+  height: 3px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #6366f1 0%, #f59e0b 100%);
+}
+
+.follow-modal-tab-count {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 0.08rem 0.46rem;
+  border-radius: 9999px;
+  background: rgba(30, 41, 59, 0.95);
+  color: #94a3b8;
+}
+
+.follow-modal-tab.is-active .follow-modal-tab-count {
+  background: rgba(99, 102, 241, 0.22);
+  color: #c7d2fe;
+}
+
+.follow-user-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.78rem 1rem;
+  border-radius: 0.9rem;
+  transition: background-color 0.15s ease;
+}
+
+.follow-user-row:hover {
+  background: rgba(30, 41, 59, 0.55);
+}
+
+.follow-user-bio {
+  font-size: 0.72rem;
+  color: #94a3b8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 0.15rem;
+}
+
+.follows-you-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.42rem;
+  border-radius: 0.35rem;
+  background: rgba(30, 41, 59, 0.95);
+  border: 1px solid rgba(71, 85, 105, 0.65);
+  color: #cbd5e1;
+  font-size: 0.64rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+
 
 
 

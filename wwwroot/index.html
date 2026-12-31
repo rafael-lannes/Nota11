@@ -41,7 +41,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='25' fill='%2312141c'/><rect x='3' y='3' width='94' height='94' rx='22' fill='none' stroke='%23f59e0b' stroke-width='6'/><text x='50%' y='69%' font-family='system-ui, -apple-system, sans-serif' font-weight='900' font-size='56' fill='%23f59e0b' text-anchor='middle'>11</text></svg>">
 
   <!-- Estilos Customizados & Modo Mobile Adaptativo -->
-  <link rel="stylesheet" href="css/styles.css?v=1.4.11">
+  <link rel="stylesheet" href="css/styles.css?v=1.4.12">
   <link rel="stylesheet" href="css/mobile.css?v=1.0.2">
 </head>
 <body class="bg-[#090a0f] text-slate-200 min-h-screen antialiased selection:bg-purple-600 selection:text-white">
@@ -7237,10 +7237,32 @@
                       <span>Perfil Público</span>
                     </span>
                   </div>
+
+                  <!-- Contadores Clicáveis Estilo Twitter / X (Seguindo • Seguidores) -->
+                  <div v-if="activeProfileFollowUserId" class="profile-follow-stats">
+                    <button
+                      type="button"
+                      @click="openFollowListModal('following')"
+                      class="profile-follow-stat-btn"
+                      title="Ver quem este perfil segue"
+                    >
+                      <strong>{{ activeProfileFollowingCount }}</strong>
+                      <span class="profile-follow-stat-label">Seguindo</span>
+                    </button>
+                    <button
+                      type="button"
+                      @click="openFollowListModal('followers')"
+                      class="profile-follow-stat-btn"
+                      title="Ver seguidores deste perfil"
+                    >
+                      <strong>{{ activeProfileFollowersCount }}</strong>
+                      <span class="profile-follow-stat-label">{{ activeProfileFollowersCount === 1 ? 'Seguidor' : 'Seguidores' }}</span>
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              <!-- Botão de Ação do Dono (Redefinir perfil fica protegido dentro de Editar Perfil → Zona de Perigo) -->
+              <!-- Botão de Ação do Dono ou Seguir no Perfil Público -->
               <div v-if="!isPublicViewMode" class="flex items-center gap-2 flex-wrap flex-shrink-0 pb-1">
                 <button 
                   type="button"
@@ -7250,6 +7272,20 @@
                 >
                   <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
                   <span>Editar Perfil</span>
+                </button>
+              </div>
+              <div
+                v-else-if="publicProfileUserId && (!cloudUser || cloudUser.id !== publicProfileUserId)"
+                class="flex items-center gap-2 flex-wrap flex-shrink-0 pb-1"
+              >
+                <button
+                  type="button"
+                  @click="toggleFollowUser(publicProfileUserId, userProfile.name || publicProfileOwnerName)"
+                  :disabled="Boolean(followBusyMap[publicProfileUserId])"
+                  class="activity-follow-btn"
+                  :class="{ 'is-following': isFollowingUser(publicProfileUserId) }"
+                >
+                  <span>{{ isFollowingUser(publicProfileUserId) ? '✓ Seguindo' : '+ Seguir' }}</span>
                 </button>
               </div>
             </div>
@@ -8380,14 +8416,24 @@
               </div>
 
               <div class="grid grid-cols-2 gap-2 text-center">
-                <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+                <button
+                  type="button"
+                  @click="openFollowListModal('following')"
+                  class="activity-stat-btn p-2.5 rounded-xl bg-slate-950 border border-slate-800"
+                  title="Ver quem você segue"
+                >
                   <div class="text-lg font-mono font-black text-white">{{ followingCount }}</div>
                   <div class="text-[10px] uppercase font-bold text-slate-400">Seguindo</div>
-                </div>
-                <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+                </button>
+                <button
+                  type="button"
+                  @click="openFollowListModal('followers')"
+                  class="activity-stat-btn p-2.5 rounded-xl bg-slate-950 border border-slate-800"
+                  title="Ver quem segue você"
+                >
                   <div class="text-lg font-mono font-black text-amber-300">{{ followersCount }}</div>
                   <div class="text-[10px] uppercase font-bold text-slate-400">Seguidores</div>
-                </div>
+                </button>
               </div>
 
               <div class="pt-2 border-t border-slate-800 flex items-center justify-between gap-2">
@@ -16684,6 +16730,158 @@
     </div>
 
     <!-- ====================================================================
+         MODAL 24: SEGUIDORES & SEGUINDO (ESTILO TWITTER / X)
+         ==================================================================== -->
+    <div
+      v-if="isFollowListModalOpen"
+      @mousedown.self="closeFollowListModal"
+      class="collection-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-150"
+      style="z-index: 95;"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Seguidores e Seguindo"
+    >
+      <div class="w-full max-w-lg max-h-[85vh] rounded-3xl bg-[#0e111a] border border-slate-700/80 shadow-2xl flex flex-col overflow-hidden">
+        <!-- Cabeçalho Estilo Twitter/X -->
+        <div class="px-5 py-3.5 border-b border-slate-800/80 flex items-center justify-between gap-3 flex-shrink-0 bg-[#121624]">
+          <div class="min-w-0">
+            <h3 class="font-heading font-black text-base sm:text-lg text-white leading-tight truncate">
+              {{ followListTargetName || 'Perfil' }}
+            </h3>
+            <p v-if="followListTargetHandle" class="text-xs font-mono text-slate-400 truncate">
+              @{{ followListTargetHandle }}
+            </p>
+          </div>
+          <button
+            type="button"
+            @click="closeFollowListModal"
+            class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer flex-shrink-0"
+            aria-label="Fechar janela de seguidores"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <!-- Abas Estilo Twitter/X: Seguindo | Seguidores -->
+        <div class="follow-modal-tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="followListModalTab === 'following' ? 'true' : 'false'"
+            @click="setFollowListModalTab('following')"
+            class="follow-modal-tab"
+            :class="{ 'is-active': followListModalTab === 'following' }"
+          >
+            <span>Seguindo</span>
+            <span class="follow-modal-tab-count">{{ activeProfileFollowingCount }}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="followListModalTab === 'followers' ? 'true' : 'false'"
+            @click="setFollowListModalTab('followers')"
+            class="follow-modal-tab"
+            :class="{ 'is-active': followListModalTab === 'followers' }"
+          >
+            <span>Seguidores</span>
+            <span class="follow-modal-tab-count">{{ activeProfileFollowersCount }}</span>
+          </button>
+        </div>
+
+        <!-- Filtro Rápido -->
+        <div class="px-4 py-3 border-b border-slate-800/80 bg-[#0b0e16] flex-shrink-0">
+          <div class="relative">
+            <svg class="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input
+              v-model="followListSearch"
+              type="text"
+              placeholder="Filtrar por nome ou @handle..."
+              class="w-full pl-9 pr-8 py-2 rounded-xl bg-slate-950 border border-slate-800 focus:border-indigo-500 text-xs text-white placeholder-slate-500 focus:outline-none"
+            />
+            <button
+              v-if="followListSearch"
+              type="button"
+              @click="followListSearch = ''"
+              class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-0.5 cursor-pointer"
+              aria-label="Limpar busca"
+            >
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Lista de Jogadores -->
+        <div class="flex-1 overflow-y-auto p-2 sm:p-3 space-y-1 min-h-[240px]">
+          <!-- Carregando -->
+          <div v-if="isFollowListLoading" class="py-12 text-center space-y-2.5">
+            <div class="w-8 h-8 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin mx-auto"></div>
+            <p class="text-xs text-slate-400 font-semibold">Carregando lista...</p>
+          </div>
+
+          <!-- Lista Vazia -->
+          <div v-else-if="filteredFollowListItems.length === 0" class="py-12 px-4 text-center space-y-2">
+            <div class="w-11 h-11 rounded-2xl bg-slate-900 border border-slate-800 text-slate-400 mx-auto flex items-center justify-center">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </div>
+            <p class="text-sm font-bold text-white">
+              <template v-if="followListSearch">Nenhum usuário encontrado para "{{ followListSearch }}"</template>
+              <template v-else-if="followListModalTab === 'following'">Ainda não segue ninguém</template>
+              <template v-else>Nenhum seguidor por enquanto</template>
+            </p>
+            <p class="text-xs text-slate-400 max-w-xs mx-auto">
+              <template v-if="followListSearch">Tente outro nome ou @handle.</template>
+              <template v-else-if="followListModalTab === 'following'">Explore a aba Atividade para descobrir e seguir outros jogadores do Nota 11.</template>
+              <template v-else>Quando alguém começar a seguir este perfil, aparecerá aqui.</template>
+            </p>
+          </div>
+
+          <!-- Linhas de Usuários (Estilo Twitter / X) -->
+          <template v-else>
+            <div
+              v-for="u in filteredFollowListItems"
+              :key="'fl_' + followListModalTab + '_' + u.user_id"
+              class="follow-user-row"
+            >
+              <button
+                type="button"
+                @click="openAuthorPublicProfile(u.user_id)"
+                class="flex items-start gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                :title="'Abrir perfil público de ' + (u.display_name || 'Jogador')"
+              >
+                <div class="w-10 h-10 rounded-xl overflow-hidden bg-slate-800 border border-slate-700 flex items-center justify-center flex-shrink-0">
+                  <img v-if="u.avatar_url" :src="u.avatar_url" :alt="u.display_name" class="w-full h-full object-cover" loading="lazy" />
+                  <span v-else class="text-sm font-black text-amber-400">{{ (u.display_name || 'J').charAt(0).toUpperCase() }}</span>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-xs sm:text-sm font-extrabold text-white truncate">{{ u.display_name || 'Jogador' }}</span>
+                    <span v-if="isDeveloperAccount(u.user_id)" class="dev-badge" title="Desenvolvedor Oficial do Nota 11">&lt;/&gt; developer</span>
+                  </div>
+                  <div class="flex items-center gap-1.5 flex-wrap mt-0.5">
+                    <span v-if="u.handle" class="text-[11px] font-mono text-slate-400 truncate">@{{ u.handle }}</span>
+                    <span v-if="followsMe(u.user_id)" class="follows-you-pill">Segue você</span>
+                  </div>
+                  <p v-if="u.bio" class="follow-user-bio">{{ u.bio }}</p>
+                </div>
+              </button>
+
+              <button
+                v-if="!cloudUser || u.user_id !== cloudUser.id"
+                type="button"
+                @click="toggleFollowUser(u.user_id, u.display_name)"
+                :disabled="Boolean(followBusyMap[u.user_id])"
+                class="activity-follow-btn flex-shrink-0"
+                :class="{ 'is-following': isFollowingUser(u.user_id) }"
+              >
+                <span>{{ isFollowingUser(u.user_id) ? '✓ Seguindo' : '+ Seguir' }}</span>
+              </button>
+            </div>
+          </template>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====================================================================
          BARRA DE NAVEGAÇÃO INFERIOR MOBILE ERGONÔMICA (5 ITENS, >= 48px)
          ==================================================================== -->
     <nav v-if="isMobileMode && !isGuestHeaderMode" class="mobile-bottom-nav flex items-center justify-around gap-1 select-none" aria-label="Navegação principal mobile">
@@ -16793,9 +16991,9 @@
   <script src="js/services/igdbService.js?v=1.6.0"></script>
   <script src="js/services/hltbService.js?v=1.3.0"></script>
   <script src="js/services/supabaseService.js?v=1.5.0"></script>
-  <script src="js/services/feedService.js?v=1.3.0"></script>
+  <script src="js/services/feedService.js?v=1.3.1"></script>
   <script src="js/services/storageService.js?v=1.4.2"></script>
   <script src="js/services/storeImportService.js?v=1.0.1"></script>
-  <script src="js/app.js?v=1.6.0"></script>
+  <script src="js/app.js?v=1.6.1"></script>
 </body>
 </html>
